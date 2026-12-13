@@ -41,6 +41,7 @@ No runtime yet; the packages exist to pin the name and the ABI.
 
 ## Documentation
 
+- [taracea.github.io](https://taracea.github.io/) — the project site.
 - [docs/adr/0001-naming.md](https://github.com/taracea/taracea/blob/main/docs/adr/0001-naming.md) — why the project is called Taracea.
 - [SECURITY.md](https://github.com/taracea/taracea/blob/main/SECURITY.md) — reporting a vulnerability.
 - [CONTRIBUTING.md](https://github.com/taracea/taracea/blob/main/CONTRIBUTING.md) — build, test and review rules.
