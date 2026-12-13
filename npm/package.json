@@ -1,0 +1,34 @@
+{
+  "name": "taracea",
+  "version": "0.0.1",
+  "description": "Cross-platform UI framework for systems tools: one core, terminal, desktop and web hosts.",
+  "license": "MIT OR Apache-2.0",
+  "type": "module",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js"
+  },
+  "files": [
+    "index.js",
+    "README.md"
+  ],
+  "keywords": [
+    "ui",
+    "tui",
+    "wasm",
+    "cross-platform",
+    "framework"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/taracea/taracea.git",
+    "directory": "npm"
+  },
+  "homepage": "https://taracea.rs",
+  "bugs": {
+    "url": "https://github.com/taracea/taracea/issues"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
