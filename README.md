@@ -41,10 +41,10 @@ No runtime yet; the packages exist to pin the name and the ABI.
 
 ## Documentation
 
-- [docs/adr/0001-naming.md](docs/adr/0001-naming.md) — why the project is called Taracea.
-- [SECURITY.md](SECURITY.md) — reporting a vulnerability.
-- [CONTRIBUTING.md](CONTRIBUTING.md) — build, test and review rules.
+- [docs/adr/0001-naming.md](https://github.com/taracea/taracea/blob/main/docs/adr/0001-naming.md) — why the project is called Taracea.
+- [SECURITY.md](https://github.com/taracea/taracea/blob/main/SECURITY.md) — reporting a vulnerability.
+- [CONTRIBUTING.md](https://github.com/taracea/taracea/blob/main/CONTRIBUTING.md) — build, test and review rules.
 
 ## License
 
-MIT OR Apache-2.0. See [LICENSE-MIT](LICENSE-MIT) and [LICENSE-APACHE](LICENSE-APACHE).
+MIT OR Apache-2.0. See [LICENSE-MIT](https://github.com/taracea/taracea/blob/main/LICENSE-MIT) and [LICENSE-APACHE](https://github.com/taracea/taracea/blob/main/LICENSE-APACHE).
