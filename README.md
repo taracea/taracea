@@ -9,8 +9,8 @@
 interface rendered as terminal cells, desktop windows and browser documents.
 
 > Status: `0.0.1` — name-holding release. It publishes the ABI identifier and
-> the version. The semantic tree, the shared layout engine, the wire format and
-> the hosts land in `0.1.0`.
+> the version. The framework starts landing in `0.1.0`; the three hosts arrive
+> through `0.4.0`.
 
 ## Why
 
@@ -42,7 +42,9 @@ No runtime yet; the packages exist to pin the name and the ABI.
 ## Documentation
 
 - [taracea.github.io](https://taracea.github.io/) — the project site.
-- [docs/adr/0001-naming.md](https://github.com/taracea/taracea/blob/main/docs/adr/0001-naming.md) — why the project is called Taracea.
+- [docs/design](https://github.com/taracea/taracea/blob/main/docs/design/README.md) — the design of record (draft for review).
+- [docs/adr](https://github.com/taracea/taracea/tree/main/docs/adr) — architecture decisions: naming, shared layout, app artifact, desktop strategy.
+- [docs/reference/telar.md](https://github.com/taracea/taracea/blob/main/docs/reference/telar.md) — prior art and what we borrow.
 - [SECURITY.md](https://github.com/taracea/taracea/blob/main/SECURITY.md) — reporting a vulnerability.
 - [CONTRIBUTING.md](https://github.com/taracea/taracea/blob/main/CONTRIBUTING.md) — build, test and review rules.
 

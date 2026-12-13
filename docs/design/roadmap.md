@@ -1,0 +1,119 @@
+# Roadmap
+
+Phases are gated by exit criteria, not dates. Estimates assume one full-time
+engineer and are indicative.
+
+## Phase 0 — Decide
+
+Design of record, naming, the contract's vocabulary and the decisions that would
+be expensive to reverse.
+
+- This directory, reviewed and accepted.
+- ADRs 0002–0004: layout ownership, app artifact and trust modes, desktop
+  strategy.
+- Names secured: crates.io `taracea`, npm `@taracea/core`, GitHub `taracea`,
+  GitHub Pages.
+
+**Exit:** the design is accepted and no open decision blocks Phase 1.
+
+## Phase 1 — Contract and headless host
+
+The smallest end-to-end slice: a tree crosses a boundary and is validated.
+
+- WIT world `taracea:ui@1`; the exact exports and imports.
+- `taracea-core`: tree, kinds, props, roles, events, effects, `App`.
+- `taracea-abi`: versioned wire codec, limits, decoder fuzzing.
+- `taracea-spec`: scripted app, golden trees and effects, no TTY.
+- A demo app that compiles to a wasm component.
+
+**Exit:** the conformance kit loads the demo, sends a scripted event sequence and
+matches tree and effects against golden JSON; malformed payloads fail closed.
+
+## Phase 2 — Shared layout
+
+- `taracea-layout` over taffy with host-provided metrics.
+- Pixel and cell snapping rules.
+- Golden geometry for the same trees in both profiles.
+- Dirty-subtree recomputation (can slip to Phase 3 if needed).
+
+**Exit:** the same demo produces exact golden rectangles for pixels and cells;
+the terminal snap never produces a zero-size interactive target.
+
+## Phase 3 — Terminal host
+
+The first real renderer.
+
+- Cell renderer, borders, text truncation and wrapping.
+- Focus ring, Tab order, portable key chords.
+- Table and tabs primitives.
+- Truecolor / 256 / 16 / mono profiles.
+- ANSI snapshots and the shared command trace.
+
+**Exit:** a files browser runs from the wasm artifact: navigate, refresh, focus,
+quit; cell snapshots are stable.
+
+## Phase 4 — Web host
+
+The same artifact, a different medium.
+
+- DOM mirror with absolute positioning from shared geometry.
+- ARIA, keyboard navigation, hidden input for IME and composition.
+- Playwright DOM snapshots and axe checks.
+- Worker isolation mode.
+
+**Exit:** the same wasm and the same event script produce the same semantic tree
+and effects on web and TUI; parity suite green.
+
+## Phase 5 — Desktop host
+
+- `winit` + `wry` shell around the web renderer.
+- Native menus, dialogs, tray, drag and drop, deep links, single instance.
+- wasmtime (sandboxed) and native-link (embedded) modes.
+
+**Exit:** the same app runs on all three hosts from the same artifact; shell
+integration tests pass.
+
+## Phase 6 — Effects, capabilities and limits
+
+- Effects reach an operation through the embedder's broker.
+- Async results, timeouts and cancellation as events.
+- Capability negotiation and denial semantics.
+- Fuel, memory, epoch and payload limits under fuzzing.
+
+**Exit:** a denied operation is explicit and auditable; an oversized tree or a
+fuel-exhausted instance fails closed.
+
+## Phase 7 — Tooling and packaging
+
+- `cargo taracea new / dev / check / build / bundle`.
+- Hot reload as rebuild-and-reload.
+- Inspector: tree, boxes, events, effects, frame timeline.
+- Signed artifact and version checks in every host.
+
+**Exit:** a new project is created, built and run on three targets from one
+command; the signed artifact loads in all hosts.
+
+## Phase 8 — After V1
+
+- Native GPU desktop host (vello + parley + accesskit).
+- Virtualized lists and `visible_range`.
+- Animation and transitions.
+- i18n and bidirectional text.
+- Dynamic component loading, if the need is proven.
+- Hot reload with state preservation.
+
+## Status
+
+| Item | State |
+| --- | --- |
+| Naming and namespaces | done |
+| Design of record | in review |
+| `scaffold` branch (tree, layout, wire) | draft, not a commitment |
+| crates.io / npm / GitHub / Pages | done |
+| Hosts, conformance, tooling | planned |
+
+## Definition of done for V1
+
+One view, authored once, runs from the same signed artifact on the terminal, the
+web and the desktop, navigates and mutates through an operation, and passes the
+conformance, geometry and host suites.

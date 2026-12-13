@@ -1,0 +1,93 @@
+# Design
+
+**Status:** draft for review · 2026-12-13 · target: `0.1.0` and later
+
+Taracea is a cross-platform UI framework for systems tools. An app writes its
+interface once in Rust; the terminal, a desktop window and a browser render the
+same semantic tree with the same geometry. The terminal is a first-class target,
+not a fallback.
+
+This directory is the design of record for the framework. The naming decision
+lives in [`docs/adr/0001-naming.md`](../adr/0001-naming.md).
+
+## The bet
+
+MAUI shares the UI description and delegates everything else to platform
+handlers, so the three products drift: different layout, different focus,
+different bugs. Taracea shares geometry too.
+
+One implementation computes the boxes. Hosts only change the resolution: pixels
+in a window or a browser, cells in a terminal. The app never paints, never
+measures text and never touches a widget.
+
+```
+app (Rust)                        host (trusted)
+  view(state) -> Tree      ──►     layout (shared)  ──►  cells  (TUI)
+  update(event) -> Effects         theme · focus         pixels (desktop)
+        │                          a11y · effects        DOM    (web)
+        └── taracea:ui@1 (versioned bytes)
+```
+
+## Four principles
+
+1. **The app produces data, not drawing.** `view` returns a flat semantic tree.
+   It has no colors, no pixels and no platform handles.
+2. **One geometry, three media.** The layout engine is shared and versioned.
+   Hosts snap the same boxes to pixels or cells; they cannot disagree about
+   order, proportions or wrapping.
+3. **The host is an interpreter, not a partner.** It implements primitives,
+   normalizes input and executes effects. A host that cannot implement a
+   primitive fails explicitly, never degrades silently.
+4. **Parity is a test, not a promise.** A conformance kit, golden geometry and a
+   host command trace make drift a red CI job.
+
+## Targets
+
+| Target | Renderer | Layout | Status |
+| --- | --- | --- | --- |
+| `tui` | terminal cells | shared engine | first |
+| `web` | DOM + ARIA | shared engine | next |
+| `desktop` | native shell + same DOM renderer | shared engine | after web |
+| `headless` | draw commands | shared engine | test host |
+
+Desktop V1 reuses the web renderer inside a native shell (`winit` + `wry`). A
+native GPU renderer (`vello` + `parley` + `accesskit`) is a later host behind an
+ADR, not a requirement for V1.
+
+## Non-goals
+
+- Wrapping GTK, Cocoa or WinUI. The renderer is ours.
+- Compiling XAML or adopting a template DSL as the contract. The Rust builder is
+  the contract; a macro may add sugar later.
+- Pixel parity between a terminal and a retina display. Parity is structural and
+  behavioral.
+- A dynamic component registry in V1.
+- A visual editor.
+- Hot reload with state preservation beyond rebuild-and-reload in V1.
+
+## Reading order
+
+| Document | What it settles |
+| --- | --- |
+| [contract.md](contract.md) | The app artifact, trust model, tree, events, effects, capabilities, limits and versioning. |
+| [layout.md](layout.md) | The shared engine, text metrics, snapping and parity. |
+| [hosts.md](hosts.md) | The host contract and the terminal, web, desktop and headless hosts. |
+| [roadmap.md](roadmap.md) | Phases, exit criteria and status. |
+| [risks.md](risks.md) | Risks, mitigations and the decisions still open. |
+| [../reference/telar.md](../reference/telar.md) | Prior art: what Telar got right and where Taracea differs. |
+
+## What exists today
+
+- `0.0.1` on [crates.io](https://crates.io/crates/taracea), npm
+  (`@taracea/core`) and GitHub. It publishes the ABI identifier and the version;
+  it contains no framework.
+- The `scaffold` branch holds an early, compiling skeleton: a semantic tree,
+  events, effects, a taffy-based layout engine and a wire codec. It is a draft to
+  be reviewed, not a commitment.
+- This design and the naming ADR.
+
+## How this document changes
+
+A change to a decision here is a design change, recorded as an ADR. Additive
+details can be edited in place. The ABI package version is immutable: breaking
+changes produce a new `taracea:ui@N`.
