@@ -1,0 +1,28 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/taracea",
+    "crates/taracea-core",
+    "crates/taracea-layout",
+    "crates/taracea-abi",
+]
+
+[workspace.package]
+version = "0.0.1"
+edition = "2024"
+rust-version = "1.85"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/taracea/taracea"
+homepage = "https://taracea.rs"
+authors = ["Juan Chávez <53982463+janitochvvll2311@users.noreply.github.com>"]
+
+[workspace.dependencies]
+taracea-core = { version = "0.0.1", path = "crates/taracea-core" }
+taracea-layout = { version = "0.0.1", path = "crates/taracea-layout" }
+taracea-abi = { version = "0.0.1", path = "crates/taracea-abi" }
+taffy = "0.16"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
