@@ -51,7 +51,7 @@ vocabulary as a component system.
 | Surface | `taracea` |
 | --- | --- |
 | crates.io | free |
-| npm | free (`@taracea/*` free) |
+| npm | unscoped `taracea` blocked by npm's similarity filter (too close to `tracer`); `@taracea/core` free and used |
 | PyPI | free |
 | GitHub user/org | free |
 | `taracea.rs` | free (RNIDS) |
@@ -65,8 +65,11 @@ and `cargo-taracea` are all free.
 
 ## Consequences
 
-- The bare `taracea` name is ours on crates.io and npm; the `.com` is not, and
-  the canonical domain is `taracea.rs`. This is normal for Rust projects.
+- The bare `taracea` name is ours on crates.io; the `.com` is not, and the
+  canonical domain is `taracea.rs`. This is normal for Rust projects.
+- npm's unscoped name is blocked by its similarity filter (`taracea` vs
+  `tracer`), so the JavaScript packages live under the `@taracea/` scope. The
+  npm package is `@taracea/core`, not `taracea`.
 - The crate is spelled without an accent, ASCII-only, as cargo requires.
 - The trademark search is pending. Existing *Taracea* marks are in furniture
   (class 20) and marketing (class 35); software is classes 9 and 42. Low risk,

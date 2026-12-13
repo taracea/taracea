@@ -1,7 +1,7 @@
 # Taracea
 
 [![crates.io](https://img.shields.io/crates/v/taracea.svg)](https://crates.io/crates/taracea)
-[![npm](https://img.shields.io/npm/v/taracea.svg)](https://www.npmjs.com/package/taracea)
+[![npm](https://img.shields.io/npm/v/@taracea/core.svg)](https://www.npmjs.com/package/@taracea/core)
 [![docs.rs](https://img.shields.io/docsrs/taracea)](https://docs.rs/taracea)
 [![license](https://img.shields.io/crates/l/taracea.svg)](#license)
 
@@ -27,7 +27,7 @@ materials into a single, precise surface. One surface, three materials.
 
 ```sh
 cargo add taracea
-npm install taracea
+npm install @taracea/core
 ```
 
 No runtime yet; the packages exist to pin the name and the ABI.

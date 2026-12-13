@@ -1,5 +1,5 @@
 {
-  "name": "taracea",
+  "name": "@taracea/core",
   "version": "0.0.1",
   "description": "Cross-platform UI framework for systems tools: one core, terminal, desktop and web hosts.",
   "license": "MIT OR Apache-2.0",
