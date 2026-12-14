@@ -129,6 +129,14 @@ native semantic elements wait for focus/IME/ARIA coverage. See [web.md](web.md).
 **Exit:** the same app runs on all three hosts from the same artifact; shell
 integration tests pass.
 
+**Status:** pending, blocked by the reference environment. Phases 0–4 are done
+and the desktop design is unchanged, but this container has no GTK or WebKit
+(`pkg-config` finds neither `webkit2gtk-4.1` nor `gtk+-3.0`) and builds with a
+musl toolchain, so `wry` cannot be compiled or tested here. Implementing it
+unverified would violate the phase gate. Unblock by running this work on a Linux
+machine with `webkit2gtk-4.1` (or macOS/Windows with the native WebView), where
+the web renderer, the shared geometry and the host contracts are reused as-is.
+
 ## Phase 6 — Effects hardening and runtime limits
 
 - Denial semantics, cancellation and audit logs for the broker.

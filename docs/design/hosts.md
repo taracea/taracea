@@ -99,6 +99,13 @@ A native GPU host is a later, additive target:
   accessibility tree, and the same `taracea-layout` geometry.
 - It must pass the same primitive and geometry suites before it ships.
 
+**Status:** pending. The desktop host is not implemented yet, and the reference
+container cannot build it: it has no GTK or WebKit (`pkg-config` finds neither
+`webkit2gtk-4.1` nor `gtk+-3.0`) and uses a musl toolchain, so `wry` cannot be
+compiled or verified there. Keep the contracts and the web renderer as the
+starting point; implement and test on a Linux runner with `webkit2gtk-4.1`, or on
+macOS/Windows with the native WebView.
+
 ## Headless (`headless`)
 
 The test host, and the reason the other hosts can be trusted:
