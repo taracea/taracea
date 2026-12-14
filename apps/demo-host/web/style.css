@@ -133,3 +133,19 @@ body {
   background: var(--selection);
   pointer-events: none;
 }
+
+/* Native semantics without native chrome: the host owns geometry, focus and
+   activation, so these elements only contribute their tag and role. */
+button.node,
+h2.node,
+output.node {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  display: block;
+  appearance: none;
+}

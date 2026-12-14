@@ -90,6 +90,20 @@ function setLocalHover(id) {
   }
 }
 
+function tagFor(node) {
+  switch (node.role) {
+    case "button":
+    case "tab":
+      return "button";
+    case "heading":
+      return "h2";
+    case "status":
+      return "output";
+    default:
+      return "div";
+  }
+}
+
 function ariaRole(role) {
   switch (role) {
     case "none":
@@ -133,11 +147,17 @@ function render(next) {
   }
 
   for (const node of next.nodes) {
-    // Tech debt: every node is a div with an ARIA role. The host owns focus and
-    // input, so native elements stay out until they cannot steal either. See
-    // docs/design/web.md#tech-debt.
-    const element = document.createElement("div");
+    // Native elements where they cannot steal focus or fight the host layout:
+    // buttons, headings and status output. Tables need real table structure and
+    // textboxes would replace the host-owned editing surface, so those keep
+    // ARIA roles on a div. See docs/design/web.md#dom-renderer.
+    const element = document.createElement(tagFor(node));
     element.className = `node kind-${node.kind} role-${node.role}`;
+    if (element.tagName === "BUTTON") {
+      element.type = "button";
+      // The host owns focus; keep native elements out of the tab order.
+      element.tabIndex = -1;
+    }
     element.id = `node-${node.id}`;
     element.dataset.id = node.id;
     element.dataset.kind = node.kind;
