@@ -233,6 +233,10 @@ function createWorkerTransport(worker) {
   let next = 0;
   worker.addEventListener("message", (event) => {
     const { id, frame, error } = event.data ?? {};
+    if (id == null) {
+      if (frame) accept(frame);
+      return;
+    }
     const entry = pending.get(id);
     if (!entry) return;
     pending.delete(id);
@@ -264,21 +268,31 @@ async function createTransport() {
     return createWorkerTransport(new Worker("/worker.js", { type: "module" }));
   }
   const { createEngine } = await import("./engine.js");
-  const engine = createEngine();
+  const engine = createEngine({ onFrame: accept });
   return {
     mode: "inline",
     engine,
-    command: (cmd, payload) =>
-      cmd === "start" ? engine.start(payload) : engine.command(cmd, payload),
+    command: (cmd, payload) => {
+      if (cmd === "cancel-pending") {
+        engine.cancelPending();
+        return Promise.resolve(engine.frame());
+      }
+      return cmd === "start" ? engine.start(payload) : engine.command(cmd, payload);
+    },
   };
 }
 
 const transport = await createTransport();
 
-async function command(cmd, payload) {
-  const frame = await transport.command(cmd, payload);
+function accept(frame) {
+  if (!frame) return frame;
   lastFrame = frame;
+  render(frame);
   return frame;
+}
+
+async function command(cmd, payload) {
+  return accept(await transport.command(cmd, payload));
 }
 
 function enqueue(task) {
@@ -437,8 +451,11 @@ window.addEventListener("resize", () => {
 });
 
 measuredMetrics = measureTextMetrics();
+const callTimeout = Number(
+  new URLSearchParams(location.search).get("call-timeout") ?? 8000,
+);
 
-enqueue(async () => {
+const booted = enqueue(async () => {
   const viewport = { width: innerWidth, height: innerHeight };
   render(
     await command("start", {
@@ -446,9 +463,14 @@ enqueue(async () => {
       theme: THEME,
       color: COLOR,
       metrics: measuredMetrics,
+      callTimeout,
     }),
   );
   stage.focus();
+  // The demo starts with a listing request. It is a second command so the
+  // mounted frame renders before the broker answers, which also makes a slow
+  // call cancellable.
+  render(await command("refresh"));
 });
 
 // A webfont can finish loading after boot: measure again and relayout with the
@@ -473,6 +495,10 @@ window.taracea = {
   mode: transport.mode,
   transport,
   command,
+  booted,
+  get callTimeout() {
+    return callTimeout;
+  },
   get metrics() {
     return measuredMetrics;
   },

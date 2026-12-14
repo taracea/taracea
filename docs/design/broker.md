@@ -153,8 +153,8 @@ component and sets it.
 
 ## Deferred
 
-- asynchronous calls, cancellation and timeouts;
-- concurrent-call budgets and queueing;
+- a fully asynchronous broker API and queued concurrency budgets (the browser
+  client already times out and cancels in-flight fetches);
 - grants, signatures and operation catalogs (V2 platform profile);
 - more operations, such as `fs.read`;
 - non-JSON encodings.

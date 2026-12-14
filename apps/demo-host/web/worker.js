@@ -12,7 +12,9 @@ let engine = null;
 async function instance() {
   if (!engine) {
     const module = await import("./engine.js");
-    engine = module.createEngine();
+    engine = module.createEngine({
+      onFrame: (frame) => self.postMessage({ interim: true, frame }),
+    });
   }
   return engine;
 }
@@ -21,6 +23,12 @@ self.onmessage = async (event) => {
   const { id, cmd, payload } = event.data ?? {};
   try {
     const current = await instance();
+    // Cancellation must not queue behind the call it aborts.
+    if (cmd === "cancel-pending") {
+      current.cancelPending();
+      self.postMessage({ id, frame: current.frame() });
+      return;
+    }
     const frame =
       cmd === "start"
         ? await current.start(payload)

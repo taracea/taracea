@@ -3,7 +3,23 @@ import AxeBuilder from "@axe-core/playwright";
 
 async function ready(page) {
   await page.goto("/");
+  await booted(page);
+}
+
+async function booted(page) {
   await page.waitForFunction(() => window.taracea?.frame?.nodes?.length > 0);
+  await page.evaluate(() => window.taracea.booted);
+}
+
+async function slowCalls(page, delay) {
+  await page.route("**/api/call", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, delay));
+    try {
+      await route.continue();
+    } catch {
+      // The client aborted the call; the request is already gone.
+    }
+  });
 }
 
 function frame(page) {
@@ -85,8 +101,41 @@ test("runs the engine in a worker", async ({ page }) => {
 
 test("the inline fallback renders the same mirror", async ({ page }) => {
   await page.goto("/?inline");
-  await page.waitForFunction(() => window.taracea?.frame?.nodes?.length > 0);
+  await booted(page);
   expect(await page.evaluate(() => window.taracea.mode)).toBe("inline");
+  await expectMirror(page);
+});
+
+test("a slow call times out explicitly", async ({ page }) => {
+  await slowCalls(page, 2500);
+  await page.goto("/?call-timeout=500");
+  await page.waitForFunction(() => window.taracea?.frame?.nodes?.length > 0);
+  await page.waitForFunction(() =>
+    window.taracea.frame.nodes.some((node) =>
+      node.lines.some((line) => line.text.includes("timed out")),
+    ),
+  );
+  await expectMirror(page);
+});
+
+test("a pending call can be cancelled", async ({ page }) => {
+  await slowCalls(page, 5000);
+  await page.goto("/?call-timeout=9000");
+  await page.waitForFunction(() => window.taracea?.frame?.nodes?.length > 0);
+  await page.waitForFunction(() =>
+    window.taracea.frame.nodes.some((node) =>
+      node.lines.some((line) => line.text === "Loading…"),
+    ),
+  );
+  const frame = await page.evaluate(() =>
+    window.taracea.command("cancel-pending"),
+  );
+  expect(frame).toBeTruthy();
+  await page.waitForFunction(() =>
+    window.taracea.frame.nodes.some((node) =>
+      node.lines.some((line) => line.text.includes("cancelled")),
+    ),
+  );
   await expectMirror(page);
 });
 

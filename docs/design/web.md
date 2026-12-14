@@ -202,6 +202,16 @@ Limits: summing per-character advances ignores kerning and ligatures, and
 scripts outside the measured range still use the cell fallback. Run-based
 shaping belongs with real shaping (parley) in the desktop slice.
 
+## Calls in the browser
+
+`call` effects run in the worker with a timeout (8 s by default;
+`?call-timeout=500` overrides it for tests). A slow embedder produces
+`Outcome::Err(Timeout)` and the app's own `timeout:` status instead of blocking
+forever. `window.taracea.command("cancel-pending")` aborts every in-flight call
+and delivers `cancelled`; the fetch is aborted, so a late response is ignored.
+While a call is in flight the worker pushes an interim frame, so the app's
+loading state (for example "Loading…") renders before the answer arrives.
+
 ## Browser tests
 
 `apps/demo-host/web/e2e` holds the Playwright and axe suite. The caller starts
@@ -246,6 +256,8 @@ console:
 taracea.frame        // last committed frame
 taracea.dump()       // pretty-print it
 taracea.command      // send {cmd, payload} to the worker (or inline engine)
+taracea.booted       // promise that settles after the initial listing
+taracea.callTimeout  // broker timeout in milliseconds
 taracea.transport    // worker or inline engine
 taracea.metrics      // text metrics measured on the main thread
 taracea.mode         // "worker" or "inline"
