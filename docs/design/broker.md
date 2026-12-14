@@ -95,7 +95,9 @@ let update = drive_wasm(&mut guest, &context, update, &broker)?;
 ```
 
 `drive_wasm` executes each `Call`, dispatches the `result` event and returns the
-first update with no pending calls.
+first update with no pending calls. `WasmApp` in `taracea-wasm` wraps that
+instance as a host `App`, so `TuiHost::dispatch_with` can drive the component
+without a separate call loop.
 
 ## Running it
 
@@ -103,6 +105,12 @@ Native app with the real broker:
 
 ```sh
 cargo run -p taracea-demo-host --bin taracea-files-tui -- /path/to/dir
+```
+
+Sandboxed app, same broker and same terminal host:
+
+```sh
+cargo run -p taracea-demo-host --bin taracea-files-wasm-tui -- files.wasm /path/to/dir
 ```
 
 Tab moves focus, `Enter`/`Space` activate, `Ctrl+R` refreshes, `Ctrl+Q` quits.

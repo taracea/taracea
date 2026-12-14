@@ -35,6 +35,8 @@ never sees a cell.
   PageUp/PageDown/Home/End, focus reveal and `scroll_to` effects.
 - Minimal single-line text editing for a focused textbox: caret, insertion,
   Backspace/Delete, Left/Right/Home/End, `change` and `submit`.
+- A sandboxed session: `WasmApp` presents a `taracea-wasm` instance as an `App`,
+  so a validated wasm component runs through the same host loop.
 
 ## Screen model
 
@@ -159,6 +161,23 @@ calls fail with `NotSupported` so the app can render the failure instead of
 hanging. The demo filesystem broker and its `fs.list` schema live in
 [broker.md](broker.md); the guest component is `apps/files`.
 
+`mount_with` is the start-up counterpart: it applies the first update and
+executes any `call` effects the app returned from `start_update`. Apps that do
+not override `start_update` mount exactly as before.
+
+## Sandboxed apps
+
+`WasmApp` in `taracea-wasm` adapts a `WasmHost` instance to the `App`
+contract. The first snapshot runs the guest's `init`; later snapshots run
+`dispatch`. Every tree and effect is validated before it reaches the host, so
+the renderer, focus rules, scroll offsets and trace are identical for native and
+sandboxed apps. The terminal host does not depend on wasmtime: the embedder
+chooses the runtime.
+
+`taracea-files-wasm-tui` is the files browser running from the wasm artifact.
+`taracea-files-tui` runs the same app natively, which is useful when isolating a
+host bug from the sandbox.
+
 ## Not in this slice
 
 The following are deliberately deferred and stay visible in the roadmap:
@@ -168,9 +187,7 @@ The following are deliberately deferred and stay visible in the roadmap:
 - colour tokens and the truecolor / 256 / 16 / mono palette;
 - mouse input; keys and focus only for now;
 - `theme` trace commands;
-- asynchronous calls, timeouts, cancellation and concurrent-call budgets;
-- a sandboxed wasm driver for the terminal session (native apps run today; the
-  component is verified through the headless harness).
+- asynchronous calls, timeouts, cancellation and concurrent-call budgets.
 
 The renderer and focus rules are backend-independent on purpose: they are tested
 without a TTY, and the backend wraps them rather than owning them.

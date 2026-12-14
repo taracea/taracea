@@ -58,15 +58,19 @@ trace are part of the shared contract.
 Built today:
 
 - `apps/files` exports `FilesApp` as `taracea-files` (wasm component).
-- `apps/demo-host` provides `FilesBroker`, a non-interactive smoke run and the
-  `taracea-files-tui` binary.
+- `apps/demo-host` provides `FilesBroker`, a non-interactive smoke run, the
+  native `taracea-files-tui` binary and the sandboxed `taracea-files-wasm-tui`
+  binary. `WasmApp` in `taracea-wasm` adapts a component instance to the host
+`App` contract.
 - Tests cover native call execution, navigation into a directory, going up,
-  long-listing scroll and typing in the filter.
-- The sandboxed test loads the wasm component, refreshes through the broker and
-  checks the resulting tree.
+  long-listing scroll, typing in the filter, and the sandboxed component running
+  through the TUI host.
+- The sandboxed test loads the wasm component, mounts it in `TuiHost`, refreshes
+  and navigates through the real broker.
 
 ```sh
 cargo run -p taracea-demo-host --bin taracea-files-tui -- /path/to/dir
+cargo run -p taracea-demo-host --bin taracea-files-wasm-tui -- files.wasm /path/to/dir
 ```
 
 ## Web and desktop fronts
@@ -90,9 +94,7 @@ host.
 - sorting, breadcrumbs and search history;
 - horizontal scrolling and virtualized rows for very large directories;
 - selection ranges, clipboard and multi-select;
-- asynchronous broker timeouts and cancellation;
-- a sandboxed TUI embedder that renders the wasm component directly (the native
-  app and the headless wasm harness cover both sides today).
+- asynchronous broker timeouts and cancellation.
 
 Those are sample-app refinements, not contract changes. When they arrive, they
 stay inside `FilesApp` or the embedder unless the UI framework genuinely lacks a
