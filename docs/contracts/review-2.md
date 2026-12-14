@@ -33,10 +33,10 @@ related contract section; it does not silently edit an accepted decision.
 
 | # | Stop | Names to close | Question to answer | OI | Decision |
 | --- | --- | --- | --- | --- | --- |
-| R2.8 | Core types | `App`, `Context`, `Update`, `Tree`, `Node`, `NodeId`, `NodeState`, `Props`, `Kind`, `Role`, `Element` | Are the type names final, and is `Update` distinct from `App::update`? | OI-55 | A / C / D |
-| R2.9 | Members, events, effects | `view`, `update`, `change`, `submit`, `focus`/`blur`, `pointer`, `context`, `result`, `call`, `focus`, `scroll_to`, `notify`, `clipboard`, `dialog`, `schedule` | Do the verbs describe the action, and are event/effect collisions acceptable? | OI-55 | A / C / D |
-| R2.10 | Kinds, roles, props | `container`, `row`, `column`, `spacer`, `text`, `heading`, `button`, `textbox`, `table`, `tablist`, `action`, `label`, `value`, `overflow` | Do the kinds and props match the roles and the builder? | OI-55 | A / C / D |
-| R2.11 | Crates, hosts, CLI, platform | `taracea-core`, `taracea-layout`, `taracea-abi`, `taracea-conformance`, hosts, CLI package and binaries, verbs, platform names | Is the CLI one package with two binaries, and are host crates uniform? | OI-34, OI-55 | A / C / D |
+| R2.8 | Core types | `App`, `Context`, `Update`, `Tree`, `Node`, `NodeId`, `NodeState`, `Props`, `Kind`, `Role`, `Element` | Are the type names final, and is `Update` distinct from `App::update`? | OI-55 | A · 2026-12-14: `Update` documented as ABI result |
+| R2.9 | Members, events, effects | `view`, `update`, `change`, `submit`, `focus`/`blur`, `pointer`, `context`, `result`, `call`, `focus`, `scroll_to`, `notify`, `clipboard`, `dialog`, `schedule` | Do the verbs describe the action, and are event/effect collisions acceptable? | OI-55 | A · 2026-12-14: `focus` event vs effect documented |
+| R2.10 | Kinds, roles, props | `container`, `row`, `column`, `spacer`, `text`, `heading`, `button`, `textbox`, `table`, `tablist`, `action`, `label`, `value`, `overflow` | Do the kinds and props match the roles and the builder? | OI-55 | A · 2026-12-14 |
+| R2.11 | Crates, hosts, CLI, platform | `taracea-core`, `taracea-layout`, `taracea-abi`, `taracea-conformance`, hosts, CLI package and binaries, verbs, platform names | Is the CLI one package with two binaries, and are host crates uniform? | OI-34, OI-55 | A · 2026-12-14: `taracea-cli` + `taracea-host-*` |
 
 ## Part C — Pending items
 
@@ -66,13 +66,14 @@ its stop.
 2. ABI shorthand: `@1` was used as “the component world” without one definition.
 3. P0 sentence in `contracts/README.md` claimed it gates Phase 1 alone.
 
-**Open for Part B**
+**Resolved in Part B**
 
-4. **R2.9 — Stale note.** `naming.md` says the ABI export is `event`; it is
-   `dispatch`.
-5. **R2.9 — `Update` scope.** `Update` is the ABI result (tree + effects), while
-   `App::update` returns `Effects`. The registry lists `Update` as a core type
-   without that distinction.
-6. **R2.11 — CLI and hosts.** `naming.md` says `taracea-cli` + `cargo-taracea`,
-   while the operations decision says one package with two binaries. Host crates
-   are `taracea-host-*` in ADR 0001 but `taracea-headless` in the package plan.
+4. The stale note that the ABI export is `event`; it is `dispatch`.
+5. `Update` is now documented as the ABI result, distinct from `App::update`.
+6. The CLI is `taracea-cli` with `taracea` and `cargo-taracea` binaries; hosts are
+   uniform `taracea-host-{tui,web,desktop,headless}`.
+
+**Open for Part C**
+
+No naming issues remain. The pending items are product, security and platform
+decisions with triggers.

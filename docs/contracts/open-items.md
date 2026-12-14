@@ -50,7 +50,7 @@ Silence is not acceptance. A changed decision that is not recorded is drift.
 | OI-10 | Data/WIT | One props struct or a schema per kind? | One WIT record; no presence mask; unknown field names are a schema error. | accepted 2026-12-14 |
 | OI-11 | ABI | Does the app declare capabilities and operations? | No manifest in the UI core; embedder owns grants; V2 platform profile. | rejected for core · V2 |
 | OI-12 | Data | Can the app focus or scroll itself? | Host-owned; `focus` and `scroll_to` effects. | accepted 2026-12-14 |
-| OI-55 | Naming | Are the ABI and public API names final? | ABI names accepted 2026-12-14; Rust/API names close in TN.10, the first Phase 1 commit. | open · TN.10 |
+| OI-55 | Naming | Are the ABI and public API names final? | All names accepted 2026-12-14 in TN.10; the registry is closed. | accepted 2026-12-14 |
 | OI-58 | Scope | Is the manifest/describe/grants/signatures part of the UI core or the embedder? | Keep the UI core minimal; the embedder owns identity, grants, signatures and routing. | accepted 2026-12-14 |
 
 ### P1 — first host and V1
@@ -92,7 +92,7 @@ Silence is not acceptance. A changed decision that is not recorded is drift.
 
 | ID | Area | Question | Current proposal | Status |
 | --- | --- | --- | --- | --- |
-| OI-34 | Packaging | One crate or facade plus components? | Facade plus `core`, `layout`, `abi`, `conformance`; `abi` becomes generated WIT bindings, not a codec. | accepted 2026-12-14 |
+| OI-34 | Packaging | One crate or facade plus components? | Facade plus `core`, `layout`, `abi`, `conformance`; CLI `taracea-cli`; hosts `taracea-host-*`; `abi` is generated WIT bindings, not a codec. | accepted 2026-12-14 |
 | OI-35 | Governance | Single lead or group from day one? | Single lead; two owners on every registry; second owner before the first public release. | accepted 2026-12-14 |
 | OI-36 | Product | Which apps prove V1? | A file browser (TUI-first) and a service dashboard (web-first). | accepted 2026-12-14 |
 | OI-37 | Delivery | Adopt, rewrite or discard `scaffold`? | Rewrite against the contracts; reuse workspace, CI and the taffy layout; drop the byte codec and historical names. | accepted 2026-12-14 |
@@ -316,20 +316,18 @@ change.
 final, or are we still assuming them?
 
 **Proposal.** Treat every public name as a decision. [naming.md](naming.md) is the
-registry; the tour reviewed it in TN.1–TN.9. The component form is accepted
-(T3.1), the package is `taracea:app@1` and the world is `guest` (TN.1/TN.1b,
-2026-12-14). The ABI identifier is the component world
+registry; the tour reviewed it in TN.1–TN.9, and TN.10 closed the Rust/API rows on
+2026-12-14. The component form is accepted (T3.1), the package is
+`taracea:app@1` and the world is `guest` (TN.1/TN.1b). The ABI family is
 `taracea:app/guest@1`; `describe` and the manifest are removed by T3.0.
 `init`/`dispatch`, `app.wasm`, `container`, `activate`, the kind/role/event/effect
-sets and the WIT surface are accepted. The remaining `open` rows are Rust/API
-names; they close in **TN.10**, the first Phase 1 commit, before public types are
-written.
+sets, the core types and the crate/host/CLI names are final.
 
 **Why it matters.** Names that cross the ABI are expensive to rename; names that
-only exist in Rust are cheaper. The `view`/`container` conflict is resolved; the
-remaining names are cheaper to change before code.
+only exist in Rust are cheaper. The `view`/`container` conflict is resolved and
+the registry is closed before code starts.
 
-**Close by.** TN.10 for Rust/API names. ABI names are final.
+**Close by.** Closed 2026-12-14. A rename is now an ABI or release decision.
 
 ### OI-58 — Core vs platform boundary
 
@@ -436,7 +434,8 @@ and every host must verify both the component type and the manifest.
 ## P2 notes
 
 - **OI-34 — Packaging.** Facade `taracea` plus `taracea-core`, `taracea-layout`,
-  `taracea-abi` and `taracea-conformance`. `taracea-abi` holds generated WIT
+  `taracea-abi` and `taracea-conformance`; CLI package `taracea-cli`; hosts
+  `taracea-host-{tui,web,desktop,headless}`. `taracea-abi` holds generated WIT
   bindings and conversions; the byte codec is dropped.
 - **OI-35 — Governance.** Single lead for now, a second owner on crates.io, npm
   and GitHub before the first public release, and a written path to co-maintainers
