@@ -15,12 +15,15 @@ categories = ["gui", "command-line-interface"]
 path = "src/lib.rs"
 
 [dependencies]
+crossterm = { workspace = true }
 taracea-core = { workspace = true }
+taracea-host-core = { workspace = true }
 taracea-layout = { workspace = true }
 unicode-width = { workspace = true }
 
 [dev-dependencies]
 taracea-conformance = { workspace = true }
+taracea-headless = { workspace = true }
 
 [package.metadata.docs.rs]
 all-features = true

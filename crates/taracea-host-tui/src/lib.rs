@@ -17,13 +17,17 @@
 mod cell;
 mod focus;
 mod render;
+pub mod terminal;
 
 use taracea_core::prelude::*;
+use taracea_host_core::{create_all, diff, push_geometry};
 use taracea_layout::{
     Layout, LayoutRequest, MonospaceMetrics, SnappedLayout, compute_validated, snap_cells,
 };
 
 pub use cell::{Attrs, Cell, Screen};
+pub use taracea_host_core::Command;
+pub use terminal::{TerminalError, TerminalOptions, run, run_new, run_new_with, run_with};
 
 /// Why the terminal host rejected a context or update.
 #[derive(Clone, Debug, PartialEq)]
@@ -89,6 +93,8 @@ pub struct TuiHost {
     focus: Option<NodeId>,
     effects: Effects,
     events: Vec<Event>,
+    trace: Vec<Command>,
+    scratch: Vec<Command>,
 }
 
 impl TuiHost {
@@ -149,6 +155,8 @@ impl TuiHost {
             focus: None,
             effects: Effects::none(),
             events: Vec::new(),
+            trace: Vec::new(),
+            scratch: Vec::new(),
         })
     }
 
@@ -192,6 +200,12 @@ impl TuiHost {
     #[must_use]
     pub const fn effects(&self) -> &Effects {
         &self.effects
+    }
+
+    /// The logical commands of the last committed frame.
+    #[must_use]
+    pub fn trace(&self) -> &[Command] {
+        &self.trace
     }
 
     /// The focused node in the current tree.
@@ -348,6 +362,62 @@ impl TuiHost {
         Ok(&self.screen)
     }
 
+    /// Resizes the content viewport and recomputes the current tree.
+    ///
+    /// Focus, identity and the last tree survive a resize. The app hears about
+    /// the new context through its next `context` event; this method only
+    /// commits the interim frame.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for an invalid viewport or a layout failure.
+    pub fn resize(&mut self, viewport: Size) -> Result<(), TuiError> {
+        if !viewport.width.is_finite()
+            || viewport.width < 0.0
+            || !viewport.height.is_finite()
+            || viewport.height < 0.0
+        {
+            return Err(TuiError::Viewport {
+                width: viewport.width,
+                height: viewport.height,
+            });
+        }
+        let width = (viewport.width / self.cell.width).floor() as usize;
+        let height = (viewport.height / self.cell.height).floor() as usize;
+        if width == 0 || height == 0 {
+            return Err(TuiError::EmptyGrid);
+        }
+
+        let layout = match self.tree.as_ref() {
+            Some(tree) => Some(
+                compute_validated(LayoutRequest {
+                    tree,
+                    viewport,
+                    metrics: &self.metrics,
+                })
+                .map_err(TuiError::Layout)?,
+            ),
+            None => None,
+        };
+        let snapped = match (self.tree.as_ref(), layout.as_ref()) {
+            (Some(tree), Some(layout)) => {
+                Some(snap_cells(layout, tree, self.cell).map_err(TuiError::Layout)?)
+            }
+            _ => None,
+        };
+
+        self.context.viewport = viewport;
+        self.screen = Screen::new(width, height);
+        self.layout = layout;
+        self.snapped = snapped;
+        if self.tree.is_some() {
+            self.repaint(false);
+        } else {
+            self.trace.clear();
+        }
+        Ok(())
+    }
+
     fn apply_inner(&mut self, update: Update, initial: bool) -> Result<(), TuiError> {
         update
             .tree
@@ -415,12 +485,23 @@ impl TuiHost {
                 &update.tree,
                 next_focus,
             );
+            let layout = self.layout.as_ref().expect("checked above");
             let snapped = self.snapped.as_ref().expect("checked above");
+            let mut trace = std::mem::take(&mut self.scratch);
+            trace.clear();
+            push_geometry(&update.tree, layout, &mut trace);
+            if old_focus != next_focus {
+                trace.push(Command::Focus {
+                    node: next_focus.map(|id| id.0),
+                });
+            }
+            trace.push(Command::Paint);
             self.screen.clear();
             render::paint(&mut self.screen, &update.tree, snapped, next_focus);
             self.focus = next_focus;
             self.tree = Some(update.tree);
             self.effects = update.effects;
+            self.scratch = std::mem::replace(&mut self.trace, trace);
             return Ok(());
         }
 
@@ -440,6 +521,20 @@ impl TuiHost {
             next_focus,
         );
 
+        let mut trace = std::mem::take(&mut self.scratch);
+        trace.clear();
+        match old_tree {
+            Some(previous) => diff(previous, &update.tree, &mut trace),
+            None => create_all(&update.tree, &mut trace),
+        }
+        push_geometry(&update.tree, &layout, &mut trace);
+        if old_focus != next_focus {
+            trace.push(Command::Focus {
+                node: next_focus.map(|id| id.0),
+            });
+        }
+        trace.push(Command::Paint);
+
         self.screen.clear();
         render::paint(&mut self.screen, &update.tree, &snapped, next_focus);
         self.tree = Some(update.tree);
@@ -447,6 +542,7 @@ impl TuiHost {
         self.snapped = Some(snapped);
         self.focus = next_focus;
         self.effects = update.effects;
+        self.scratch = std::mem::replace(&mut self.trace, trace);
         Ok(())
     }
 
@@ -488,16 +584,31 @@ impl TuiHost {
             }
         }
         self.focus = next;
-        self.repaint();
+        self.repaint(old != next);
         events
     }
 
-    fn repaint(&mut self) {
-        let (Some(tree), Some(snapped)) = (self.tree.as_ref(), self.snapped.as_ref()) else {
+    fn repaint(&mut self, focus_changed: bool) {
+        let (Some(tree), Some(layout), Some(snapped)) = (
+            self.tree.as_ref(),
+            self.layout.as_ref(),
+            self.snapped.as_ref(),
+        ) else {
             return;
         };
         self.screen.clear();
         render::paint(&mut self.screen, tree, snapped, self.focus);
+
+        let mut trace = std::mem::take(&mut self.scratch);
+        trace.clear();
+        push_geometry(tree, layout, &mut trace);
+        if focus_changed {
+            trace.push(Command::Focus {
+                node: self.focus.map(|id| id.0),
+            });
+        }
+        trace.push(Command::Paint);
+        self.scratch = std::mem::replace(&mut self.trace, trace);
     }
 
     fn deliver_pending<A: App>(&mut self, app: &mut A) -> Result<(), TuiError> {
@@ -572,6 +683,8 @@ fn enqueue_focus_events(
 mod tests {
     use super::*;
     use taracea_conformance::DemoApp;
+    use taracea_conformance::app::ACTION_REFRESH;
+    use taracea_headless::HeadlessHost;
 
     fn context(columns: usize, rows: usize) -> Context {
         Context::new(
@@ -936,6 +1049,85 @@ mod tests {
         assert_eq!(host.screen().text(), before);
         assert_eq!(host.layout().unwrap().rects, rects);
         assert_eq!(app.updates, 1);
+    }
+
+    #[test]
+    fn trace_matches_headless_for_the_same_app() {
+        let tui_context = context(80, 24);
+        let headless_context = Context::new(Platform::Headless, Size::new(640.0, 384.0));
+        let mut tui_app = DemoApp::init(&tui_context);
+        let mut headless_app = DemoApp::init(&headless_context);
+        let mut tui = TuiHost::new(tui_context).unwrap();
+        let mut headless = HeadlessHost::new(headless_context);
+
+        tui.mount(&mut tui_app).unwrap();
+        headless.mount(&headless_app).unwrap();
+        assert_eq!(tui.trace(), headless.trace());
+
+        let event = Event::activate(NodeId(3)).with_action(ACTION_REFRESH);
+        tui.dispatch(&mut tui_app, event.clone()).unwrap();
+        headless.dispatch(&mut headless_app, event).unwrap();
+        assert_eq!(tui.trace(), headless.trace());
+    }
+
+    #[test]
+    fn a_focus_move_emits_focus_and_paint() {
+        let context = context(40, 10);
+        let mut app = TreeApp::new(buttons());
+        let mut host = TuiHost::new(context).unwrap();
+        host.mount(&mut app).unwrap();
+        assert!(
+            !host
+                .trace()
+                .iter()
+                .any(|command| matches!(command, Command::Focus { .. }))
+        );
+
+        let _ = host.key(KeyChord::new(KeyCode::Tab));
+        assert_eq!(host.focused(), Some(NodeId(1)));
+        assert_eq!(host.trace().last(), Some(&Command::Paint));
+        assert!(
+            host.trace()
+                .iter()
+                .any(|command| matches!(command, Command::Focus { node: Some(1) }))
+        );
+        assert_eq!(
+            host.trace()
+                .iter()
+                .filter(|command| matches!(command, Command::Bounds { .. }))
+                .count(),
+            host.tree().unwrap().len()
+        );
+        assert!(!host.trace().iter().any(|command| matches!(
+            command,
+            Command::Create { .. } | Command::Remove { .. } | Command::Update { .. }
+        )));
+    }
+
+    #[test]
+    fn resize_recomputes_the_frame_and_keeps_focus() {
+        let context = context(40, 10);
+        let mut app = TreeApp::new(buttons());
+        let mut host = TuiHost::new(context).unwrap();
+        host.mount(&mut app).unwrap();
+        host.focus_node(NodeId(1));
+
+        host.resize(Size::new(20.0 * 8.0, 5.0 * 16.0)).unwrap();
+        assert_eq!(host.screen().width(), 20);
+        assert_eq!(host.screen().height(), 5);
+        assert_eq!(host.focused(), Some(NodeId(1)));
+        assert_eq!(host.trace().last(), Some(&Command::Paint));
+        assert!(
+            host.trace()
+                .iter()
+                .any(|command| matches!(command, Command::Bounds { .. }))
+        );
+        assert!(
+            !host
+                .trace()
+                .iter()
+                .any(|command| matches!(command, Command::Focus { .. }))
+        );
     }
 
     #[test]

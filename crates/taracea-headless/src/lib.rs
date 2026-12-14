@@ -4,63 +4,13 @@
 //! geometry and emits the logical command sequence: create, update, remove,
 //! bounds, text and paint. Focus and scrolling arrive with the host phases.
 
-use std::collections::HashMap;
 use std::fmt;
 
 use taracea_core::prelude::*;
-use taracea_layout::{
-    Layout, LayoutError, LayoutRequest, MonospaceMetrics, Rect, TextLine, compute_validated,
-};
+use taracea_host_core::{create_all, diff, push_geometry};
+use taracea_layout::{Layout, LayoutError, LayoutRequest, MonospaceMetrics, compute_validated};
 
-/// One logical host command.
-#[derive(Clone, PartialEq, Debug)]
-pub enum Command {
-    /// A node was created.
-    Create {
-        /// Frame-local node id.
-        node: u32,
-        /// Parent id, or `None` for the root.
-        parent: Option<u32>,
-        /// Index in the parent's children.
-        index: usize,
-        /// Primitive kind.
-        kind: Kind,
-    },
-    /// Semantic props, role or state changed.
-    Update {
-        /// Frame-local node id.
-        node: u32,
-        /// Accessibility role.
-        role: Role,
-        /// Accessibility state.
-        state: NodeState,
-        /// Semantic props.
-        props: Props,
-    },
-    /// A node was removed.
-    Remove {
-        /// Frame-local node id.
-        node: u32,
-    },
-    /// A node's logical rectangle from the shared engine.
-    Bounds {
-        /// Frame-local node id.
-        node: u32,
-        /// Logical rectangle in viewport units.
-        rect: Rect,
-    },
-    /// A text node's logical line boxes.
-    Text {
-        /// Frame-local node id.
-        node: u32,
-        /// Logical line boxes and byte ranges.
-        lines: Vec<TextLine>,
-        /// A line is wider than the box or the text is taller than it.
-        overflow: bool,
-    },
-    /// One committed frame.
-    Paint,
-}
+pub use taracea_host_core::Command;
 
 /// The first invalid update, effect list or layout.
 #[derive(Clone, PartialEq, Debug)]
@@ -256,136 +206,6 @@ impl HeadlessHost {
         self.effects = update.effects;
         self.scratch = std::mem::replace(&mut self.trace, trace);
         Ok(&self.trace)
-    }
-}
-
-fn push_geometry(tree: &Tree, layout: &Layout, trace: &mut Vec<Command>) {
-    for (node, rect) in tree.nodes.iter().zip(&layout.rects) {
-        trace.push(Command::Bounds {
-            node: node.id.0,
-            rect: *rect,
-        });
-    }
-    for block in &layout.text {
-        trace.push(Command::Text {
-            node: block.node.0,
-            lines: block.lines.clone(),
-            overflow: block.overflow,
-        });
-    }
-}
-
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-enum Identity {
-    Key(u64),
-    Position {
-        parent: Option<Box<Identity>>,
-        index: usize,
-    },
-}
-
-type IdentityMap = HashMap<Identity, NodeId>;
-type ParentMap = Vec<Option<(NodeId, usize)>>;
-
-struct IdentityTree {
-    ids: Vec<Identity>,
-    map: IdentityMap,
-    parent: ParentMap,
-}
-
-fn identities(tree: &Tree) -> IdentityTree {
-    let parent = parent_map(tree);
-
-    let mut ids: Vec<Identity> = Vec::with_capacity(tree.nodes.len());
-    for node in &tree.nodes {
-        let identity = if let Some(key) = node.key {
-            Identity::Key(key)
-        } else {
-            match parent[node.id.index()] {
-                Some((parent_id, index)) => Identity::Position {
-                    parent: Some(Box::new(ids[parent_id.index()].clone())),
-                    index,
-                },
-                None => Identity::Position {
-                    parent: None,
-                    index: 0,
-                },
-            }
-        };
-        ids.push(identity);
-    }
-
-    let map: IdentityMap = ids
-        .iter()
-        .cloned()
-        .zip(tree.nodes.iter().map(|node| node.id))
-        .collect();
-    IdentityTree { ids, map, parent }
-}
-
-fn create_all(tree: &Tree, trace: &mut Vec<Command>) {
-    let parent = parent_map(tree);
-    for node in &tree.nodes {
-        let (parent, index) = match parent[node.id.index()] {
-            Some((parent, index)) => (Some(parent.0), index),
-            None => (None, 0),
-        };
-        trace.push(Command::Create {
-            node: node.id.0,
-            parent,
-            index,
-            kind: node.kind,
-        });
-    }
-}
-
-fn parent_map(tree: &Tree) -> ParentMap {
-    let mut parent: ParentMap = vec![None; tree.nodes.len()];
-    for node in &tree.nodes {
-        for (index, child) in node.children.iter().enumerate() {
-            parent[child.index()] = Some((node.id, index));
-        }
-    }
-    parent
-}
-
-fn diff(previous: &Tree, next: &Tree, trace: &mut Vec<Command>) {
-    let previous_ids = identities(previous);
-    let next_ids = identities(next);
-
-    for (node, identity) in previous.nodes.iter().zip(&previous_ids.ids).rev() {
-        if !next_ids.map.contains_key(identity) {
-            trace.push(Command::Remove { node: node.id.0 });
-        }
-    }
-
-    for (node, identity) in next.nodes.iter().zip(&next_ids.ids) {
-        if !previous_ids.map.contains_key(identity) {
-            let (parent, index) = match next_ids.parent[node.id.index()] {
-                Some((parent, index)) => (Some(parent.0), index),
-                None => (None, 0),
-            };
-            trace.push(Command::Create {
-                node: node.id.0,
-                parent,
-                index,
-                kind: node.kind,
-            });
-        }
-    }
-
-    for (node, identity) in next.nodes.iter().zip(&next_ids.ids) {
-        if let Some(previous_id) = previous_ids.map.get(identity) {
-            let old = &previous.nodes[previous_id.index()];
-            if old.role != node.role || old.state != node.state || old.props != node.props {
-                trace.push(Command::Update {
-                    node: node.id.0,
-                    role: node.role,
-                    state: node.state,
-                    props: node.props.clone(),
-                });
-            }
-        }
     }
 }
 
