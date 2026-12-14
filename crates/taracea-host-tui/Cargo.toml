@@ -1,0 +1,26 @@
+[package]
+name = "taracea-host-tui"
+description = "Terminal cell renderer, focus and input for the Taracea cross-platform UI framework."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+keywords = ["gui", "tui", "terminal", "ansi"]
+categories = ["gui", "command-line-interface"]
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+taracea-core = { workspace = true }
+taracea-layout = { workspace = true }
+unicode-width = { workspace = true }
+
+[dev-dependencies]
+taracea-conformance = { workspace = true }
+
+[package.metadata.docs.rs]
+all-features = true

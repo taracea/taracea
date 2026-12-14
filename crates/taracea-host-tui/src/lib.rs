@@ -1,0 +1,945 @@
+//! The terminal host: a cell renderer, focus and portable key routing.
+//!
+//! The host consumes a validated semantic tree, asks [`taracea_layout`] for
+//! logical geometry, snaps it to cells and paints a reusable [`Screen`]. It also
+//! owns focus across updates: focus is keyed by node identity, never by the
+//! frame-local [`NodeId`].
+//!
+//! This is the Phase 3 renderer. The terminal backend (raw mode, alternate
+//! screen and `crossterm` input) and the shared command trace are layered around
+//! it; the painting and focus rules here are backend-independent and testable
+//! without a TTY.
+
+#![forbid(unsafe_code)]
+#![warn(missing_docs)]
+#![warn(rustdoc::broken_intra_doc_links)]
+
+mod cell;
+mod focus;
+mod render;
+
+use taracea_core::prelude::*;
+use taracea_layout::{
+    Layout, LayoutRequest, MonospaceMetrics, SnappedLayout, compute_validated, snap_cells,
+};
+
+pub use cell::{Attrs, Cell, Screen};
+
+/// Why the terminal host rejected a context or update.
+#[derive(Clone, Debug, PartialEq)]
+pub enum TuiError {
+    /// The context is not for the terminal medium.
+    NotTui,
+    /// A terminal context must carry cell metrics.
+    MissingCellMetrics,
+    /// The viewport is not a finite, non-negative size.
+    Viewport {
+        /// Requested width.
+        width: f32,
+        /// Requested height.
+        height: f32,
+    },
+    /// A cell size must be a finite, positive size.
+    Cell {
+        /// Requested width.
+        width: f32,
+        /// Requested height.
+        height: f32,
+    },
+    /// The viewport is smaller than one cell.
+    EmptyGrid,
+    /// The produced tree is invalid.
+    Tree(ValidationError),
+    /// The produced effect list is invalid.
+    Effects(ValidationError),
+    /// The shared layout engine rejected the tree or the metrics.
+    Layout(taracea_layout::LayoutError),
+}
+
+impl std::fmt::Display for TuiError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::NotTui => f.write_str("the terminal host needs a tui context"),
+            Self::MissingCellMetrics => f.write_str("the tui context has no cell metrics"),
+            Self::Viewport { width, height } => {
+                write!(f, "invalid viewport: {width} x {height}")
+            }
+            Self::Cell { width, height } => write!(f, "invalid cell: {width} x {height}"),
+            Self::EmptyGrid => f.write_str("the viewport is smaller than one cell"),
+            Self::Tree(error) => write!(f, "invalid tree: {error}"),
+            Self::Effects(error) => write!(f, "invalid effects: {error}"),
+            Self::Layout(error) => write!(f, "layout: {error}"),
+        }
+    }
+}
+
+impl std::error::Error for TuiError {}
+
+/// A terminal host owning the committed tree, geometry, focus and screen.
+#[derive(Clone, Debug)]
+pub struct TuiHost {
+    context: Context,
+    limits: Limits,
+    cell: CellMetrics,
+    metrics: MonospaceMetrics,
+    tree: Option<Tree>,
+    layout: Option<Layout>,
+    snapped: Option<SnappedLayout>,
+    screen: Screen,
+    focus: Option<NodeId>,
+    effects: Effects,
+    events: Vec<Event>,
+}
+
+impl TuiHost {
+    /// Creates a terminal host with the V1 limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the context is not a terminal, has no cell metrics
+    /// or has a viewport smaller than one cell.
+    pub fn new(context: Context) -> Result<Self, TuiError> {
+        Self::with_limits(context, Limits::default())
+    }
+
+    /// Creates a terminal host with custom limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for the same reasons as [`TuiHost::new`].
+    pub fn with_limits(context: Context, limits: Limits) -> Result<Self, TuiError> {
+        if context.platform != Platform::Tui {
+            return Err(TuiError::NotTui);
+        }
+        if !context.viewport.width.is_finite()
+            || context.viewport.width < 0.0
+            || !context.viewport.height.is_finite()
+            || context.viewport.height < 0.0
+        {
+            return Err(TuiError::Viewport {
+                width: context.viewport.width,
+                height: context.viewport.height,
+            });
+        }
+        let cell = context.cell.ok_or(TuiError::MissingCellMetrics)?;
+        if !cell.width.is_finite()
+            || cell.width <= 0.0
+            || !cell.height.is_finite()
+            || cell.height <= 0.0
+        {
+            return Err(TuiError::Cell {
+                width: cell.width,
+                height: cell.height,
+            });
+        }
+        let width = (context.viewport.width / cell.width).floor() as usize;
+        let height = (context.viewport.height / cell.height).floor() as usize;
+        if width == 0 || height == 0 {
+            return Err(TuiError::EmptyGrid);
+        }
+        Ok(Self {
+            metrics: MonospaceMetrics::new(cell),
+            context,
+            limits,
+            cell,
+            tree: None,
+            layout: None,
+            snapped: None,
+            screen: Screen::new(width, height),
+            focus: None,
+            effects: Effects::none(),
+            events: Vec::new(),
+        })
+    }
+
+    /// The context passed to every `view` and `update`.
+    #[must_use]
+    pub const fn context(&self) -> &Context {
+        &self.context
+    }
+
+    /// The cell size used for snapping and painting.
+    #[must_use]
+    pub const fn cell(&self) -> CellMetrics {
+        self.cell
+    }
+
+    /// The last committed tree.
+    #[must_use]
+    pub const fn tree(&self) -> Option<&Tree> {
+        self.tree.as_ref()
+    }
+
+    /// The logical geometry of the last committed tree.
+    #[must_use]
+    pub const fn layout(&self) -> Option<&Layout> {
+        self.layout.as_ref()
+    }
+
+    /// The cell-snapped geometry of the last committed tree.
+    #[must_use]
+    pub const fn snapped(&self) -> Option<&SnappedLayout> {
+        self.snapped.as_ref()
+    }
+
+    /// The current frame.
+    #[must_use]
+    pub const fn screen(&self) -> &Screen {
+        &self.screen
+    }
+
+    /// The effects of the last update.
+    #[must_use]
+    pub const fn effects(&self) -> &Effects {
+        &self.effects
+    }
+
+    /// The focused node in the current tree.
+    #[must_use]
+    pub const fn focused(&self) -> Option<NodeId> {
+        self.focus
+    }
+
+    /// Focus events produced by the host and not yet delivered to an app.
+    #[must_use]
+    pub fn take_events(&mut self) -> Vec<Event> {
+        std::mem::take(&mut self.events)
+    }
+
+    /// Mounts the first tree and applies autofocus.
+    ///
+    /// # Errors
+    ///
+    /// Returns the first invalid tree, effect list or layout failure.
+    pub fn mount<A: App>(&mut self, app: &mut A) -> Result<&Screen, TuiError> {
+        let context = self.context.clone();
+        let update = Update::new(app.view(&context).build(), Effects::none());
+        self.apply_inner(update, true)?;
+        self.deliver_pending(app)?;
+        Ok(&self.screen)
+    }
+
+    /// Applies one event and commits the next frame.
+    ///
+    /// # Errors
+    ///
+    /// Returns the first invalid tree, effect list or layout failure.
+    pub fn dispatch<A: App>(&mut self, app: &mut A, event: Event) -> Result<&Screen, TuiError> {
+        let context = self.context.clone();
+        let update = app.update_to_tree(event, &context);
+        self.apply(update)?;
+        self.deliver_pending(app)?;
+        Ok(&self.screen)
+    }
+
+    /// Routes one portable key chord through host-owned focus and activation.
+    ///
+    /// The returned events are already reflected in the focus ring. The caller
+    /// delivers them to the app, usually through [`TuiHost::dispatch`] or
+    /// [`TuiHost::dispatch_key`].
+    #[must_use]
+    pub fn key(&mut self, chord: KeyChord) -> Vec<Event> {
+        let Some(tree) = self.tree.as_ref() else {
+            return Vec::new();
+        };
+
+        if is_plain(chord, KeyCode::Tab) {
+            return self.move_focus(true);
+        }
+        if is_shift_only(chord, KeyCode::Tab) {
+            return self.move_focus(false);
+        }
+
+        let Some(focused) = self.focus else {
+            return vec![Event::key(None, chord)];
+        };
+        let Some(node) = tree.node(focused) else {
+            return vec![Event::key(None, chord)];
+        };
+        let disabled = focus::disabled_flags(tree);
+        if disabled[focused.index()] {
+            return Vec::new();
+        }
+
+        if is_plain(chord, KeyCode::Enter) {
+            if node.kind == Kind::TextBox {
+                return vec![targeted(tree, EventKind::Submit, focused).with_payload(
+                    EventPayload::Text(node.props.value.clone().unwrap_or_default()),
+                )];
+            }
+            if actionable(node) {
+                return vec![targeted(tree, EventKind::Activate, focused)];
+            }
+        }
+        if is_plain(chord, KeyCode::Space)
+            && (matches!(node.kind, Kind::Button) || matches!(node.role, Role::Tab))
+            && actionable(node)
+        {
+            return vec![targeted(tree, EventKind::Activate, focused)];
+        }
+
+        vec![Event::key(Some(focused), chord)]
+    }
+
+    /// Routes one chord and delivers every resulting event to the app.
+    ///
+    /// # Errors
+    ///
+    /// Returns the first invalid tree, effect list or layout failure.
+    pub fn dispatch_key<A: App>(
+        &mut self,
+        app: &mut A,
+        chord: KeyChord,
+    ) -> Result<&Screen, TuiError> {
+        for event in self.key(chord) {
+            self.dispatch(app, event)?;
+        }
+        Ok(&self.screen)
+    }
+
+    /// Focuses the next focusable node, wrapping at the end.
+    #[must_use]
+    pub fn focus_next(&mut self) -> Vec<Event> {
+        self.move_focus(true)
+    }
+
+    /// Focuses the previous focusable node, wrapping at the start.
+    #[must_use]
+    pub fn focus_previous(&mut self) -> Vec<Event> {
+        self.move_focus(false)
+    }
+
+    /// Focuses a node when it is focusable and enabled.
+    ///
+    /// Returns the focus/blur events and whether focus moved.
+    pub fn focus_node(&mut self, node: NodeId) -> (bool, Vec<Event>) {
+        let Some(tree) = self.tree.as_ref() else {
+            return (false, Vec::new());
+        };
+        let disabled = focus::disabled_flags(tree);
+        if !focus::is_focusable(tree, node, &disabled) {
+            return (false, Vec::new());
+        }
+        let events = self.set_focus(Some(node));
+        (self.focus == Some(node), events)
+    }
+
+    /// Removes focus, returning the blur event when one is due.
+    pub fn blur(&mut self) -> Vec<Event> {
+        self.set_focus(None)
+    }
+
+    /// Applies one update, validates it, updates focus and paints the frame.
+    ///
+    /// When the tree is equal and the viewport has not changed, the previous
+    /// layout and snapped geometry are reused; only the focus ring and the
+    /// frame are rebuilt.
+    ///
+    /// # Errors
+    ///
+    /// Returns the first invalid tree, effect list or layout failure.
+    pub fn apply(&mut self, update: Update) -> Result<&Screen, TuiError> {
+        self.apply_inner(update, false)?;
+        Ok(&self.screen)
+    }
+
+    fn apply_inner(&mut self, update: Update, initial: bool) -> Result<(), TuiError> {
+        update
+            .tree
+            .validate_with(&self.limits)
+            .map_err(TuiError::Tree)?;
+        update
+            .effects
+            .validate_with(&self.limits)
+            .map_err(TuiError::Effects)?;
+
+        let old_tree = self.tree.as_ref();
+        let old_order = old_tree.map(focus::order).unwrap_or_default();
+        let old_index = self
+            .focus
+            .and_then(|focused| old_order.iter().position(|node| *node == focused));
+        let old_focus = self.focus;
+        let old_anchor = old_tree.and_then(|tree| {
+            let parents = focus::parents(tree);
+            self.focus.and_then(|id| focus::anchor(tree, &parents, id))
+        });
+
+        let disabled = focus::disabled_flags(&update.tree);
+        let order = focus::order(&update.tree);
+        let mut next_focus = old_anchor
+            .as_ref()
+            .and_then(|anchor| focus::resolve(&update.tree, anchor))
+            .filter(|id| focus::is_focusable(&update.tree, *id, &disabled));
+
+        if next_focus.is_none() {
+            if old_focus.is_some() {
+                if !order.is_empty() {
+                    let index = old_index.unwrap_or(0).min(order.len() - 1);
+                    next_focus = Some(order[index]);
+                }
+            } else if initial {
+                next_focus = order.iter().copied().find(|id| {
+                    update
+                        .tree
+                        .node(*id)
+                        .is_some_and(|node| node.props.autofocus)
+                });
+            }
+        }
+
+        for effect in &update.effects {
+            if let Effect::Focus(id) = effect
+                && focus::is_focusable(&update.tree, *id, &disabled)
+            {
+                next_focus = Some(*id);
+            }
+        }
+
+        let reusable = self.tree.as_ref() == Some(&update.tree)
+            && self
+                .layout
+                .as_ref()
+                .is_some_and(|layout| layout.viewport == self.context.viewport)
+            && self.snapped.is_some();
+
+        if reusable {
+            enqueue_focus_events(
+                &mut self.events,
+                old_tree,
+                old_focus,
+                &update.tree,
+                next_focus,
+            );
+            let snapped = self.snapped.as_ref().expect("checked above");
+            self.screen.clear();
+            render::paint(&mut self.screen, &update.tree, snapped, next_focus);
+            self.focus = next_focus;
+            self.tree = Some(update.tree);
+            self.effects = update.effects;
+            return Ok(());
+        }
+
+        let layout = compute_validated(LayoutRequest {
+            tree: &update.tree,
+            viewport: self.context.viewport,
+            metrics: &self.metrics,
+        })
+        .map_err(TuiError::Layout)?;
+        let snapped = snap_cells(&layout, &update.tree, self.cell).map_err(TuiError::Layout)?;
+
+        enqueue_focus_events(
+            &mut self.events,
+            old_tree,
+            old_focus,
+            &update.tree,
+            next_focus,
+        );
+
+        self.screen.clear();
+        render::paint(&mut self.screen, &update.tree, &snapped, next_focus);
+        self.tree = Some(update.tree);
+        self.layout = Some(layout);
+        self.snapped = Some(snapped);
+        self.focus = next_focus;
+        self.effects = update.effects;
+        Ok(())
+    }
+
+    fn move_focus(&mut self, forward: bool) -> Vec<Event> {
+        let Some(tree) = self.tree.as_ref() else {
+            return Vec::new();
+        };
+        let order = focus::order(tree);
+        if order.is_empty() {
+            return self.set_focus(None);
+        }
+        let current = self
+            .focus
+            .and_then(|focused| order.iter().position(|node| *node == focused));
+        let next = match current {
+            Some(index) if forward => order[(index + 1) % order.len()],
+            Some(index) => order[(index + order.len() - 1) % order.len()],
+            None if forward => order[0],
+            None => order[order.len() - 1],
+        };
+        if self.focus == Some(next) {
+            return Vec::new();
+        }
+        self.set_focus(Some(next))
+    }
+
+    fn set_focus(&mut self, next: Option<NodeId>) -> Vec<Event> {
+        let old = self.focus;
+        if old == next {
+            return Vec::new();
+        }
+        let mut events = Vec::with_capacity(2);
+        if let Some(tree) = self.tree.as_ref() {
+            if let Some(old) = old {
+                events.push(targeted(tree, EventKind::Blur, old));
+            }
+            if let Some(next) = next {
+                events.push(targeted(tree, EventKind::Focus, next));
+            }
+        }
+        self.focus = next;
+        self.repaint();
+        events
+    }
+
+    fn repaint(&mut self) {
+        let (Some(tree), Some(snapped)) = (self.tree.as_ref(), self.snapped.as_ref()) else {
+            return;
+        };
+        self.screen.clear();
+        render::paint(&mut self.screen, tree, snapped, self.focus);
+    }
+
+    fn deliver_pending<A: App>(&mut self, app: &mut A) -> Result<(), TuiError> {
+        // An update may invalidate the focused node and produce a blur/focus
+        // pair. The app can react to those events; bound the cascade so a buggy
+        // app cannot spin the host.
+        for _ in 0..8 {
+            let events = self.take_events();
+            if events.is_empty() {
+                return Ok(());
+            }
+            for event in events {
+                let context = self.context.clone();
+                let update = app.update_to_tree(event, &context);
+                self.apply(update)?;
+            }
+        }
+        Ok(())
+    }
+}
+
+fn is_plain(chord: KeyChord, code: KeyCode) -> bool {
+    chord.code == code && chord.modifiers.is_empty()
+}
+
+fn is_shift_only(chord: KeyChord, code: KeyCode) -> bool {
+    chord.code == code
+        && chord.modifiers.shift
+        && !chord.modifiers.ctrl
+        && !chord.modifiers.alt
+        && !chord.modifiers.meta
+}
+
+fn actionable(node: &Node) -> bool {
+    node.props.action.is_some() || matches!(node.kind, Kind::Button | Kind::TextBox)
+}
+
+fn targeted(tree: &Tree, kind: EventKind, id: NodeId) -> Event {
+    let mut event = Event::new(kind).with_node(id);
+    if let Some(node) = tree.node(id) {
+        if let Some(key) = node.key {
+            event = event.with_key(key);
+        }
+        if let Some(action) = node.props.action {
+            event = event.with_action(action);
+        }
+    }
+    event
+}
+
+fn enqueue_focus_events(
+    events: &mut Vec<Event>,
+    old_tree: Option<&Tree>,
+    old_focus: Option<NodeId>,
+    new_tree: &Tree,
+    new_focus: Option<NodeId>,
+) {
+    if old_focus == new_focus {
+        return;
+    }
+    if let (Some(old), Some(tree)) = (old_focus, old_tree) {
+        events.push(targeted(tree, EventKind::Blur, old));
+    }
+    if let Some(new) = new_focus {
+        events.push(targeted(new_tree, EventKind::Focus, new));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use taracea_conformance::DemoApp;
+
+    fn context(columns: usize, rows: usize) -> Context {
+        Context::new(
+            Platform::Tui,
+            Size::new(columns as f32 * 8.0, rows as f32 * 16.0),
+        )
+    }
+
+    struct TreeApp {
+        element: Element,
+        updates: usize,
+    }
+
+    impl TreeApp {
+        fn new(element: Element) -> Self {
+            Self {
+                element,
+                updates: 0,
+            }
+        }
+    }
+
+    impl App for TreeApp {
+        fn init(_context: &Context) -> Self {
+            Self::new(Element::new(Kind::Column))
+        }
+
+        fn view(&self, _context: &Context) -> Element {
+            self.element.clone()
+        }
+
+        fn update(&mut self, _event: Event, _context: &Context) -> Effects {
+            self.updates += 1;
+            Effects::none()
+        }
+    }
+
+    fn buttons() -> Element {
+        Element::new(Kind::Column)
+            .child(Element::new(Kind::Button).key(1).text("One").action(10))
+            .child(
+                Element::new(Kind::Button)
+                    .key(2)
+                    .text("Two")
+                    .action(20)
+                    .disabled(true),
+            )
+            .child(Element::new(Kind::TextBox).key(3).value("hello").action(30))
+            .child(Element::new(Kind::Button).key(4).text("Four").action(40))
+    }
+
+    #[test]
+    fn a_small_frame_is_stable() {
+        let context = context(8, 3);
+        let mut app =
+            TreeApp::new(Element::new(Kind::Column).child(Element::new(Kind::Text).text("Hi")));
+        let mut host = TuiHost::new(context).unwrap();
+        host.mount(&mut app).unwrap();
+        assert_eq!(host.screen().text(), "Hi      \n        \n        ");
+        assert_eq!(
+            host.screen().to_ansi(),
+            "\x1b[HHi      \x1b[2;1H        \x1b[3;1H        \x1b[0m"
+        );
+    }
+
+    #[test]
+    fn renders_the_demo_to_cells() {
+        let context = context(80, 24);
+        let mut app = DemoApp::init(&context);
+        let mut host = TuiHost::new(context).unwrap();
+        let screen = host.mount(&mut app).unwrap();
+        let text = screen.text();
+        assert!(text.contains("Files"), "{text}");
+        assert!(text.contains("Refresh"), "{text}");
+        assert!(text.contains("Local"), "{text}");
+        assert!(text.contains("alpha"), "{text}");
+        assert!(text.contains("3 items"), "{text}");
+        assert_eq!(screen.width(), 80);
+        assert_eq!(screen.height(), 24);
+    }
+
+    #[test]
+    fn truncates_text_at_the_box_with_an_ellipsis() {
+        let context = context(10, 2);
+        let mut app = TreeApp::new(
+            Element::new(Kind::Column)
+                .child(Element::new(Kind::Text).text("abcdefghij").max_width(40.0)),
+        );
+        let mut host = TuiHost::new(context).unwrap();
+        host.mount(&mut app).unwrap();
+        assert!(host.screen().text().starts_with("abcd…"));
+    }
+
+    #[test]
+    fn wide_text_truncates_one_glyph_at_a_time() {
+        let context = context(10, 2);
+        let mut app = TreeApp::new(
+            Element::new(Kind::Column)
+                .child(Element::new(Kind::Text).text("日本語").max_width(40.0)),
+        );
+        let mut host = TuiHost::new(context).unwrap();
+        host.mount(&mut app).unwrap();
+        let text = host.screen().text();
+        assert!(text.starts_with("日 本 …"), "{text:?}");
+    }
+
+    #[test]
+    fn tab_wraps_and_skips_disabled_nodes() {
+        let context = context(40, 10);
+        let mut app = TreeApp::new(buttons());
+        let mut host = TuiHost::new(context).unwrap();
+        host.mount(&mut app).unwrap();
+        assert_eq!(host.focused(), None);
+
+        let events = host.key(KeyChord::new(KeyCode::Tab));
+        assert_eq!(host.focused(), Some(NodeId(1)));
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].kind, EventKind::Focus);
+
+        let _ = host.key(KeyChord::new(KeyCode::Tab));
+        assert_eq!(
+            host.focused(),
+            Some(NodeId(3)),
+            "the disabled button is skipped"
+        );
+
+        let _ = host.key(KeyChord::new(KeyCode::Tab));
+        assert_eq!(host.focused(), Some(NodeId(4)));
+
+        let _ = host.key(KeyChord::new(KeyCode::Tab));
+        assert_eq!(host.focused(), Some(NodeId(1)), "Tab wraps forward");
+
+        let shift_tab = KeyChord::new(KeyCode::Tab).with_modifiers(Modifiers {
+            shift: true,
+            ..Modifiers::NONE
+        });
+        let _ = host.key(shift_tab);
+        assert_eq!(host.focused(), Some(NodeId(4)), "Shift+Tab wraps backward");
+    }
+
+    #[test]
+    fn autofocus_picks_the_first_request() {
+        let context = context(40, 10);
+        let mut app = TreeApp::new(
+            Element::new(Kind::Column)
+                .child(Element::new(Kind::Button).text("first"))
+                .child(Element::new(Kind::Button).autofocus(true).text("chosen")),
+        );
+        let mut host = TuiHost::new(context).unwrap();
+        host.mount(&mut app).unwrap();
+        assert_eq!(host.focused(), Some(NodeId(2)));
+        assert_eq!(app.updates, 1, "autofocus is delivered as a focus event");
+    }
+
+    #[test]
+    fn enter_activates_the_focused_button_with_key_and_action() {
+        let context = context(40, 10);
+        let mut app = TreeApp::new(buttons());
+        let mut host = TuiHost::new(context).unwrap();
+        host.mount(&mut app).unwrap();
+        host.focus_node(NodeId(1));
+
+        let events = host.key(KeyChord::new(KeyCode::Enter));
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].kind, EventKind::Activate);
+        assert_eq!(events[0].node, Some(NodeId(1)));
+        assert_eq!(events[0].key, Some(1));
+        assert_eq!(events[0].action, Some(10));
+    }
+
+    #[test]
+    fn enter_in_a_textbox_submits_the_value() {
+        let context = context(40, 10);
+        let mut app = TreeApp::new(buttons());
+        let mut host = TuiHost::new(context).unwrap();
+        host.mount(&mut app).unwrap();
+        host.focus_node(NodeId(3));
+
+        let events = host.key(KeyChord::new(KeyCode::Enter));
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].kind, EventKind::Submit);
+        assert_eq!(events[0].payload, EventPayload::Text("hello".to_owned()));
+    }
+
+    #[test]
+    fn space_activates_buttons_but_is_a_key_elsewhere() {
+        let context = context(40, 10);
+        let mut app = TreeApp::new(buttons());
+        let mut host = TuiHost::new(context).unwrap();
+        host.mount(&mut app).unwrap();
+
+        host.focus_node(NodeId(1));
+        let events = host.key(KeyChord::new(KeyCode::Space));
+        assert_eq!(events[0].kind, EventKind::Activate);
+
+        host.focus_node(NodeId(3));
+        let events = host.key(KeyChord::new(KeyCode::Space));
+        assert_eq!(events[0].kind, EventKind::Key);
+    }
+
+    #[test]
+    fn plain_chords_are_not_consumed() {
+        let context = context(40, 10);
+        let mut app = TreeApp::new(buttons());
+        let mut host = TuiHost::new(context).unwrap();
+        host.mount(&mut app).unwrap();
+        host.focus_node(NodeId(1));
+
+        let chord = KeyChord::new(KeyCode::Char('x'));
+        let events = host.key(chord);
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].kind, EventKind::Key);
+        assert_eq!(events[0].node, Some(NodeId(1)));
+        assert_eq!(events[0].payload, EventPayload::Key(chord));
+    }
+
+    #[test]
+    fn a_disabled_node_cannot_be_focused() {
+        let context = context(40, 10);
+        let mut app = TreeApp::new(buttons());
+        let mut host = TuiHost::new(context).unwrap();
+        host.mount(&mut app).unwrap();
+        let (moved, events) = host.focus_node(NodeId(2));
+        assert!(!moved);
+        assert!(events.is_empty());
+        assert_eq!(host.focused(), None);
+    }
+
+    #[test]
+    fn focus_follows_a_key_when_rows_reorder() {
+        struct Reorder {
+            reversed: bool,
+        }
+
+        impl App for Reorder {
+            fn init(_context: &Context) -> Self {
+                Self { reversed: false }
+            }
+
+            fn view(&self, _context: &Context) -> Element {
+                let first = Element::new(Kind::Button).key(1).text("Alpha");
+                let second = Element::new(Kind::Button).key(2).text("Beta");
+                let root = Element::new(Kind::Column);
+                if self.reversed {
+                    root.child(second).child(first)
+                } else {
+                    root.child(first).child(second)
+                }
+            }
+
+            fn update(&mut self, event: Event, _context: &Context) -> Effects {
+                if event.kind == EventKind::Activate {
+                    self.reversed = true;
+                }
+                Effects::none()
+            }
+        }
+
+        let context = context(40, 10);
+        let mut app = Reorder { reversed: false };
+        let mut host = TuiHost::new(context).unwrap();
+        host.mount(&mut app).unwrap();
+        host.focus_node(NodeId(2));
+        assert_eq!(host.focused(), Some(NodeId(2)));
+
+        host.dispatch(&mut app, Event::activate(NodeId(0))).unwrap();
+        assert_eq!(host.focused(), Some(NodeId(1)), "Beta moved to the front");
+    }
+
+    #[test]
+    fn focus_moves_forward_when_the_focused_node_disappears() {
+        struct Vanish {
+            show: bool,
+        }
+
+        impl App for Vanish {
+            fn init(_context: &Context) -> Self {
+                Self { show: true }
+            }
+
+            fn view(&self, _context: &Context) -> Element {
+                let mut root = Element::new(Kind::Column)
+                    .child(Element::new(Kind::Button).key(1).text("Keep"));
+                if self.show {
+                    root = root.child(Element::new(Kind::Button).key(2).text("Gone"));
+                }
+                root
+            }
+
+            fn update(&mut self, event: Event, _context: &Context) -> Effects {
+                if event.kind == EventKind::Activate {
+                    self.show = false;
+                }
+                Effects::none()
+            }
+        }
+
+        let context = context(40, 10);
+        let mut app = Vanish { show: true };
+        let mut host = TuiHost::new(context).unwrap();
+        host.mount(&mut app).unwrap();
+        host.focus_node(NodeId(2));
+
+        host.dispatch(&mut app, Event::activate(NodeId(0))).unwrap();
+        assert_eq!(host.focused(), Some(NodeId(1)));
+    }
+
+    #[test]
+    fn a_focus_effect_moves_focus_after_the_tree_is_mounted() {
+        struct FocusOnUpdate;
+
+        impl App for FocusOnUpdate {
+            fn init(_context: &Context) -> Self {
+                Self
+            }
+
+            fn view(&self, _context: &Context) -> Element {
+                Element::new(Kind::Column)
+                    .child(Element::new(Kind::Button).key(1).text("One"))
+                    .child(Element::new(Kind::Button).key(2).text("Two"))
+            }
+
+            fn update(&mut self, event: Event, _context: &Context) -> Effects {
+                if event.kind == EventKind::Activate {
+                    Effects::none().with(Effect::focus(NodeId(2)))
+                } else {
+                    Effects::none()
+                }
+            }
+        }
+
+        let context = context(40, 10);
+        let mut app = FocusOnUpdate;
+        let mut host = TuiHost::new(context).unwrap();
+        host.mount(&mut app).unwrap();
+        host.dispatch(&mut app, Event::activate(NodeId(0))).unwrap();
+        assert_eq!(host.focused(), Some(NodeId(2)));
+    }
+
+    #[test]
+    fn the_focus_ring_is_reverse_video() {
+        let context = context(40, 10);
+        let mut app = TreeApp::new(buttons());
+        let mut host = TuiHost::new(context).unwrap();
+        host.mount(&mut app).unwrap();
+        host.focus_node(NodeId(1));
+        assert!(host.screen().to_ansi().contains("\x1b[7m"));
+        host.blur();
+        assert!(!host.screen().to_ansi().contains("\x1b[7m"));
+    }
+
+    #[test]
+    fn effects_only_updates_reuse_the_frame() {
+        let context = context(40, 10);
+        let mut app = TreeApp::new(buttons());
+        let mut host = TuiHost::new(context).unwrap();
+        host.mount(&mut app).unwrap();
+        let before = host.screen().text();
+        let rects = host.layout().unwrap().rects.clone();
+
+        host.dispatch(&mut app, Event::activate(NodeId(0))).unwrap();
+        assert_eq!(host.screen().text(), before);
+        assert_eq!(host.layout().unwrap().rects, rects);
+        assert_eq!(app.updates, 1);
+    }
+
+    #[test]
+    fn rejects_a_non_terminal_context() {
+        let context = Context::new(Platform::Web, Size::new(800.0, 600.0));
+        assert_eq!(TuiHost::new(context).unwrap_err(), TuiError::NotTui);
+    }
+
+    #[test]
+    fn rejects_a_viewport_smaller_than_one_cell() {
+        let context = context(0, 4);
+        assert_eq!(TuiHost::new(context).unwrap_err(), TuiError::EmptyGrid);
+    }
+}
