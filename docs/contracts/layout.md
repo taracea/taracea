@@ -15,6 +15,10 @@ pub struct LayoutRequest<'a> {
 pub fn compute(request: LayoutRequest<'_>) -> Result<Layout, LayoutError>;
 ```
 
+A host that already validated the tree with its own limits calls
+`compute_validated` instead; it checks the viewport and metrics but does not
+validate the tree a second time. Validation is never skipped, only done once.
+
 The app never calls this function and never sees its output. The host calls it
 after every update and before it mounts or patches widgets.
 
@@ -297,6 +301,11 @@ pins metrics so it tests the engine, and host goldens test the host.
 - Build is linear in nodes; layout is linear on average.
 - Text shaping is cached per `(kind, text)` within one layout pass; the same
   glyph run is not shaped twice.
+- A host that already validated with its own limits calls `compute_validated`
+  instead of `compute`; validation is never skipped, only done once.
+- If the tree is unchanged and the viewport and metrics are unchanged, a host
+  may reuse the previous `Layout` and rebuild only the per-frame bounds, text
+  and paint commands. The trace still describes the committed frame.
 - V1 recomputes the whole tree per update. Dirty-subtree recomputation and
   virtualization are later, additive work.
 - Budget: a 4096-node tree and a 200×60 terminal frame in one frame budget

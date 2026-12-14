@@ -127,3 +127,41 @@ silent fork.
 - Layout is computed per frame; only dirty subtrees trigger a recompute (V1.1).
 - The terminal host budgets a frame in cells, not pixels: a 200×60 screen is
   cheap, and a host that cannot paint it in one frame is a bug.
+
+## Optimization ladder
+
+The full snapshot plus linear passes is the contract, not a temporary shortcut.
+Optimize inside the passes before adding API or modes.
+
+Implemented:
+
+- one validation per host: `compute_validated` after `validate_with`;
+- layout reuse when the tree, viewport and metrics are unchanged;
+- a pre-order parent map on mount and trace-buffer reuse in the headless host.
+
+Measure before adding any of these:
+
+- cache the previous identity map between frames (the diff currently rebuilds
+  both sides);
+- cache `break_ranges` per `(kind, text, width)` within a pass;
+- reuse layout and trace buffer capacities in every host, not just headless.
+
+Additive later, each with a bench as its trigger:
+
+- a persistent taffy tree with dirty subtrees, when layout dominates the frame;
+- virtualized tables with `visible_range`, when a view needs more rows than the
+  node budget;
+- `App::view_tree` to write a tree directly, when guest snapshot construction
+  dominates;
+- a cross-frame shaping cache in the host, when shaping dominates.
+
+Rejected as over-engineering for this mechanism:
+
+- app-supplied patches or a retained component tree: two sources of diff and
+  local state the host cannot validate;
+- a byte codec for speed: a second schema and a second decoder;
+- public "fast mode" flags that skip validation or change semantics; if a mode
+  changes what is rendered (virtualization), it is a feature with its own
+  conformance tests, not a performance switch.
+
+Do not add an opt-in to the ABI. Additive API only when it changes semantics.
