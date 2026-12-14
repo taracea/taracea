@@ -87,6 +87,7 @@ Silence is not acceptance. A changed decision that is not recorded is drift.
 | OI-51 | Host | Does TUI claim clipboard? | Only when OSC 52 is verified; otherwise false. | deferred 2026-12-14 · Phase 3 |
 | OI-57 | Release | Migrate the published `0.0.1` ABI string to `taracea:app/guest@1`? | Fold into `0.1.0`; `0.0.1` stays historical. | accepted 2026-12-14 |
 | OI-60 | ABI | Does the produced component preserve the `guest` world name? | Host validates the imported `taracea:app/types@1.0.0` interface and exports; `guest` is a tooling/ABI-family label. | accepted 2026-12-14 |
+| OI-61 | Scope | Is a remote-UI service (the Anthracite model) part of Taracea's runtime? | No: the app runs on the host. A remote projection is an embedder layer built on a host. | accepted 2026-12-14 |
 | OI-59 | Naming | Adopt gist names: `Thickness`, `AxisAlignment`/`ContentAlignment`, `SpaceEvenly`? | Adopted 2026-12-14, including `SpaceEvenly`. | accepted |
 
 ### P2 — product, operations, governance
@@ -375,6 +376,28 @@ toolchain supports it.
 **Recommendation.** (a) for V1: validate the concrete interface package, major and
 exported signatures; keep `taracea:app/guest@1` as the ABI family in docs and
 goldens. **Accepted 2026-12-14.**
+
+### OI-61 — Placement: the app runs on the host
+
+**Question.** Does the core serve a remote-UI model, where a service exposes an
+interface and thin clients render it?
+
+**Proposal.** No. Taracea is local: the host owns the app instance, the layout and
+the rendering for one medium. There is no remote app mode, no attach/detach, no
+session multiplexing and no transport in the core. The Anthracite model can be
+built on Taracea as an embedder layer: a server runs the host and its own protocol
+projects the tree and the command trace to thin clients. Taracea permits that
+because the tree is data and the trace is deterministic, but does not force it;
+`Context`, events, effects and the ABI assume no peer.
+
+**Why.** A remote UI brings identity, sessions, reconnect, flow control and trust
+per client — platform concerns the scope already assigns to the embedder. Baking
+them into the core would make every local host pay for a model it does not use.
+
+**Boundary.** The golden JSON is a test convention, not a remote protocol, and a
+host feature is a property of the medium, not a grant to a connection.
+
+**Close by.** Accepted 2026-12-14; recorded in [scope.md](../design/scope.md#placement).
 
 ## P1 notes
 

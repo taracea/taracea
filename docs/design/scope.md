@@ -25,9 +25,29 @@ to the UI core:
 - routing, deep links, Intents, capability resolution and service discovery;
 - operation catalogs, RPC schemas and payload encodings;
 - component registries, background services and IPC;
+- remote UI services, thin-client transports, per-client sessions and connection
+  lifecycle;
 - native menus, tray, drag and drop and shell integration;
 - native widgets, a styling system beyond semantic theme tokens, an editor or a
   package manager.
+
+## Placement
+
+The app runs on the host. In both runtime modes the host owns the component
+instance and calls `init`/`dispatch` in process: the tree, the effects and the
+geometry never leave it. There is no remote app mode, no thin client, no attach
+or detach and no session id in the core.
+
+A service that projects a UI to remote clients (the Anthracite model) can be
+built **on top of** Taracea: a server runs the host and its own transport carries
+the tree and the command trace to thin clients. That projection is embedder
+code. Taracea makes it possible — the tree is plain data and the trace is
+deterministic — but does not require it, ship it or design around it. Nothing in
+`Context`, the event set, the effects or the ABI assumes a connection, a peer or
+a session.
+
+The JSON in [goldens](../contracts/goldens.md) is the test convention, not a
+remote protocol.
 
 ## The seam
 

@@ -36,6 +36,10 @@ Two runtime modes share the contract:
 The ABI does not change between modes; only the runtime does. This keeps the
 sandbox from being a permanent performance tax.
 
+Both modes are local: the app, the layout and the rendering run in the same host.
+A service that exposes a UI to remote clients is an embedder projection on top of
+a host, not a third runtime mode; see [scope.md](scope.md#placement).
+
 ## The data
 
 The tree is a flat, pre-order node table, not a recursive type. It is cheap to

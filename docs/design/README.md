@@ -64,6 +64,8 @@ ADR, not a requirement for V1.
 - Pixel parity between a terminal and a retina display. Parity is structural and
   behavioral.
 - A dynamic component registry in V1.
+- A remote-UI service, thin client or session protocol in the core. That layer
+  is the embedder's; Taracea hosts render locally (see [scope.md](scope.md#placement)).
 - A visual editor.
 - Hot reload with state preservation beyond rebuild-and-reload in V1.
 

@@ -1,8 +1,9 @@
 # Host: the interpreter
 
-A host is a trusted client that turns a semantic tree into one medium. It embeds
-no app logic, reads no app source and never inspects app state. It is the same
-contract for terminal, web, desktop and headless.
+A host is a trusted local interpreter that turns a semantic tree into one medium.
+The app instance runs inside the host, so nothing is sent to a remote renderer.
+The host embeds no app logic, reads no app source and never inspects app state. It
+is the same contract for terminal, web, desktop and headless.
 
 ## Responsibilities
 
