@@ -148,11 +148,12 @@ the web renderer, the shared geometry and the host contracts are reused as-is.
 fuel-exhausted instance fails closed.
 
 **Status:** exit criterion met. The broker records a bounded audit trail with the
-outcome code for every call (`docs/design/broker.md`); the browser client times
-out and cancels in-flight calls with explicit `timeout`/`cancelled` results; and
-wasmtime runs with host-configured fuel, memory and an epoch execution deadline,
-poisoning the instance on exhaustion, a timeout or a fatal guest error. Still
-open inside this phase: call-concurrency budgets and the fuzzing pass.
+outcome code for every call and enforces a concurrent-call budget
+(`docs/design/broker.md`); the browser client times out and cancels in-flight
+calls with explicit `timeout`/`cancelled` results; and wasmtime runs with
+host-configured fuel, memory and an epoch execution deadline, poisoning the
+instance on exhaustion, a timeout or a fatal guest error. Still open inside this
+phase: the fuzzing pass.
 
 ## Phase 7 — Tooling and packaging
 

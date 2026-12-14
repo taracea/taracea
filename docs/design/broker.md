@@ -99,6 +99,21 @@ first update with no pending calls. `WasmApp` in `taracea-wasm` wraps that
 instance as a host `App`, so `TuiHost::dispatch_with` can drive the component
 without a separate call loop.
 
+## Concurrency budget
+
+The demo broker reserves a slot for every call with a non-blocking budget
+(`CallBudget`). The default is 32 simultaneous calls; `TARACEA_CALL_BUDGET`
+overrides it. When the budget is exhausted the call is refused before touching
+the filesystem:
+
+```json
+{"code":"denied","message":"call budget exhausted (0 simultaneous calls)"}
+```
+
+The refusal is audited like any other denial. The guard releases its slot on
+drop, so early returns cannot leak the budget. A product broker can replace the
+budget with a queue, but the seam stays synchronous: queueing is embedder policy.
+
 ## Audit
 
 The demo broker records every call in a bounded trail (`MAX_AUDIT`, 256 entries):
@@ -153,8 +168,8 @@ component and sets it.
 
 ## Deferred
 
-- a fully asynchronous broker API and queued concurrency budgets (the browser
-  client already times out and cancels in-flight fetches);
+- a fully asynchronous broker API and queueing (the browser client times out and
+  cancels in-flight fetches, and the demo broker enforces a concurrency budget);
 - grants, signatures and operation catalogs (V2 platform profile);
 - more operations, such as `fs.read`;
 - non-JSON encodings.

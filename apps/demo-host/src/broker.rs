@@ -8,6 +8,7 @@ use std::collections::VecDeque;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -22,6 +23,74 @@ pub const MAX_PARAMS: usize = 64 * 1024;
 
 /// Maximum audit entries kept in memory.
 pub const MAX_AUDIT: usize = 256;
+
+/// Concurrent calls the demo broker allows by default.
+pub const DEFAULT_MAX_IN_FLIGHT: usize = 32;
+
+/// A non-blocking concurrent-call budget.
+///
+/// The guard releases its slot on drop, so an early return or a panic in the
+/// operation cannot leak the budget.
+#[derive(Debug)]
+pub struct CallBudget {
+    max: usize,
+    in_flight: AtomicUsize,
+}
+
+impl CallBudget {
+    /// Creates a budget for `max` simultaneous calls.
+    #[must_use]
+    pub const fn new(max: usize) -> Self {
+        Self {
+            max,
+            in_flight: AtomicUsize::new(0),
+        }
+    }
+
+    /// The maximum number of simultaneous calls.
+    #[must_use]
+    pub const fn max(&self) -> usize {
+        self.max
+    }
+
+    /// The slots currently in use.
+    #[must_use]
+    pub fn in_flight(&self) -> usize {
+        self.in_flight.load(Ordering::Relaxed)
+    }
+
+    /// Reserves one slot, or returns `None` when the budget is exhausted.
+    #[must_use]
+    pub fn try_acquire(&self) -> Option<CallGuard<'_>> {
+        let mut current = self.in_flight.load(Ordering::Relaxed);
+        loop {
+            if current >= self.max {
+                return None;
+            }
+            match self.in_flight.compare_exchange_weak(
+                current,
+                current + 1,
+                Ordering::AcqRel,
+                Ordering::Relaxed,
+            ) {
+                Ok(_) => return Some(CallGuard { budget: self }),
+                Err(next) => current = next,
+            }
+        }
+    }
+}
+
+/// A reserved call slot; released on drop.
+#[derive(Debug)]
+pub struct CallGuard<'a> {
+    budget: &'a CallBudget,
+}
+
+impl Drop for CallGuard<'_> {
+    fn drop(&mut self) {
+        self.budget.in_flight.fetch_sub(1, Ordering::AcqRel);
+    }
+}
 
 /// One broker call as seen by the operator.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize)]
@@ -51,16 +120,27 @@ impl AuditEntry {
 pub struct FilesBroker {
     root: PathBuf,
     audit: Mutex<VecDeque<AuditEntry>>,
+    budget: CallBudget,
 }
 
 impl FilesBroker {
-    /// Creates a broker over an existing directory.
+    /// Creates a broker over an existing directory with the default budget.
     ///
     /// # Errors
     ///
     /// Returns an I/O error when the root cannot be resolved or is not a
     /// directory.
     pub fn new(root: impl AsRef<Path>) -> io::Result<Self> {
+        Self::with_budget(root, DEFAULT_MAX_IN_FLIGHT)
+    }
+
+    /// Creates a broker with an explicit concurrent-call budget.
+    ///
+    /// # Errors
+    ///
+    /// Returns an I/O error when the root cannot be resolved or is not a
+    /// directory.
+    pub fn with_budget(root: impl AsRef<Path>, max_in_flight: usize) -> io::Result<Self> {
         let root = root.as_ref().canonicalize()?;
         if !root.is_dir() {
             return Err(io::Error::new(
@@ -71,7 +151,14 @@ impl FilesBroker {
         Ok(Self {
             root,
             audit: Mutex::new(VecDeque::new()),
+            budget: CallBudget::new(max_in_flight),
         })
+    }
+
+    /// The concurrent-call budget.
+    #[must_use]
+    pub const fn budget(&self) -> &CallBudget {
+        &self.budget
     }
 
     /// The canonical root the broker cannot leave.
@@ -225,6 +312,17 @@ impl FilesBroker {
 
 impl Broker for FilesBroker {
     fn call(&self, request: &CallRequest) -> Outcome {
+        let Some(_guard) = self.budget.try_acquire() else {
+            let outcome = Outcome::error(
+                ErrorCode::Denied,
+                format!(
+                    "call budget exhausted ({} simultaneous calls)",
+                    self.budget.max()
+                ),
+            );
+            self.record(request, &outcome);
+            return outcome;
+        };
         let outcome = match request.op.as_str() {
             "fs.list" => self.list(&request.params),
             _ => Outcome::error(
@@ -424,5 +522,54 @@ mod tests {
 
         broker.clear_audit();
         assert!(broker.audit().is_empty());
+    }
+
+    #[test]
+    fn the_call_budget_is_released_on_drop() {
+        let budget = CallBudget::new(2);
+        let first = budget.try_acquire().unwrap();
+        let second = budget.try_acquire().unwrap();
+        assert_eq!(budget.in_flight(), 2);
+        assert!(budget.try_acquire().is_none());
+
+        drop(first);
+        assert_eq!(budget.in_flight(), 1);
+        let third = budget.try_acquire().unwrap();
+        drop(second);
+        drop(third);
+        assert_eq!(budget.in_flight(), 0);
+        assert!(budget.try_acquire().is_some());
+    }
+
+    #[test]
+    fn an_exhausted_budget_denies_and_audits() {
+        let dir = TempDir::new();
+        std::fs::write(dir.0.join("a.txt"), b"a").unwrap();
+        let broker = FilesBroker::with_budget(&dir.0, 0).unwrap();
+
+        assert!(matches!(
+            broker.call(&request("fs.list", json!({"path":"."}))),
+            Outcome::Err {
+                code: ErrorCode::Denied,
+                ..
+            }
+        ));
+        let audit = broker.audit();
+        assert_eq!(audit.len(), 1);
+        assert_eq!(audit[0].code, Some("denied"));
+        assert!(audit[0].failed());
+        assert_eq!(broker.budget().max(), 0);
+    }
+
+    #[test]
+    fn a_budget_of_one_serves_and_releases() {
+        let dir = TempDir::new();
+        std::fs::write(dir.0.join("a.txt"), b"a").unwrap();
+        let broker = FilesBroker::with_budget(&dir.0, 1).unwrap();
+        assert!(matches!(
+            broker.call(&request("fs.list", json!({"path":"."}))),
+            Outcome::Ok(_)
+        ));
+        assert_eq!(broker.budget().in_flight(), 0);
     }
 }
