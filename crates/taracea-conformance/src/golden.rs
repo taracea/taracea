@@ -384,3 +384,50 @@ mod tests {
         assert_eq!(value["key"], "9007199254740993");
     }
 }
+
+#[cfg(test)]
+mod golden_files {
+    use super::*;
+    use crate::app::{ACTION_REFRESH, DemoApp};
+    use std::path::PathBuf;
+
+    fn context() -> Context {
+        Context::new(Platform::Headless, Size::new(800.0, 600.0))
+    }
+
+    fn path(name: &str) -> PathBuf {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("goldens")
+            .join(name)
+    }
+
+    fn check(name: &str, actual: &Value) {
+        let file = path(name);
+        if std::env::var_os("UPDATE_GOLDENS").is_some() {
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+            let mut text = serde_json::to_string_pretty(actual).unwrap();
+            text.push('\n');
+            std::fs::write(&file, text).unwrap();
+        }
+        let expected: Value =
+            serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        assert_eq!(actual, &expected, "golden {name} is stale");
+    }
+
+    #[test]
+    fn demo_initial_matches_golden() {
+        let context = context();
+        let app = DemoApp::init(&context);
+        let update = Update::new(app.view(&context).build(), Effects::none());
+        check("demo-initial.json", &update_envelope(&update));
+    }
+
+    #[test]
+    fn demo_refresh_matches_golden() {
+        let context = context();
+        let mut app = DemoApp::init(&context);
+        let event = Event::activate(NodeId(3)).with_action(ACTION_REFRESH);
+        let update = app.update_to_tree(event, &context);
+        check("demo-refresh.json", &update_envelope(&update));
+    }
+}

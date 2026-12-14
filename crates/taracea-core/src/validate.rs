@@ -665,3 +665,208 @@ mod tests {
         assert_eq!(tree.validate(), Ok(()));
     }
 }
+
+#[cfg(test)]
+mod fail_closed {
+    use super::*;
+    use crate::element::Element;
+    use crate::props::Thickness;
+    use crate::tree::NodeState;
+
+    fn context_limits() -> Limits {
+        Limits::default()
+    }
+
+    fn node(id: u32, kind: Kind, role: Role, children: Vec<u32>) -> Node {
+        Node {
+            id: crate::ids::NodeId(id),
+            key: None,
+            kind,
+            role,
+            state: NodeState::default(),
+            props: Props::default(),
+            children: children.into_iter().map(crate::ids::NodeId).collect(),
+        }
+    }
+
+    #[test]
+    fn rejects_an_orphan() {
+        let tree = Tree {
+            root: crate::ids::NodeId(0),
+            nodes: vec![
+                node(0, Kind::Column, Role::None, vec![1]),
+                node(1, Kind::Text, Role::None, vec![]),
+                node(2, Kind::Text, Role::None, vec![]),
+            ],
+        };
+        assert_eq!(tree.validate(), Err(ValidationError::Orphan { node: 2 }));
+    }
+
+    #[test]
+    fn rejects_a_shared_node() {
+        let tree = Tree {
+            root: crate::ids::NodeId(0),
+            nodes: vec![
+                node(0, Kind::Column, Role::None, vec![1, 2]),
+                node(1, Kind::Column, Role::None, vec![3]),
+                node(2, Kind::Column, Role::None, vec![3]),
+                node(3, Kind::Text, Role::None, vec![]),
+            ],
+        };
+        assert_eq!(
+            tree.validate(),
+            Err(ValidationError::SharedNode { node: 3 })
+        );
+    }
+
+    #[test]
+    fn rejects_the_depth_limit() {
+        let tree = Element::new(Kind::Column)
+            .child(Element::new(Kind::Column).child(Element::new(Kind::Column)))
+            .build();
+        let limits = Limits {
+            max_depth: 1,
+            ..context_limits()
+        };
+        assert_eq!(
+            tree.validate_with(&limits),
+            Err(ValidationError::TooDeep { depth: 2, max: 1 })
+        );
+    }
+
+    #[test]
+    fn rejects_the_node_limit() {
+        let tree = Element::new(Kind::Column)
+            .child(Element::new(Kind::Text))
+            .child(Element::new(Kind::Text))
+            .build();
+        let limits = Limits {
+            max_nodes: 2,
+            ..context_limits()
+        };
+        assert_eq!(
+            tree.validate_with(&limits),
+            Err(ValidationError::TooManyNodes { count: 3, max: 2 })
+        );
+    }
+
+    #[test]
+    fn rejects_the_string_limit() {
+        let tree = Element::new(Kind::Text).text("long").build();
+        let limits = Limits {
+            max_string: 2,
+            ..context_limits()
+        };
+        assert!(matches!(
+            tree.validate_with(&limits),
+            Err(ValidationError::StringTooLong { .. })
+        ));
+    }
+
+    #[test]
+    fn rejects_a_prop_on_the_wrong_kind() {
+        let tree = Element::new(Kind::Text)
+            .padding(Thickness::uniform(1.0))
+            .build();
+        assert!(matches!(
+            tree.validate(),
+            Err(ValidationError::PropNotApplicable {
+                prop: "padding",
+                ..
+            })
+        ));
+    }
+
+    #[test]
+    fn rejects_autofocus_without_focusable() {
+        let tree = Element::new(Kind::Text).autofocus(true).build();
+        assert_eq!(
+            tree.validate(),
+            Err(ValidationError::AutofocusNotFocusable { node: 0 })
+        );
+    }
+
+    #[test]
+    fn rejects_min_greater_than_max() {
+        let tree = Element::new(Kind::Container)
+            .min_width(10.0)
+            .max_width(5.0)
+            .build();
+        assert_eq!(
+            tree.validate(),
+            Err(ValidationError::MinGreaterThanMax {
+                node: 0,
+                axis: "width",
+            })
+        );
+    }
+
+    #[test]
+    fn rejects_the_effect_limit() {
+        let effects = vec![
+            Effect::notify("one"),
+            Effect::notify("two"),
+            Effect::notify("three"),
+        ];
+        let limits = Limits {
+            max_effects: 2,
+            ..context_limits()
+        };
+        assert_eq!(
+            validate_effects(&effects, &limits),
+            Err(ValidationError::TooManyEffects { count: 3, max: 2 })
+        );
+    }
+
+    #[test]
+    fn rejects_two_selected_tabs() {
+        let tree = Element::new(Kind::TabList)
+            .child(
+                Element::new(Kind::Button)
+                    .role(Role::Tab)
+                    .text("A")
+                    .selected(true),
+            )
+            .child(
+                Element::new(Kind::Button)
+                    .role(Role::Tab)
+                    .text("B")
+                    .selected(true),
+            )
+            .build();
+        assert_eq!(
+            tree.validate(),
+            Err(ValidationError::SelectedTabCount { node: 0, count: 2 })
+        );
+    }
+
+    #[test]
+    fn rejects_a_non_text_table_cell() {
+        let tree = Element::new(Kind::Table)
+            .child(Element::new(Kind::Row).child(Element::new(Kind::Button).text("not a cell")))
+            .build();
+        assert!(matches!(
+            tree.validate(),
+            Err(ValidationError::RowChildNotText { .. })
+        ));
+    }
+
+    #[test]
+    fn rejects_a_leaf_with_children() {
+        let tree = Element::new(Kind::Text)
+            .child(Element::new(Kind::Text))
+            .build();
+        assert!(matches!(
+            tree.validate(),
+            Err(ValidationError::LeafHasChildren { .. })
+        ));
+    }
+
+    #[test]
+    fn accepts_node_state_without_a_role() {
+        let tree = Element::new(Kind::Text)
+            .state(NodeState::selected(true))
+            .build();
+        assert_eq!(tree.validate(), Ok(()));
+    }
+}
