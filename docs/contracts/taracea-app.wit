@@ -176,7 +176,7 @@ interface types {
         nodes: list<node>,
     }
 
-    variant key {
+    variant key-code {
         %char(char),
         f(u8),
         enter,
@@ -204,7 +204,7 @@ interface types {
     }
 
     record key-chord {
-        key: key,
+        code: key-code,
         modifiers: modifiers,
     }
 

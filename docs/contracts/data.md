@@ -331,11 +331,11 @@ Rules:
 
 ```rust
 pub struct KeyChord {
-    pub key: Key,
+    pub code: KeyCode,
     pub modifiers: Modifiers,
 }
 
-pub enum Key {
+pub enum KeyCode {
     Char(char),          // a printable Unicode scalar
     Enter, Escape, Tab, Backspace, Delete, Insert,
     Home, End, PageUp, PageDown,

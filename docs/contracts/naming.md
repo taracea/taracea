@@ -116,7 +116,9 @@ the Designer gist and in Rust.
 | Edit | `change` | `input`, `edit` | open | committed value |
 | Submit | `submit` | `enter`, `commit` | open | Enter in a text input |
 | Focus | `focus` / `blur` | `focus-in` / `focus-out` | open | host-owned |
-| Key | `key` | `shortcut`, `chord` | open | portable chord |
+| Key event | `key` | `shortcut`, `chord` | accepted 2026-12-14 | the payload is `KeyChord` |
+| Keyboard key | `KeyCode` | `Key`, `KeyName` | accepted 2026-12-14 | identity `key` stays on the node |
+| Key chord field | `code` | `key` | accepted 2026-12-14 | avoids `key.key` |
 | Pointer | `pointer` | `hover` | open | enter/leave/move |
 | Context | `context` | `environment`, `resize` | open | replaces `resize` |
 | Result | `result` | `reply`, `outcome`, `response` | open | correlated effect result |
