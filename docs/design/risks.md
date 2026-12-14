@@ -17,6 +17,7 @@
 | Layout performance | Dense panels with hundreds of nodes. | A per-frame budget; V1 recomputes the whole tree, and dirty subtrees plus virtualization are later. |
 | Adoption | A framework without users is a hobby. | Dogfood it on the author's systems tools first; publish real apps as proof. |
 | Security | Untrusted apps in a host. | Host features, limits, fuel/epoch, fuzzing the validator, fail closed; platform authority and grants are a V2 profile. |
+| Desktop verification environment | `wry` needs GTK/WebKit; the reference container has neither and builds with musl, so the desktop host cannot be compiled or tested there. | Recorded as pending in the roadmap; implement Phase 5 on a runner with `webkit2gtk-4.1` (or macOS/Windows) reusing the web renderer and the host contracts. |
 
 ## Decisions already taken
 
