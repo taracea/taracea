@@ -18,7 +18,6 @@ use taracea_host_core::focus::{self, FocusAnchor};
 use taracea_host_core::scroll::{self, ScrollWindow};
 use taracea_host_core::{Broker, Command, Token, create_all, diff, push_geometry, push_theme};
 use taracea_layout::{Layout, LayoutRequest, SnappedLayout, compute_validated, snap_pixels};
-use unicode_width::UnicodeWidthStr;
 
 mod metrics;
 
@@ -74,8 +73,33 @@ struct EditState {
     anchor: FocusAnchor,
     text: String,
     caret: usize,
+    selection_anchor: usize,
     /// Snapshot taken when a composition starts.
     composition: Option<Composition>,
+}
+
+impl EditState {
+    /// The selected byte range, when the anchor and the caret differ.
+    fn selection(&self) -> Option<(usize, usize)> {
+        if self.selection_anchor == self.caret {
+            None
+        } else {
+            Some((
+                self.selection_anchor.min(self.caret),
+                self.selection_anchor.max(self.caret),
+            ))
+        }
+    }
+
+    fn delete_selection(&mut self) -> bool {
+        let Some((start, end)) = self.selection() else {
+            return false;
+        };
+        self.text.replace_range(start..end, "");
+        self.caret = start;
+        self.selection_anchor = start;
+        true
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -406,6 +430,27 @@ impl WebHost {
         }
 
         if kind == Kind::TextBox
+            && chord.modifiers.ctrl
+            && !chord.modifiers.alt
+            && !chord.modifiers.meta
+        {
+            match chord.code {
+                KeyCode::Char('a') => {
+                    self.select_all();
+                    self.rebuild_scroll_trace(&[], false);
+                    return Vec::new();
+                }
+                KeyCode::Char('c') => {
+                    // The selection reaches the embedder through the frame; the
+                    // clipboard write is embedder policy.
+                    self.rebuild_scroll_trace(&[], false);
+                    return Vec::new();
+                }
+                _ => {}
+            }
+        }
+
+        if kind == Kind::TextBox
             && !chord.modifiers.ctrl
             && !chord.modifiers.alt
             && !chord.modifiers.meta
@@ -471,13 +516,25 @@ impl WebHost {
     /// The host snapshots the text and the caret so later updates can replace
     /// the in-progress composition instead of appending to it.
     pub fn composition_start(&mut self) -> Vec<Event> {
-        if let Some(edit) = self.edit.as_mut() {
+        let Some(focused) = self.focus else {
+            return Vec::new();
+        };
+        let deleted = if let Some(edit) = self.edit.as_mut() {
+            let deleted = edit.delete_selection();
+            edit.selection_anchor = edit.caret;
             edit.composition = Some(Composition {
                 text: edit.text.clone(),
                 caret: edit.caret,
             });
+            deleted
+        } else {
+            false
+        };
+        if !deleted {
+            return Vec::new();
         }
-        Vec::new()
+        let text = self.edit.as_ref().map(|edit| edit.text.clone());
+        text.map_or_else(Vec::new, |text| self.change_event(focused, text))
     }
 
     /// Replaces the composition with its current `text`.
@@ -513,6 +570,7 @@ impl WebHost {
         next.insert_str(caret, text);
         edit.composition = Some(base);
         edit.caret = caret + text.len();
+        edit.selection_anchor = edit.caret;
         edit.text = next.clone();
         if next == before {
             return Vec::new();
@@ -649,6 +707,7 @@ impl WebHost {
             focus: self.focus.map(|id| id.0),
             hover: self.hover.map(|id| id.0),
             caret: None,
+            selection: None,
             nodes: Vec::new(),
         };
         let Some(tree) = self.tree.as_ref() else {
@@ -723,6 +782,7 @@ impl WebHost {
             })
             .collect();
         state.caret = self.caret_state(&view);
+        state.selection = self.selection_state(&view);
         state
     }
 
@@ -738,7 +798,10 @@ impl WebHost {
         if !edit.text.is_char_boundary(caret) {
             return None;
         }
-        let advance = UnicodeWidthStr::width(&edit.text[..caret]) as f32 * self.cell.width;
+        let advance: f32 = edit.text[..caret]
+            .chars()
+            .map(|ch| self.metrics.advance(ch))
+            .sum();
         let rect = snapped.rects.get(focus.index())?;
         let _ = tree.node(focus)?;
         Some(CaretState {
@@ -753,55 +816,109 @@ impl WebHost {
         })
     }
 
+    fn selection_state(&self, view: &scroll::ScrollView) -> Option<SelectionState> {
+        let focus = self.focus?;
+        let edit = self.edit.as_ref()?;
+        let (start, end) = edit.selection()?;
+        let snapped = self.snapped.as_ref()?;
+        let offset = view.offset(focus);
+        let block = snapped.text.iter().find(|block| block.node == focus)?;
+        let line = block.lines.first()?;
+        let start = clamp_caret(&edit.text, start);
+        let end = clamp_caret(&edit.text, end);
+        let x0 = line.rect.x + self.advance(&edit.text[..start]);
+        let x1 = line.rect.x + self.advance(&edit.text[..end]);
+        Some(SelectionState {
+            node: focus.0,
+            start: start as u32,
+            end: end as u32,
+            text: edit.text[start..end].to_owned(),
+            rects: vec![RectState {
+                x: x0,
+                y: line.rect.y - offset,
+                width: (x1 - x0).max(1),
+                height: line.rect.height,
+            }],
+        })
+    }
+
+    fn advance(&self, text: &str) -> i32 {
+        text.chars()
+            .map(|ch| self.metrics.advance(ch))
+            .sum::<f32>()
+            .round() as i32
+    }
+
+    fn select_all(&mut self) {
+        if let Some(edit) = self.edit.as_mut() {
+            edit.selection_anchor = 0;
+            edit.caret = edit.text.len();
+        }
+    }
+
     fn edit_key(&mut self, chord: KeyChord) -> EditKey {
         let Some(edit) = self.edit.as_mut() else {
             return EditKey::Ignored;
         };
-        if chord.modifiers.shift && !matches!(chord.code, KeyCode::Char(_) | KeyCode::Space) {
-            return EditKey::Ignored;
-        }
+        let extend = chord.modifiers.shift;
         match chord.code {
             KeyCode::Char(ch) if !ch.is_control() => {
+                edit.delete_selection();
                 edit.text.insert(edit.caret, ch);
                 edit.caret += ch.len_utf8();
+                edit.selection_anchor = edit.caret;
                 EditKey::Change(edit.text.clone())
             }
             KeyCode::Space => {
+                edit.delete_selection();
                 edit.text.insert(edit.caret, ' ');
                 edit.caret += 1;
+                edit.selection_anchor = edit.caret;
                 EditKey::Change(edit.text.clone())
             }
             KeyCode::Backspace => {
-                if edit.caret == 0 {
-                    return EditKey::Consumed;
+                if !edit.delete_selection() {
+                    if edit.caret == 0 {
+                        return EditKey::Consumed;
+                    }
+                    let previous = previous_boundary(&edit.text, edit.caret);
+                    edit.text.replace_range(previous..edit.caret, "");
+                    edit.caret = previous;
                 }
-                let previous = previous_boundary(&edit.text, edit.caret);
-                edit.text.replace_range(previous..edit.caret, "");
-                edit.caret = previous;
+                edit.selection_anchor = edit.caret;
                 EditKey::Change(edit.text.clone())
             }
             KeyCode::Delete => {
-                if edit.caret >= edit.text.len() {
-                    return EditKey::Consumed;
+                if !edit.delete_selection() {
+                    if edit.caret >= edit.text.len() {
+                        return EditKey::Consumed;
+                    }
+                    let next = next_boundary(&edit.text, edit.caret);
+                    edit.text.replace_range(edit.caret..next, "");
                 }
-                let next = next_boundary(&edit.text, edit.caret);
-                edit.text.replace_range(edit.caret..next, "");
+                edit.selection_anchor = edit.caret;
                 EditKey::Change(edit.text.clone())
             }
             KeyCode::Left => {
-                edit.caret = previous_boundary(&edit.text, edit.caret);
+                let to = previous_boundary(&edit.text, edit.caret);
+                move_caret(edit, to, extend);
                 EditKey::Consumed
             }
             KeyCode::Right => {
-                edit.caret = next_boundary(&edit.text, edit.caret);
+                let to = next_boundary(&edit.text, edit.caret);
+                move_caret(edit, to, extend);
                 EditKey::Consumed
             }
             KeyCode::Home => {
-                edit.caret = 0;
+                move_caret(edit, 0, extend);
                 EditKey::Consumed
             }
             KeyCode::End => {
-                edit.caret = edit.text.len();
+                move_caret(edit, edit.text.len(), extend);
+                EditKey::Consumed
+            }
+            KeyCode::Escape => {
+                edit.selection_anchor = edit.caret;
                 EditKey::Consumed
             }
             KeyCode::Enter => EditKey::Submit(edit.text.clone()),
@@ -1274,6 +1391,7 @@ fn edit_for(tree: &Tree, focus: Option<NodeId>, previous: Option<&EditState>) ->
         return Some(EditState {
             anchor,
             caret: clamp_caret(&value, previous.caret),
+            selection_anchor: clamp_caret(&value, previous.selection_anchor),
             text: value,
             composition: previous.composition.clone(),
         });
@@ -1281,9 +1399,17 @@ fn edit_for(tree: &Tree, focus: Option<NodeId>, previous: Option<&EditState>) ->
     Some(EditState {
         anchor,
         caret: value.len(),
+        selection_anchor: value.len(),
         text: value,
         composition: None,
     })
+}
+
+fn move_caret(edit: &mut EditState, to: usize, extend: bool) {
+    edit.caret = to;
+    if !extend {
+        edit.selection_anchor = to;
+    }
 }
 
 fn clamp_caret(text: &str, caret: usize) -> usize {
@@ -1464,8 +1590,25 @@ pub struct State {
     pub hover: Option<u32>,
     /// Caret position for the focused textbox, if any.
     pub caret: Option<CaretState>,
+    /// Text selection in the focused textbox, if any.
+    pub selection: Option<SelectionState>,
     /// Nodes in pre-order.
     pub nodes: Vec<NodeState>,
+}
+
+/// The selected range of the focused textbox.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct SelectionState {
+    /// Textbox node.
+    pub node: u32,
+    /// First selected byte offset.
+    pub start: u32,
+    /// End byte offset, exclusive.
+    pub end: u32,
+    /// Selected text, for the embedder's clipboard.
+    pub text: String,
+    /// Highlight rectangles in viewport coordinates.
+    pub rects: Vec<RectState>,
 }
 
 /// A size in logical pixels.
@@ -1670,6 +1813,71 @@ mod tests {
 
         let after = host.state().nodes[1].lines[0].width;
         assert!(after > before, "measured W is wider: {before} -> {after}");
+    }
+
+    #[test]
+    fn selection_reaches_the_frame_with_rects() {
+        struct Field {
+            value: String,
+        }
+        impl App for Field {
+            fn init(_context: &Context) -> Self {
+                Self {
+                    value: "hello".to_owned(),
+                }
+            }
+            fn view(&self, _context: &Context) -> Element {
+                Element::new(Kind::Column).child(
+                    Element::new(Kind::TextBox)
+                        .key(1)
+                        .value(self.value.clone())
+                        .action(4)
+                        .autofocus(true),
+                )
+            }
+            fn update(&mut self, event: Event, _context: &Context) -> Effects {
+                if event.kind == EventKind::Change
+                    && let EventPayload::Text(text) = event.payload
+                {
+                    self.value = text;
+                }
+                Effects::none()
+            }
+        }
+
+        let mut host = WebHost::new(context(320.0, 200.0)).unwrap();
+        let mut app = Field {
+            value: "hello".to_owned(),
+        };
+        host.mount(&mut app).unwrap();
+
+        let _ = host.key(KeyChord::new(KeyCode::Home));
+        let shift = Modifiers {
+            shift: true,
+            ..Modifiers::NONE
+        };
+        for _ in 0..2 {
+            let _ = host.key(KeyChord::new(KeyCode::Right).with_modifiers(shift));
+        }
+        let state = host.state();
+        let selection = state.selection.expect("a selection is present");
+        assert_eq!(selection.text, "he");
+        assert_eq!((selection.start, selection.end), (0, 2));
+        assert!(!selection.rects.is_empty());
+        assert!(selection.rects[0].width > 0);
+
+        for event in host.key(KeyChord::new(KeyCode::Char('x'))) {
+            host.dispatch(&mut app, event).unwrap();
+        }
+        assert_eq!(app.value, "xllo");
+        assert!(host.state().selection.is_none());
+
+        let ctrl_a = KeyChord::new(KeyCode::Char('a')).with_modifiers(Modifiers {
+            ctrl: true,
+            ..Modifiers::NONE
+        });
+        assert!(host.key(ctrl_a).is_empty());
+        assert_eq!(host.state().selection.unwrap().text, "xllo");
     }
 
     #[test]

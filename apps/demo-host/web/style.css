@@ -126,3 +126,10 @@ body {
   caret-color: transparent;
   pointer-events: none;
 }
+
+/* Host-provided selection rectangles. They sit under the text. */
+.selection {
+  position: absolute;
+  background: var(--selection);
+  pointer-events: none;
+}

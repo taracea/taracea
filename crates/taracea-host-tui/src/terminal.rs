@@ -167,7 +167,8 @@ pub fn run_new_with<A: App>(options: TerminalOptions) -> Result<(), TerminalErro
     if columns == 0 || rows < 2 {
         return Err(TerminalError::TooSmall { columns, rows });
     }
-    let context = context_for(columns, rows, options.cell);
+    let mut context = context_for(columns, rows, options.cell);
+    context.host_features.clipboard = osc52_enabled();
     let mut app = A::init(&context);
     let mut host = TuiHost::new(context)?;
     session(&mut host, &mut app, options, &NoopBroker)
@@ -187,7 +188,8 @@ pub fn run_new_with_broker<A: App, B: Broker>(
     if columns == 0 || rows < 2 {
         return Err(TerminalError::TooSmall { columns, rows });
     }
-    let context = context_for(columns, rows, options.cell);
+    let mut context = context_for(columns, rows, options.cell);
+    context.host_features.clipboard = osc52_enabled();
     let mut app = A::init(&context);
     let mut host = TuiHost::new(context)?;
     session(&mut host, &mut app, options, broker)
@@ -218,6 +220,9 @@ fn session<A: App, B: Broker>(
                     break;
                 }
                 host.dispatch_key_with(app, chord, broker)?;
+                if let Some(text) = host.take_clipboard() {
+                    write_osc52(&mut stdout, &text)?;
+                }
             }
             CrosstermEvent::Resize(columns, rows) => {
                 if columns == 0 || rows < 2 {
@@ -285,6 +290,43 @@ impl Broker for NoopBroker {
     fn call(&self, _request: &CallRequest) -> Outcome {
         Outcome::error(ErrorCode::NotSupported, "the terminal host has no broker")
     }
+}
+
+/// Whether the terminal is allowed to write OSC 52.
+///
+/// Terminal support cannot be probed reliably, so the host stays opt-in; the
+/// contract keeps the TUI clipboard feature off until an embedder verifies it.
+fn osc52_enabled() -> bool {
+    std::env::var_os("TARACEA_OSC52").is_some()
+}
+
+fn write_osc52(out: &mut impl Write, text: &str) -> io::Result<()> {
+    write!(out, "\x1b]52;c;{}\x07", base64(text.as_bytes()))?;
+    out.flush()
+}
+
+fn base64(bytes: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let first = u32::from(chunk[0]);
+        let second = u32::from(*chunk.get(1).unwrap_or(&0));
+        let third = u32::from(*chunk.get(2).unwrap_or(&0));
+        let value = (first << 16) | (second << 8) | third;
+        out.push(TABLE[(value >> 18) as usize & 63] as char);
+        out.push(TABLE[(value >> 12) as usize & 63] as char);
+        out.push(if chunk.len() > 1 {
+            TABLE[(value >> 6) as usize & 63] as char
+        } else {
+            '='
+        });
+        out.push(if chunk.len() > 2 {
+            TABLE[value as usize & 63] as char
+        } else {
+            '='
+        });
+    }
+    out
 }
 
 /// Builds the content context for a terminal size.
@@ -476,6 +518,19 @@ mod tests {
     fn cell_positions_map_to_logical_units() {
         let (x, y) = pointer_position(CellMetrics::new(8.0, 16.0), 3, 2);
         assert_eq!((x, y), (24.0, 32.0));
+    }
+
+    #[test]
+    fn osc52_encodes_the_clipboard_as_base64() {
+        assert_eq!(base64(b""), "");
+        assert_eq!(base64(b"f"), "Zg==");
+        assert_eq!(base64(b"fo"), "Zm8=");
+        assert_eq!(base64(b"foo"), "Zm9v");
+        assert_eq!(base64(b"hola"), "aG9sYQ==");
+
+        let mut out = Vec::new();
+        write_osc52(&mut out, "hola").unwrap();
+        assert_eq!(out, b"\x1b]52;c;aG9sYQ==\x07");
     }
 
     #[test]
