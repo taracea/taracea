@@ -91,7 +91,7 @@ Silence is not acceptance. A changed decision that is not recorded is drift.
 | OI-36 | Product | Which apps prove V1? | A file browser (TUI-first) and a service dashboard (web-first). | proposed |
 | OI-37 | Delivery | Adopt, rewrite or discard `scaffold`? | Decide after P0; keep it as reference until then. | open |
 | OI-38 | Namespace | Buy `taracea.rs` and `taracea.dev`? | Buy when payment is available; Pages works without them. | open |
-| OI-39 | Namespace | npm root packument? | Verify `@taracea/core` propagation; scoped name stays. | open |
+| OI-39 | Namespace | npm root packument? | Verified 2026-12-14: packument, `/latest` and `npm view` return `0.0.1`; scoped name stays. | done |
 | OI-40 | CI | Conformance matrix and fuzzing? | Add workspace CI now; conformance and fuzz in Phase 1. | open |
 | OI-41 | Release | Cadence and versioning after `0.0.1`? | `0.1.0` after Phase 1; minor per phase; no breaking within a major. | open |
 | OI-42 | Security | Audit cadence? | Revisit at each phase exit; external audit before a platform launch. | open |
@@ -385,9 +385,9 @@ change.
   It is not a commitment today.
 - **OI-38 — Domains.** `taracea.rs` and `taracea.dev` need payment. Pages works on
   `taracea.github.io`; adding a CNAME later is cheap.
-- **OI-39 — npm root.** The scoped package is published; re-check the root
-  packument once propagation completes. The scoped name is the long-term choice
-  regardless.
+- **OI-39 — npm root.** Verified 2026-12-14: the packument, `/latest` and
+  `npm view @taracea/core` all return `0.0.1`. Propagation is done; the scoped
+  name is final.
 - **OI-40 — CI.** Workspace CI is green for `0.0.1`. Phase 1 adds the conformance
   matrix, byte-identical replay and decoder fuzzing; no host is trusted before
   that.
@@ -414,7 +414,7 @@ change.
 | --- | --- |
 | Name **Taracea** | [ADR 0001](../adr/0001-naming.md) |
 | crates.io `taracea 0.0.1` | <https://crates.io/crates/taracea> · docs.rs green |
-| npm `@taracea/core 0.0.1` | <https://www.npmjs.com/package/@taracea/core> |
+| npm `@taracea/core 0.0.1` | <https://www.npmjs.com/package/@taracea/core> · root packument verified 2026-12-14 |
 | GitHub org and repo | <https://github.com/taracea/taracea> |
 | CI, release `v0.0.1`, Dependabot, secret scanning | repository settings |
 | GitHub Pages | <https://taracea.github.io/> |
