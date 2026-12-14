@@ -29,6 +29,58 @@ let renderedRevision = -1;
 let lastHover = null;
 let hoverElement = null;
 
+// Measures the same font the DOM renders with. The host keeps layout; it only
+// consumes the advances and the font box. ASCII is enough for the demo; other
+// code points fall back to the deterministic cell width in the host.
+function measureTextMetrics() {
+  try {
+    const context = document.createElement("canvas").getContext("2d");
+    if (!context) return null;
+    const style = getComputedStyle(document.body);
+    context.font = style.font || `${style.fontSize} ${style.fontFamily}`;
+    const sample = context.measureText("Mg");
+    const ascent =
+      sample.fontBoundingBoxAscent ?? sample.actualBoundingBoxAscent;
+    const descent =
+      sample.fontBoundingBoxDescent ?? sample.actualBoundingBoxDescent;
+    if (!Number.isFinite(ascent) || !Number.isFinite(descent)) return null;
+
+    const lineHeight = Number.parseFloat(style.lineHeight) || ascent + descent;
+    const height = Math.max(Math.ceil(lineHeight), Math.ceil(ascent + descent));
+    const baseline = ascent + (height - (ascent + descent)) / 2;
+
+    const first = 32;
+    // Latin-1 and its punctuation cover the demo copy (`·`, `…`, accents).
+    // Anything above falls back to the deterministic cell width in the host.
+    const last = 0x2ff;
+    const advances = [];
+    for (let code = first; code <= last; code += 1) {
+      advances.push(context.measureText(String.fromCharCode(code)).width);
+    }
+    const cellWidth = context.measureText("0").width;
+    if (!(cellWidth > 0) || !(height > 0)) return null;
+
+    return {
+      cellWidth,
+      cellHeight: height,
+      baseline,
+      firstCodepoint: first,
+      advances,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function useMeasuredMetrics(metrics) {
+  if (!metrics) return;
+  try {
+    host.setMetrics(metrics);
+  } catch (error) {
+    console.warn("taracea: keeping deterministic text metrics", error);
+  }
+}
+
 function applyPalette(palette) {
   const root = document.documentElement;
   for (const [token, field] of PALETTE) {
@@ -410,6 +462,7 @@ window.addEventListener("resize", () => {
 enqueue(async () => {
   const viewport = { width: innerWidth, height: innerHeight };
   context = host.makeContext(viewport, THEME, COLOR);
+  useMeasuredMetrics(measureTextMetrics());
   const update = init(context);
   let frame = await settle(host.mount(update, context), update.effects);
   frame = await settle(
@@ -426,6 +479,19 @@ enqueue(async () => {
   stage.focus();
 });
 
+// A webfont can finish loading after boot: measure again and relayout with the
+// real box. The DOM font is the source of truth.
+document.fonts?.ready.then(() => {
+  const metrics = measureTextMetrics();
+  if (!metrics) return;
+  enqueue(async () => {
+    useMeasuredMetrics(metrics);
+    render(
+      await settle(host.resize({ width: innerWidth, height: innerHeight })),
+    );
+  });
+});
+
 // Debug hook for DevTools:
 //   taracea.frame       current host frame
 //   taracea.host        generated host API
@@ -437,6 +503,7 @@ window.taracea = {
   init,
   dispatch,
   settle,
+  metrics: measureTextMetrics(),
   get context() {
     return context;
   },

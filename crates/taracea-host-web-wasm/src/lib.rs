@@ -14,7 +14,7 @@
 use std::cell::RefCell;
 
 use taracea_core::prelude::*;
-use taracea_host_web::WebHost;
+use taracea_host_web::{MeasuredMetrics, WebHost};
 
 /// Generated host bindings from the canonical WIT.
 pub mod bindings {
@@ -36,11 +36,43 @@ use bindings::exports::taracea::web::host as web;
 
 thread_local! {
     static HOST: RefCell<Option<WebHost>> = const { RefCell::new(None) };
+    /// Metrics measured in the browser before `mount`.
+    static METRICS: RefCell<Option<MeasuredMetrics>> = const { RefCell::new(None) };
 }
 
 struct Component;
 
 impl web::Guest for Component {
+    fn set_metrics(input: web::MetricsInput) -> Result<(), String> {
+        if !input.cell_width.is_finite()
+            || !input.cell_height.is_finite()
+            || !input.baseline.is_finite()
+            || input.cell_width <= 0.0
+            || input.cell_height <= 0.0
+            || input.baseline < 0.0
+        {
+            return Err("invalid text metrics".to_owned());
+        }
+        let cell = CellMetrics::new(input.cell_width, input.cell_height);
+        let mut metrics = MeasuredMetrics::new(cell, input.baseline);
+        for (offset, advance) in input.advances.iter().enumerate() {
+            let Some(codepoint) = input.first_codepoint.checked_add(offset as u32) else {
+                break;
+            };
+            let Some(ch) = char::from_u32(codepoint) else {
+                continue;
+            };
+            metrics.set_advance(ch, *advance);
+        }
+        METRICS.with(|slot| *slot.borrow_mut() = Some(metrics.clone()));
+        HOST.with(|slot| {
+            if let Some(host) = slot.borrow_mut().as_mut() {
+                host.apply_metrics(metrics);
+            }
+        });
+        Ok(())
+    }
+
     fn make_context(
         viewport: types::Size,
         theme: types::Theme,
@@ -58,7 +90,12 @@ impl web::Guest for Component {
 
     fn mount(update: types::Update, context: types::Context) -> Result<web::Step, String> {
         let context = convert::context_from_wit(context);
-        let mut host = WebHost::new(context).map_err(|error| error.to_string())?;
+        let metrics = METRICS.with(|slot| slot.borrow().clone());
+        let mut host = match metrics {
+            Some(metrics) => WebHost::with_metrics(context, metrics),
+            None => WebHost::new(context),
+        }
+        .map_err(|error| error.to_string())?;
         host.mount_update(convert::update_from_wit(update))
             .map_err(|error| error.to_string())?;
         let step = settle(&mut host);

@@ -107,6 +107,15 @@ interface host {
         events: list<event>,
     }
 
+    record metrics-input {
+        cell-width: f32,
+        cell-height: f32,
+        baseline: f32,
+        first-codepoint: u32,
+        advances: list<f32>,
+    }
+
+    set-metrics: func(input: metrics-input) -> result<_, string>;
     make-context: func(viewport: size, theme: theme, color: color-profile) -> context;
     mount: func(update: update, context: context) -> result<step, string>;
     apply: func(update: update) -> result<step, string>;

@@ -161,6 +161,26 @@ test("IME composition replaces the preview and keeps the caret", async ({
   await expectMirror(page);
 });
 
+test("line widths come from the rendered font", async ({ page }) => {
+  await ready(page);
+  const line = await page.evaluate(() => {
+    const heading = window.taracea.frame.nodes.find(
+      (node) => node.kind === "heading",
+    );
+    const first = heading.lines[0];
+    const context = document.createElement("canvas").getContext("2d");
+    const style = getComputedStyle(document.body);
+    context.font = style.font || `${style.fontSize} ${style.fontFamily}`;
+    return {
+      text: first.text,
+      width: first.width,
+      measured: context.measureText(first.text).width,
+    };
+  });
+  expect(line.text).toContain("Files");
+  expect(Math.abs(line.measured - line.width)).toBeLessThanOrEqual(2);
+});
+
 test("the accessible snapshot stays stable", async ({ page }) => {
   await ready(page);
   await expect(page.locator("#stage")).toMatchAriaSnapshot();
