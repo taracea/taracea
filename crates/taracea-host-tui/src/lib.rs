@@ -19,9 +19,10 @@ mod focus;
 mod render;
 mod scroll;
 pub mod terminal;
+mod theme;
 
 use taracea_core::prelude::*;
-use taracea_host_core::{Broker, create_all, diff, push_geometry};
+use taracea_host_core::{Broker, create_all, diff, push_geometry, push_theme};
 
 use crate::focus::FocusAnchor;
 use crate::scroll::ScrollWindow;
@@ -29,12 +30,14 @@ use taracea_layout::{
     Layout, LayoutRequest, MonospaceMetrics, SnappedLayout, compute_validated, snap_cells,
 };
 
-pub use cell::{Attrs, Cell, Screen};
+pub use cell::{Attrs, Cell, Color, Screen, Style};
 pub use taracea_host_core::Command;
+pub use taracea_host_core::Token;
 pub use terminal::{
     TerminalError, TerminalOptions, run, run_new, run_new_with, run_new_with_broker, run_with,
     run_with_broker,
 };
+pub use theme::Palette;
 
 /// Why the terminal host rejected a context or update.
 #[derive(Clone, Debug, PartialEq)]
@@ -100,6 +103,7 @@ pub struct TuiHost {
     layout: Option<Layout>,
     snapped: Option<SnappedLayout>,
     screen: Screen,
+    palette: Palette,
     focus: Option<NodeId>,
     edit: Option<EditState>,
     scroll: Vec<ScrollWindow>,
@@ -109,6 +113,7 @@ pub struct TuiHost {
     scratch: Vec<Command>,
     effect_queue: Vec<Effect>,
     capture_effects: bool,
+    resolved_theme: Option<(Theme, ColorProfile)>,
 }
 
 #[derive(Clone, Debug)]
@@ -174,6 +179,7 @@ impl TuiHost {
         }
         Ok(Self {
             metrics: MonospaceMetrics::new(cell),
+            palette: Palette::resolve(context.theme, context.color),
             context,
             limits,
             cell,
@@ -190,6 +196,7 @@ impl TuiHost {
             scratch: Vec::new(),
             effect_queue: Vec::new(),
             capture_effects: false,
+            resolved_theme: None,
         })
     }
 
@@ -203,6 +210,12 @@ impl TuiHost {
     #[must_use]
     pub const fn cell(&self) -> CellMetrics {
         self.cell
+    }
+
+    /// The theme and color profile resolved for this host.
+    #[must_use]
+    pub const fn palette(&self) -> Palette {
+        self.palette
     }
 
     /// The last committed tree.
@@ -609,6 +622,21 @@ impl TuiHost {
         Ok(&self.screen)
     }
 
+    /// Changes the resolved theme and color profile and repaints the frame.
+    ///
+    /// The next trace emits a `theme` command when either value changed. The
+    /// caller normally follows this by delivering a `context` event so the app
+    /// sees the new resolved theme.
+    pub fn set_theme(&mut self, theme: Theme, color: ColorProfile) -> &Screen {
+        if self.context.theme != theme || self.context.color != color {
+            self.context.theme = theme;
+            self.context.color = color;
+            self.palette = Palette::resolve(theme, color);
+            self.repaint(false, &[]);
+        }
+        &self.screen
+    }
+
     /// Resizes the content viewport and recomputes the current tree.
     ///
     /// Focus, identity and the last tree survive a resize. The app hears about
@@ -765,9 +793,15 @@ impl TuiHost {
                 });
             }
             push_scroll(&scroll_changes, self.cell.height, &mut trace);
+            push_theme(
+                self.context.theme,
+                self.context.color,
+                &mut self.resolved_theme,
+                &mut trace,
+            );
             trace.push(Command::Paint);
             self.edit = edit_for(&update.tree, next_focus, self.edit.as_ref());
-            self.screen.clear();
+            self.screen.fill(self.palette.surface());
             render::paint(
                 &mut self.screen,
                 &update.tree,
@@ -775,6 +809,7 @@ impl TuiHost {
                 next_focus,
                 self.edit.as_ref().map(|edit| edit.caret),
                 &view,
+                self.palette,
             );
             self.focus = next_focus;
             self.tree = Some(update.tree);
@@ -828,10 +863,16 @@ impl TuiHost {
             });
         }
         push_scroll(&scroll_changes, self.cell.height, &mut trace);
+        push_theme(
+            self.context.theme,
+            self.context.color,
+            &mut self.resolved_theme,
+            &mut trace,
+        );
         trace.push(Command::Paint);
 
         self.edit = edit_for(&update.tree, next_focus, self.edit.as_ref());
-        self.screen.clear();
+        self.screen.fill(self.palette.surface());
         render::paint(
             &mut self.screen,
             &update.tree,
@@ -839,6 +880,7 @@ impl TuiHost {
             next_focus,
             self.edit.as_ref().map(|edit| edit.caret),
             &view,
+            self.palette,
         );
         self.tree = Some(update.tree);
         self.layout = Some(layout);
@@ -914,7 +956,7 @@ impl TuiHost {
             self.screen.width(),
             self.screen.height(),
         );
-        self.screen.clear();
+        self.screen.fill(self.palette.surface());
         render::paint(
             &mut self.screen,
             tree,
@@ -922,6 +964,7 @@ impl TuiHost {
             self.focus,
             self.edit.as_ref().map(|edit| edit.caret),
             &view,
+            self.palette,
         );
 
         let mut trace = std::mem::take(&mut self.scratch);
@@ -933,6 +976,12 @@ impl TuiHost {
             });
         }
         push_scroll(scroll_changes, self.cell.height, &mut trace);
+        push_theme(
+            self.context.theme,
+            self.context.color,
+            &mut self.resolved_theme,
+            &mut trace,
+        );
         trace.push(Command::Paint);
         self.scratch = std::mem::replace(&mut self.trace, trace);
     }
@@ -1501,8 +1550,21 @@ mod tests {
     }
 
     #[test]
-    fn the_focus_ring_is_reverse_video() {
+    fn the_focus_ring_uses_the_focus_token() {
         let context = context(40, 10);
+        let mut app = TreeApp::new(buttons());
+        let mut host = TuiHost::new(context).unwrap();
+        host.mount(&mut app).unwrap();
+        host.focus_node(NodeId(1));
+        assert!(host.screen().to_ansi().contains("\x1b[104m"));
+        host.blur();
+        assert!(!host.screen().to_ansi().contains("\x1b[104m"));
+    }
+
+    #[test]
+    fn a_mono_focus_ring_is_reverse_video() {
+        let mut context = context(40, 10);
+        context.color = ColorProfile::Mono;
         let mut app = TreeApp::new(buttons());
         let mut host = TuiHost::new(context).unwrap();
         host.mount(&mut app).unwrap();
@@ -1510,6 +1572,68 @@ mod tests {
         assert!(host.screen().to_ansi().contains("\x1b[7m"));
         host.blur();
         assert!(!host.screen().to_ansi().contains("\x1b[7m"));
+    }
+
+    #[test]
+    fn a_truecolor_theme_paints_surface_text_and_accent() {
+        let element = Element::new(Kind::Column)
+            .child(Element::new(Kind::Heading).text("Files"))
+            .child(
+                Element::new(Kind::Button)
+                    .role(Role::Tab)
+                    .text("Local")
+                    .selected(true),
+            )
+            .child(Element::new(Kind::Text).role(Role::Status).text("idle"));
+        let mut context = context(30, 6);
+        context.theme = Theme::Dark;
+        context.color = ColorProfile::Truecolor;
+        let mut app = TreeApp::new(element);
+        let mut host = TuiHost::new(context).unwrap();
+        host.mount(&mut app).unwrap();
+
+        let ansi = host.screen().to_ansi();
+        assert!(ansi.contains("\x1b[48;2;15;20;25m"), "surface background");
+        assert!(ansi.contains("\x1b[38;2;230;237;243m"), "primary text");
+        assert!(ansi.contains("\x1b[48;2;76;154;255m"), "accent background");
+        let heading = host.screen().get(0, 0).unwrap();
+        assert_eq!(heading.bg, Color::Rgb(15, 20, 25));
+        assert_eq!(heading.fg, Color::Rgb(230, 237, 243));
+        let tab = host.screen().get(0, 1).unwrap();
+        assert_eq!(tab.fg, Color::Rgb(8, 17, 26));
+        assert_eq!(tab.bg, Color::Rgb(76, 154, 255));
+        assert_eq!(host.screen().get(29, 5).unwrap().bg, Color::Rgb(15, 20, 25));
+    }
+
+    #[test]
+    fn the_theme_command_is_emitted_once_until_it_changes() {
+        let context = context(20, 5);
+        let mut app = TreeApp::new(buttons());
+        let mut host = TuiHost::new(context).unwrap();
+        host.mount(&mut app).unwrap();
+        assert!(
+            host.trace()
+                .iter()
+                .any(|command| matches!(command, Command::Theme { .. }))
+        );
+
+        host.focus_node(NodeId(1));
+        assert!(
+            !host
+                .trace()
+                .iter()
+                .any(|command| matches!(command, Command::Theme { .. }))
+        );
+
+        host.set_theme(Theme::Dark, ColorProfile::Truecolor);
+        assert!(host.trace().iter().any(|command| matches!(
+            command,
+            Command::Theme {
+                theme: Theme::Dark,
+                color: ColorProfile::Truecolor
+            }
+        )));
+        assert_eq!(host.palette().theme(), Theme::Dark);
     }
 
     #[test]
@@ -1706,14 +1830,16 @@ mod tests {
     #[test]
     fn trace_matches_headless_for_the_same_app() {
         let tui_context = context(80, 24);
-        let headless_context = Context::new(Platform::Headless, Size::new(640.0, 384.0));
+        let mut headless_context = Context::new(Platform::Headless, Size::new(640.0, 384.0));
+        headless_context.theme = tui_context.theme;
+        headless_context.color = tui_context.color;
         let mut tui_app = DemoApp::init(&tui_context);
         let mut headless_app = DemoApp::init(&headless_context);
         let mut tui = TuiHost::new(tui_context).unwrap();
         let mut headless = HeadlessHost::new(headless_context);
 
         tui.mount(&mut tui_app).unwrap();
-        headless.mount(&headless_app).unwrap();
+        headless.mount(&mut headless_app).unwrap();
         assert_eq!(tui.trace(), headless.trace());
 
         let event = Event::activate(NodeId(3)).with_action(ACTION_REFRESH);

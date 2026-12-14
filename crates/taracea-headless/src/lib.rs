@@ -7,7 +7,7 @@
 use std::fmt;
 
 use taracea_core::prelude::*;
-use taracea_host_core::{create_all, diff, push_geometry};
+use taracea_host_core::{create_all, diff, push_geometry, push_theme};
 use taracea_layout::{Layout, LayoutError, LayoutRequest, MonospaceMetrics, compute_validated};
 
 pub use taracea_host_core::Command;
@@ -46,6 +46,7 @@ pub struct HeadlessHost {
     effects: Effects,
     trace: Vec<Command>,
     scratch: Vec<Command>,
+    resolved_theme: Option<(Theme, ColorProfile)>,
 }
 
 impl HeadlessHost {
@@ -86,6 +87,7 @@ impl HeadlessHost {
             effects: Effects::none(),
             trace: Vec::new(),
             scratch: Vec::new(),
+            resolved_theme: None,
         }
     }
 
@@ -125,13 +127,13 @@ impl HeadlessHost {
         &self.trace
     }
 
-    /// Mounts the first tree from an app's current view.
+    /// Mounts the first tree from an app's initial update.
     ///
     /// # Errors
     ///
     /// Returns the first invalid tree.
-    pub fn mount<A: App>(&mut self, app: &A) -> Result<&[Command], HostError> {
-        let update = Update::new(app.view(&self.context).build(), Effects::none());
+    pub fn mount<A: App>(&mut self, app: &mut A) -> Result<&[Command], HostError> {
+        let update = app.start_update(&self.context);
         self.apply(update)
     }
 
@@ -177,6 +179,12 @@ impl HeadlessHost {
             let mut trace = std::mem::take(&mut self.scratch);
             trace.clear();
             push_geometry(&update.tree, layout, &mut trace);
+            push_theme(
+                self.context.theme,
+                self.context.color,
+                &mut self.resolved_theme,
+                &mut trace,
+            );
             trace.push(Command::Paint);
 
             self.scratch = std::mem::replace(&mut self.trace, trace);
@@ -199,6 +207,12 @@ impl HeadlessHost {
             None => create_all(&update.tree, &mut trace),
         }
         push_geometry(&update.tree, &layout, &mut trace);
+        push_theme(
+            self.context.theme,
+            self.context.color,
+            &mut self.resolved_theme,
+            &mut trace,
+        );
         trace.push(Command::Paint);
 
         self.tree = Some(update.tree);
@@ -242,10 +256,10 @@ mod tests {
     #[test]
     fn mounts_in_pre_order() {
         let context = context();
-        let app = Static::init(&context);
+        let mut app = Static::init(&context);
         let mut host = HeadlessHost::new(context);
-        let trace = host.mount(&app).unwrap();
-        assert_eq!(trace.len(), 9);
+        let trace = host.mount(&mut app).unwrap();
+        assert_eq!(trace.len(), 10);
         assert!(matches!(
             trace[0],
             Command::Create {
@@ -266,7 +280,8 @@ mod tests {
         ));
         assert!(matches!(trace[3], Command::Bounds { node: 0, .. }));
         assert!(matches!(trace[6], Command::Text { node: 1, .. }));
-        assert_eq!(trace[8], Command::Paint);
+        assert!(matches!(trace[8], Command::Theme { .. }));
+        assert_eq!(trace[9], Command::Paint);
         assert!(host.layout().is_some());
     }
 
@@ -296,7 +311,7 @@ mod tests {
         let context = context();
         let mut app = Counter::init(&context);
         let mut host = HeadlessHost::new(context);
-        host.mount(&app).unwrap();
+        host.mount(&mut app).unwrap();
         let trace = host.dispatch(&mut app, Event::activate(NodeId(0))).unwrap();
         assert!(matches!(
             trace[0],
@@ -349,7 +364,7 @@ mod tests {
         let context = context();
         let mut app = Mover::init(&context);
         let mut host = HeadlessHost::new(context);
-        host.mount(&app).unwrap();
+        host.mount(&mut app).unwrap();
         let trace = host.dispatch(&mut app, Event::activate(NodeId(0))).unwrap();
         assert!(
             !trace
@@ -385,7 +400,7 @@ mod tests {
         let context = context();
         let mut app = EffectsOnly::init(&context);
         let mut host = HeadlessHost::new(context);
-        host.mount(&app).unwrap();
+        host.mount(&mut app).unwrap();
         let rects = host.layout().unwrap().rects.clone();
 
         let trace = host.dispatch(&mut app, Event::activate(NodeId(0))).unwrap();
@@ -427,9 +442,9 @@ mod tests {
         }
 
         let context = context();
-        let app = Broken;
+        let mut app = Broken;
         let mut host = HeadlessHost::new(context);
-        assert!(matches!(host.mount(&app), Err(HostError::Tree(_))));
+        assert!(matches!(host.mount(&mut app), Err(HostError::Tree(_))));
     }
 }
 
@@ -470,7 +485,7 @@ mod diff_tests {
         let context = context();
         let mut app = Toggle::init(&context);
         let mut host = HeadlessHost::new(context);
-        host.mount(&app).unwrap();
+        host.mount(&mut app).unwrap();
         let trace = host.dispatch(&mut app, Event::activate(NodeId(0))).unwrap();
         assert_eq!(trace[0], Command::Remove { node: 2 });
         assert_eq!(trace.last(), Some(&Command::Paint));
@@ -504,7 +519,7 @@ mod diff_tests {
         let context = context();
         let mut app = BadEffects;
         let mut host = HeadlessHost::new(context);
-        host.mount(&app).unwrap();
+        host.mount(&mut app).unwrap();
         assert!(matches!(
             host.dispatch(&mut app, Event::activate(NodeId(0))),
             Err(HostError::Effects(_))

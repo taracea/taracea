@@ -127,7 +127,7 @@ mod headless_tests {
         let mut app = DemoApp::init(&context);
         let mut host = HeadlessHost::new(context);
 
-        let trace = host.mount(&app).unwrap().to_vec();
+        let trace = host.mount(&mut app).unwrap().to_vec();
         assert_eq!(trace.last(), Some(&Command::Paint));
         assert!(trace.iter().any(|command| matches!(
             command,

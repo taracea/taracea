@@ -6,9 +6,10 @@ use taracea_core::prelude::*;
 use taracea_layout::{SnappedLayout, SnappedTextLine};
 use unicode_width::UnicodeWidthChar;
 
-use crate::cell::{Attrs, Screen};
+use crate::cell::{Attrs, Screen, Style};
 use crate::focus;
 use crate::scroll::{Clip, ScrollView};
+use crate::theme::Palette;
 
 /// Paints text and the focus ring for the committed frame.
 pub(crate) fn paint(
@@ -18,6 +19,7 @@ pub(crate) fn paint(
     focus: Option<NodeId>,
     caret: Option<usize>,
     scroll: &ScrollView,
+    palette: Palette,
 ) {
     let disabled = focus::disabled_flags(tree);
     for block in &snapped.text {
@@ -27,7 +29,7 @@ pub(crate) fn paint(
         let Some(text) = visual_text(node) else {
             continue;
         };
-        let attrs = attrs_for(node, disabled[node.id.index()]);
+        let style = style_for(node, disabled[node.id.index()], palette);
         let Some(rect) = snapped.rects.get(node.id.index()) else {
             continue;
         };
@@ -38,7 +40,7 @@ pub(crate) fn paint(
                 screen,
                 line,
                 &text,
-                attrs,
+                style,
                 LineContext {
                     node_x: rect.x,
                     node_width: rect.width,
@@ -62,12 +64,12 @@ pub(crate) fn paint(
         let bottom = rect.y - offset + rect.height;
         let bottom = bottom.min(clip.map_or(i32::MAX, |clip| clip.y1));
         if right > x && bottom > y {
-            screen.style_rect(
+            screen.overlay_style(
                 x as usize,
                 y.max(0) as usize,
                 (right - x) as usize,
                 (bottom - y) as usize,
-                Attrs::REVERSE,
+                palette.focus(),
             );
         }
     }
@@ -153,18 +155,24 @@ fn replace_newlines(text: &str) -> Cow<'_, str> {
     }
 }
 
-fn attrs_for(node: &Node, disabled: bool) -> Attrs {
-    let mut attrs = Attrs::NONE;
-    if disabled {
-        attrs |= Attrs::DIM;
-    }
-    if matches!(node.kind, Kind::Heading) || matches!(node.role, Role::Tab) {
-        attrs |= Attrs::BOLD;
-    }
-    if node.state.selected == Some(true) {
-        attrs |= Attrs::UNDERLINE;
-    }
-    attrs
+fn style_for(node: &Node, disabled: bool, palette: Palette) -> Style {
+    let style = if disabled {
+        palette.disabled()
+    } else if node.state.selected == Some(true) {
+        if matches!(node.role, Role::Tab) {
+            palette.tab(true)
+        } else {
+            palette.selection()
+        }
+    } else {
+        match node.role {
+            Role::Tab => palette.tab(false),
+            Role::Status => palette.status(),
+            _ if matches!(node.kind, Kind::Heading) => palette.heading(),
+            _ => palette.text(),
+        }
+    };
+    palette.on_surface(style)
 }
 
 #[derive(Clone, Copy)]
@@ -179,7 +187,7 @@ fn paint_line(
     screen: &mut Screen,
     line: &SnappedTextLine,
     text: &str,
-    attrs: Attrs,
+    style: Style,
     ctx: LineContext,
 ) {
     let LineContext {
@@ -205,11 +213,11 @@ fn paint_line(
     let slice = text
         .get(line.byte_start as usize..line.byte_end as usize)
         .unwrap_or_default();
-    paint_text(screen, x, y as usize, slice, attrs, limit - x);
+    paint_text(screen, x, y as usize, slice, style, limit - x);
 }
 
 /// Paints one line, truncating at the available width with an ellipsis.
-fn paint_text(screen: &mut Screen, x: usize, y: usize, text: &str, attrs: Attrs, max_width: usize) {
+fn paint_text(screen: &mut Screen, x: usize, y: usize, text: &str, style: Style, max_width: usize) {
     let limit = x + max_width;
     let mut cursor = x;
     let mut last_base = None;
@@ -230,7 +238,7 @@ fn paint_text(screen: &mut Screen, x: usize, y: usize, text: &str, attrs: Attrs,
             truncated = true;
             break;
         }
-        screen.put(cursor, y, ch, attrs);
+        screen.put_styled(cursor, y, ch, style);
         last_base = Some(cursor);
         cursor += width;
         chars.next();
@@ -238,9 +246,9 @@ fn paint_text(screen: &mut Screen, x: usize, y: usize, text: &str, attrs: Attrs,
 
     if truncated {
         if cursor < limit {
-            screen.put_ellipsis(cursor, y, attrs);
+            screen.put_ellipsis_styled(cursor, y, style);
         } else if let Some(last) = last_base {
-            screen.put_ellipsis(last, y, attrs);
+            screen.put_ellipsis_styled(last, y, style);
         }
     }
 }
@@ -252,28 +260,28 @@ mod tests {
     #[test]
     fn text_truncates_with_an_ellipsis() {
         let mut screen = Screen::new(8, 1);
-        paint_text(&mut screen, 0, 0, "abcdefghij", Attrs::NONE, 5);
+        paint_text(&mut screen, 0, 0, "abcdefghij", Style::NONE, 5);
         assert_eq!(screen.text(), "abcd…   ");
     }
 
     #[test]
     fn an_exact_fit_has_no_ellipsis() {
         let mut screen = Screen::new(8, 1);
-        paint_text(&mut screen, 0, 0, "abcde", Attrs::NONE, 5);
+        paint_text(&mut screen, 0, 0, "abcde", Style::NONE, 5);
         assert_eq!(screen.text(), "abcde   ");
     }
 
     #[test]
     fn a_wide_glyph_that_does_not_fit_becomes_an_ellipsis() {
         let mut screen = Screen::new(8, 1);
-        paint_text(&mut screen, 0, 0, "a日本", Attrs::NONE, 2);
+        paint_text(&mut screen, 0, 0, "a日本", Style::NONE, 2);
         assert_eq!(screen.text(), "a…      ");
     }
 
     #[test]
     fn hard_breaks_are_skipped_inside_a_line() {
         let mut screen = Screen::new(8, 1);
-        paint_text(&mut screen, 0, 0, "a\nb", Attrs::NONE, 4);
+        paint_text(&mut screen, 0, 0, "a\nb", Style::NONE, 4);
         assert_eq!(screen.text(), "ab      ");
     }
 }

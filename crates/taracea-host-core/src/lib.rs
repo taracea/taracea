@@ -85,8 +85,96 @@ pub enum Command {
         /// Vertical offset in logical units.
         y: f32,
     },
+    /// The host resolved a different theme or color profile.
+    Theme {
+        /// Resolved theme.
+        theme: Theme,
+        /// Resolved color profile.
+        color: ColorProfile,
+    },
     /// One committed frame.
     Paint,
+}
+
+/// The semantic color tokens every host resolves.
+///
+/// Apps name roles, states and structure; they never choose a color. Each host
+/// maps these tokens through its theme and color profile.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[repr(usize)]
+pub enum Token {
+    /// Page or background.
+    Surface = 0,
+    /// Cards and raised panels.
+    SurfaceRaised,
+    /// Primary text.
+    Text,
+    /// Secondary text.
+    TextMuted,
+    /// Selection, active tab and primary action.
+    Accent,
+    /// Text drawn on [`Token::Accent`].
+    AccentText,
+    /// Errors and destructive actions.
+    Danger,
+    /// The focus ring.
+    Focus,
+    /// Text selection.
+    Selection,
+    /// Disabled content.
+    Disabled,
+}
+
+impl Token {
+    /// Every token, in declaration order.
+    pub const ALL: [Self; 10] = [
+        Self::Surface,
+        Self::SurfaceRaised,
+        Self::Text,
+        Self::TextMuted,
+        Self::Accent,
+        Self::AccentText,
+        Self::Danger,
+        Self::Focus,
+        Self::Selection,
+        Self::Disabled,
+    ];
+
+    /// Stable index used by a palette table.
+    #[must_use]
+    pub const fn index(self) -> usize {
+        self as usize
+    }
+
+    /// Lowercase, stable name used by hosts and diagnostics.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Surface => "surface",
+            Self::SurfaceRaised => "surface_raised",
+            Self::Text => "text",
+            Self::TextMuted => "text_muted",
+            Self::Accent => "accent",
+            Self::AccentText => "accent_text",
+            Self::Danger => "danger",
+            Self::Focus => "focus",
+            Self::Selection => "selection",
+            Self::Disabled => "disabled",
+        }
+    }
+}
+
+/// Emits one `theme` command when the resolved theme or profile changed.
+pub fn push_theme(
+    theme: Theme,
+    color: ColorProfile,
+    last: &mut Option<(Theme, ColorProfile)>,
+    trace: &mut Vec<Command>,
+) {
+    if *last != Some((theme, color)) {
+        trace.push(Command::Theme { theme, color });
+        *last = Some((theme, color));
+    }
 }
 
 /// Emits `remove`, `create` and `update` commands for two consecutive trees.
@@ -272,6 +360,47 @@ mod tests {
         let mut trace = Vec::new();
         diff(&before, &after, &mut trace);
         assert_eq!(trace, vec![Command::Remove { node: 2 }]);
+    }
+
+    #[test]
+    fn tokens_have_stable_names_and_indices() {
+        for (index, token) in Token::ALL.iter().enumerate() {
+            assert_eq!(token.index(), index);
+        }
+        assert_eq!(Token::SurfaceRaised.as_str(), "surface_raised");
+        assert_eq!(Token::AccentText.as_str(), "accent_text");
+    }
+
+    #[test]
+    fn theme_commands_are_emitted_only_on_change() {
+        let mut last = None;
+        let mut trace = Vec::new();
+        push_theme(
+            Theme::Terminal,
+            ColorProfile::Ansi256,
+            &mut last,
+            &mut trace,
+        );
+        push_theme(
+            Theme::Terminal,
+            ColorProfile::Ansi256,
+            &mut last,
+            &mut trace,
+        );
+        push_theme(Theme::Dark, ColorProfile::Truecolor, &mut last, &mut trace);
+        assert_eq!(
+            trace,
+            vec![
+                Command::Theme {
+                    theme: Theme::Terminal,
+                    color: ColorProfile::Ansi256
+                },
+                Command::Theme {
+                    theme: Theme::Dark,
+                    color: ColorProfile::Truecolor
+                },
+            ]
+        );
     }
 
     #[test]
