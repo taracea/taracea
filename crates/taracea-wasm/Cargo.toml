@@ -1,0 +1,22 @@
+[package]
+name = "taracea-wasm"
+description = "Sandboxed wasm component loader for Taracea apps, backed by wasmtime."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+keywords = ["gui", "tui", "wasm", "component", "wasmtime"]
+categories = ["gui", "wasm"]
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+taracea-core = { workspace = true }
+wasmtime = { workspace = true }
+
+[package.metadata.docs.rs]
+all-features = true

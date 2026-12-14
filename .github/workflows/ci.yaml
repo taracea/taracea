@@ -30,6 +30,7 @@ jobs:
         run: |
           wasm-tools component wit docs/contracts/taracea-app.wit > /dev/null
           cmp docs/contracts/taracea-app.wit crates/taracea-abi/wit/taracea-app.wit
+          cmp docs/contracts/taracea-app.wit crates/taracea-wasm/wit/taracea-app.wit
 
       - name: Format
         run: cargo fmt --all -- --check
@@ -52,3 +53,8 @@ jobs:
             target/wasm32-unknown-unknown/release/taracea_demo.wasm \
             -o app.wasm
           wasm-tools component wit app.wasm > /dev/null
+
+      - name: Test the sandboxed loader
+        run: |
+          TARACEA_DEMO_WASM=$PWD/app.wasm \
+            cargo test -p taracea-conformance --features wasm wasm_tests

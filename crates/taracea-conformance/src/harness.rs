@@ -165,3 +165,74 @@ mod headless_tests {
         assert!(host.layout().is_some());
     }
 }
+
+#[cfg(all(test, feature = "wasm"))]
+mod wasm_tests {
+    use super::*;
+    use crate::app::{ACTION_REFRESH, DemoApp};
+    use taracea_headless::{Command, HeadlessHost};
+    use taracea_wasm::WasmHost;
+
+    #[test]
+    fn the_demo_component_runs_through_the_headless_host() {
+        let Ok(path) = std::env::var("TARACEA_DEMO_WASM") else {
+            eprintln!("TARACEA_DEMO_WASM is not set; skipping the sandboxed demo");
+            return;
+        };
+        let context = Context::new(Platform::Headless, Size::new(800.0, 600.0));
+        let companion = DemoApp::init(&context);
+
+        let mut guest = WasmHost::from_file(path).unwrap();
+        let mut host = HeadlessHost::new(context.clone());
+
+        let event = Event::activate(NodeId(3)).with_action(ACTION_REFRESH);
+        assert!(matches!(
+            guest.dispatch(&context, &event),
+            Err(taracea_wasm::WasmError::InvalidCall(_))
+        ));
+
+        let update = guest.init(&context).unwrap();
+        assert!(matches!(
+            guest.init(&context),
+            Err(taracea_wasm::WasmError::InvalidCall(_))
+        ));
+        let trace = host.apply(update).unwrap().to_vec();
+        assert_eq!(trace.last(), Some(&Command::Paint));
+        assert!(trace.iter().any(|command| matches!(
+            command,
+            Command::Create {
+                kind: Kind::Table,
+                ..
+            }
+        )));
+        assert!(
+            trace
+                .iter()
+                .any(|command| matches!(command, Command::Bounds { .. }))
+        );
+        assert!(
+            trace
+                .iter()
+                .any(|command| matches!(command, Command::Text { .. }))
+        );
+
+        // The sandboxed and native runs share the contract.
+        assert_eq!(
+            host.tree().unwrap().len(),
+            companion.view(&context).build().len()
+        );
+
+        let event = Event::activate(NodeId(3)).with_action(ACTION_REFRESH);
+        let trace = host
+            .apply(guest.dispatch(&context, &event).unwrap())
+            .unwrap()
+            .to_vec();
+        assert!(
+            trace
+                .iter()
+                .any(|command| matches!(command, Command::Update { .. }))
+        );
+        assert_eq!(trace.last(), Some(&Command::Paint));
+        assert_eq!(host.effects().len(), 1);
+    }
+}

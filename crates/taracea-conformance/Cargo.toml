@@ -12,9 +12,13 @@ authors.workspace = true
 [lib]
 path = "src/lib.rs"
 
+[features]
+wasm = ["dep:taracea-wasm"]
+
 [dependencies]
 taracea = { workspace = true }
 taracea-core = { workspace = true }
 taracea-headless = { workspace = true }
 taracea-layout = { workspace = true }
+taracea-wasm = { workspace = true, optional = true }
 serde_json = "1"

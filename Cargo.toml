@@ -8,6 +8,7 @@ members = [
     "crates/taracea-conformance",
     "crates/taracea-headless",
     "crates/taracea-layout",
+    "crates/taracea-wasm",
 ]
 
 [workspace.package]
@@ -26,10 +27,12 @@ taracea-abi = { version = "0.1.0", path = "crates/taracea-abi" }
 taracea-conformance = { version = "0.1.0", path = "crates/taracea-conformance" }
 taracea-headless = { version = "0.1.0", path = "crates/taracea-headless" }
 taracea-layout = { version = "0.1.0", path = "crates/taracea-layout" }
+taracea-wasm = { version = "0.1.0", path = "crates/taracea-wasm" }
 taffy = "0.16"
 unicode-linebreak = "0.1"
 unicode-segmentation = "1"
 unicode-width = "0.2"
+wasmtime = { version = "38", default-features = false, features = ["component-model", "cranelift", "runtime", "std"] }
 
 [profile.release]
 lto = "thin"
