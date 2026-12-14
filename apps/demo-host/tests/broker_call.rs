@@ -135,6 +135,48 @@ fn row_with_text(tree: &Tree, text: &str) -> NodeId {
 }
 
 #[test]
+fn the_native_app_clicks_through_the_listing() {
+    let dir = TempDir::new();
+    let logs = dir.0.join("logs");
+    std::fs::create_dir(&logs).unwrap();
+    std::fs::write(logs.join("inner.txt"), b"inner").unwrap();
+    std::fs::write(dir.0.join("alpha.txt"), b"alpha").unwrap();
+    let broker = FilesBroker::new(&dir.0).unwrap();
+
+    let context = Context::new(Platform::Tui, Size::new(640.0, 384.0));
+    let mut app = FilesApp::init(&context);
+    let mut host = TuiHost::new(context).unwrap();
+    host.mount(&mut app).unwrap();
+
+    let refresh = host
+        .tree()
+        .unwrap()
+        .nodes
+        .iter()
+        .find(|node| node.props.action == Some(taracea_conformance::files::FILES_REFRESH))
+        .map(|node| node.id)
+        .unwrap();
+    click_node(&mut host, &mut app, &broker, refresh);
+    assert_eq!(app.entries().len(), 2);
+    assert!(host.screen().text().contains("logs/"));
+
+    let row = row_with_text(host.tree().unwrap(), "logs/");
+    click_node(&mut host, &mut app, &broker, row);
+    assert_eq!(app.path(), "logs");
+    assert!(host.screen().text().contains("inner.txt"));
+}
+
+fn click_node(host: &mut TuiHost, app: &mut FilesApp, broker: &FilesBroker, id: NodeId) {
+    let rect = host.snapped().unwrap().rects[id.index()];
+    let cell = host.cell();
+    let x = (rect.x as f32 + rect.width as f32 / 2.0) * cell.width;
+    let y = (rect.y as f32 + rect.height as f32 / 2.0) * cell.height;
+    for event in host.click(x, y) {
+        host.dispatch_with(app, event, broker).unwrap();
+    }
+}
+
+#[test]
 fn typing_in_the_filter_updates_the_listing() {
     let dir = TempDir::new();
     std::fs::write(dir.0.join("alpha.txt"), b"a").unwrap();

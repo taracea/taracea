@@ -105,6 +105,8 @@ pub struct TuiHost {
     screen: Screen,
     palette: Palette,
     focus: Option<NodeId>,
+    hover: Option<NodeId>,
+    pointer: Option<(f32, f32)>,
     edit: Option<EditState>,
     scroll: Vec<ScrollWindow>,
     effects: Effects,
@@ -188,6 +190,8 @@ impl TuiHost {
             snapped: None,
             screen: Screen::new(width, height),
             focus: None,
+            hover: None,
+            pointer: None,
             edit: None,
             scroll: Vec::new(),
             effects: Effects::none(),
@@ -571,6 +575,136 @@ impl TuiHost {
         Ok(&self.screen)
     }
 
+    /// Routes a pointer move and returns the resulting enter, leave or move
+    /// events for the topmost node under the point.
+    ///
+    /// Coordinates are logical viewport units. The host remembers the last
+    /// position so a tree change under a stationary pointer can refresh hover.
+    pub fn pointer(&mut self, x: f32, y: f32) -> Vec<Event> {
+        self.pointer = Some((x, y));
+        let target = self.hit_test(x, y);
+        let old = self.hover;
+        if old == target {
+            return target
+                .map(|node| {
+                    vec![Event::pointer(
+                        node,
+                        PointerEvent {
+                            transition: PointerTransition::Move,
+                            x,
+                            y,
+                        },
+                    )]
+                })
+                .unwrap_or_default();
+        }
+        let mut events = Vec::with_capacity(2);
+        if let Some(node) = old {
+            events.push(Event::pointer(
+                node,
+                PointerEvent {
+                    transition: PointerTransition::Leave,
+                    x,
+                    y,
+                },
+            ));
+        }
+        if let Some(node) = target {
+            events.push(Event::pointer(
+                node,
+                PointerEvent {
+                    transition: PointerTransition::Enter,
+                    x,
+                    y,
+                },
+            ));
+        }
+        self.hover = target;
+        events
+    }
+
+    /// Focuses and activates the node under a primary click.
+    ///
+    /// A textbox is focused but not activated. Otherwise the host walks from the
+    /// target up to the nearest enabled ancestor with an action, so clicking a
+    /// cell inside an actionable row opens the row.
+    pub fn click(&mut self, x: f32, y: f32) -> Vec<Event> {
+        self.pointer = Some((x, y));
+        let Some(target) = self.hit_test(x, y) else {
+            return Vec::new();
+        };
+        let (focus_target, activation) = {
+            let Some(tree) = self.tree.as_ref() else {
+                return Vec::new();
+            };
+            let disabled = focus::disabled_flags(tree);
+            let focus_target = focus_target(tree, target, &disabled);
+            let is_textbox = tree
+                .node(target)
+                .is_some_and(|node| node.kind == Kind::TextBox);
+            let activation = if is_textbox {
+                None
+            } else {
+                activation_target(tree, target, &disabled)
+                    .map(|id| targeted(tree, EventKind::Activate, id))
+            };
+            (focus_target, activation)
+        };
+        let mut events = Vec::new();
+        if let Some(focus) = focus_target {
+            events.extend(self.set_focus(Some(focus)));
+        }
+        if let Some(activation) = activation {
+            events.push(activation);
+        }
+        events
+    }
+
+    /// Scrolls the nearest scroll container under the pointer.
+    ///
+    /// `lines` is positive to reveal content further down. Returns the hover
+    /// events caused by content moving under a stationary pointer.
+    pub fn wheel(&mut self, x: f32, y: f32, lines: i32) -> Vec<Event> {
+        self.pointer = Some((x, y));
+        let Some(target) = self.hit_test(x, y) else {
+            return Vec::new();
+        };
+        let (Some(tree), Some(snapped)) = (self.tree.as_ref(), self.snapped.as_ref()) else {
+            return Vec::new();
+        };
+        let parents = focus::parents(tree);
+        let container = if tree.node(target).is_some_and(scroll::is_scroll) {
+            Some(target)
+        } else {
+            scroll::nearest(tree, &parents, target)
+        };
+        let Some(container) = container else {
+            return Vec::new();
+        };
+        let max = scroll::max_offset(tree, snapped, container);
+        let current = scroll::window_y(tree, &self.scroll, container).unwrap_or(0);
+        let next = (current + lines * WHEEL_LINES).clamp(0, max);
+        if next == current {
+            return Vec::new();
+        }
+        let Some(index) = self
+            .scroll
+            .iter()
+            .position(|window| focus::resolve(tree, &window.anchor) == Some(container))
+        else {
+            return Vec::new();
+        };
+        self.scroll[index].y = next;
+        self.repaint(false, &[(container, next)]);
+        self.hover_events(x, y)
+    }
+
+    /// The node currently under the pointer, if the pointer is over the tree.
+    #[must_use]
+    pub const fn hovered(&self) -> Option<NodeId> {
+        self.hover
+    }
+
     /// Focuses the next focusable node, wrapping at the end.
     #[must_use]
     pub fn focus_next(&mut self) -> Vec<Event> {
@@ -694,6 +828,7 @@ impl TuiHost {
         };
         if self.tree.is_some() {
             self.repaint(false, &changes);
+            self.queue_hover();
         } else {
             self.trace.clear();
         }
@@ -816,6 +951,7 @@ impl TuiHost {
             self.queue_effects(&update.effects);
             self.effects = update.effects;
             self.scratch = std::mem::replace(&mut self.trace, trace);
+            self.queue_hover();
             return Ok(());
         }
 
@@ -889,6 +1025,7 @@ impl TuiHost {
         self.queue_effects(&update.effects);
         self.effects = update.effects;
         self.scratch = std::mem::replace(&mut self.trace, trace);
+        self.queue_hover();
         Ok(())
     }
 
@@ -938,6 +1075,7 @@ impl TuiHost {
         let change = self.reveal_focused();
         let changes: Vec<_> = change.into_iter().collect();
         self.repaint(old != next, &changes);
+        self.queue_hover();
         events
     }
 
@@ -986,6 +1124,89 @@ impl TuiHost {
         self.scratch = std::mem::replace(&mut self.trace, trace);
     }
 
+    /// The topmost visible node under a logical point.
+    fn hit_test(&self, x: f32, y: f32) -> Option<NodeId> {
+        if !x.is_finite() || !y.is_finite() {
+            return None;
+        }
+        let tree = self.tree.as_ref()?;
+        let snapped = self.snapped.as_ref()?;
+        let cx = (x / self.cell.width).floor();
+        let cy = (y / self.cell.height).floor();
+        if cx < 0.0 || cy < 0.0 {
+            return None;
+        }
+        let cx = cx as i32;
+        let cy = cy as i32;
+        if cx >= self.screen.width() as i32 || cy >= self.screen.height() as i32 {
+            return None;
+        }
+        let view = scroll::ScrollView::build(
+            tree,
+            snapped,
+            &self.scroll,
+            self.screen.width(),
+            self.screen.height(),
+        );
+        for node in tree.nodes.iter().rev() {
+            let Some(rect) = snapped.rects.get(node.id.index()) else {
+                continue;
+            };
+            let offset = view.offset(node.id);
+            let x0 = rect.x;
+            let y0 = rect.y - offset;
+            if cx < x0 || cx >= x0 + rect.width || cy < y0 || cy >= y0 + rect.height {
+                continue;
+            }
+            if let Some(clip) = view.clip(node.id)
+                && (cx < clip.x0 || cx >= clip.x1 || cy < clip.y0 || cy >= clip.y1)
+            {
+                continue;
+            }
+            return Some(node.id);
+        }
+        None
+    }
+
+    /// Recomputes hover after the tree or a scroll offset changed.
+    fn hover_events(&mut self, x: f32, y: f32) -> Vec<Event> {
+        let target = self.hit_test(x, y);
+        if target == self.hover {
+            return Vec::new();
+        }
+        let old = self.hover;
+        self.hover = target;
+        let mut events = Vec::with_capacity(2);
+        if let Some(node) = old {
+            events.push(Event::pointer(
+                node,
+                PointerEvent {
+                    transition: PointerTransition::Leave,
+                    x,
+                    y,
+                },
+            ));
+        }
+        if let Some(node) = target {
+            events.push(Event::pointer(
+                node,
+                PointerEvent {
+                    transition: PointerTransition::Enter,
+                    x,
+                    y,
+                },
+            ));
+        }
+        events
+    }
+
+    fn queue_hover(&mut self) {
+        if let Some((x, y)) = self.pointer {
+            let events = self.hover_events(x, y);
+            self.events.extend(events);
+        }
+    }
+
     fn reveal_focused(&mut self) -> Option<(NodeId, i32)> {
         let focus = self.focus?;
         let tree = self.tree.as_ref()?;
@@ -1027,6 +1248,7 @@ impl TuiHost {
         };
         self.scroll[index].y = target;
         self.repaint(false, &[(container, target)]);
+        self.queue_hover();
         true
     }
 
@@ -1126,6 +1348,36 @@ fn actionable(node: &Node) -> bool {
     node.props.action.is_some()
         || matches!(node.kind, Kind::Button | Kind::TextBox)
         || matches!(node.role, Role::Tab)
+}
+
+/// Lines moved by one wheel notch.
+const WHEEL_LINES: i32 = 3;
+
+/// The nearest enabled focusable node at or above `target`.
+fn focus_target(tree: &Tree, target: NodeId, disabled: &[bool]) -> Option<NodeId> {
+    let parents = focus::parents(tree);
+    let mut current = Some(target);
+    while let Some(id) = current {
+        if focus::is_focusable(tree, id, disabled) {
+            return Some(id);
+        }
+        current = parents[id.index()].map(|(parent, _)| parent);
+    }
+    None
+}
+
+/// The nearest enabled node at or above `target` with an action.
+fn activation_target(tree: &Tree, target: NodeId, disabled: &[bool]) -> Option<NodeId> {
+    let parents = focus::parents(tree);
+    let mut current = Some(target);
+    while let Some(id) = current {
+        let node = tree.node(id)?;
+        if !disabled[id.index()] && node.props.action.is_some() {
+            return Some(id);
+        }
+        current = parents[id.index()].map(|(parent, _)| parent);
+    }
+    None
 }
 
 fn targeted(tree: &Tree, kind: EventKind, id: NodeId) -> Event {
@@ -1259,6 +1511,177 @@ mod tests {
             )
             .child(Element::new(Kind::TextBox).key(3).value("hello").action(30))
             .child(Element::new(Kind::Button).key(4).text("Four").action(40))
+    }
+
+    fn center(host: &TuiHost, id: NodeId) -> (f32, f32) {
+        let rect = host.snapped().unwrap().rects[id.index()];
+        let cell = host.cell();
+        (
+            (rect.x as f32 + rect.width as f32 / 2.0) * cell.width,
+            (rect.y as f32 + rect.height as f32 / 2.0) * cell.height,
+        )
+    }
+
+    #[test]
+    fn a_click_focuses_and_activates_an_actionable_node() {
+        let context = context(30, 10);
+        let mut app = TreeApp::new(buttons());
+        let mut host = TuiHost::new(context).unwrap();
+        host.mount(&mut app).unwrap();
+        let one = host
+            .tree()
+            .unwrap()
+            .nodes
+            .iter()
+            .find(|node| node.key == Some(1))
+            .map(|node| node.id)
+            .unwrap();
+        let (x, y) = center(&host, one);
+        let events = host.click(x, y);
+        assert!(events.iter().any(|event| {
+            event.kind == EventKind::Focus && event.node == Some(one) && event.action == Some(10)
+        }));
+        assert!(events.iter().any(|event| {
+            event.kind == EventKind::Activate && event.node == Some(one) && event.action == Some(10)
+        }));
+        assert_eq!(host.focused(), Some(one));
+    }
+
+    #[test]
+    fn a_click_on_a_disabled_button_does_nothing() {
+        let context = context(30, 10);
+        let mut app = TreeApp::new(buttons());
+        let mut host = TuiHost::new(context).unwrap();
+        host.mount(&mut app).unwrap();
+        let two = host
+            .tree()
+            .unwrap()
+            .nodes
+            .iter()
+            .find(|node| node.key == Some(2))
+            .map(|node| node.id)
+            .unwrap();
+        let (x, y) = center(&host, two);
+        let events = host.click(x, y);
+        assert!(events.is_empty(), "{events:?}");
+    }
+
+    #[test]
+    fn a_click_on_a_textbox_focuses_without_activating() {
+        let context = context(30, 10);
+        let mut app = TreeApp::new(buttons());
+        let mut host = TuiHost::new(context).unwrap();
+        host.mount(&mut app).unwrap();
+        let field = host
+            .tree()
+            .unwrap()
+            .nodes
+            .iter()
+            .find(|node| node.key == Some(3))
+            .map(|node| node.id)
+            .unwrap();
+        let (x, y) = center(&host, field);
+        let events = host.click(x, y);
+        assert!(events.iter().any(|event| event.kind == EventKind::Focus));
+        assert!(!events.iter().any(|event| event.kind == EventKind::Activate));
+        assert_eq!(host.focused(), Some(field));
+    }
+
+    #[test]
+    fn a_click_on_a_cell_focuses_the_actionable_row() {
+        let element = Element::new(Kind::Column).child(
+            Element::new(Kind::Row)
+                .key(1)
+                .focusable(true)
+                .action(7)
+                .child(Element::new(Kind::Text).key(2).role(Role::Cell).text("row")),
+        );
+        let context = context(30, 10);
+        let mut app = TreeApp::new(element);
+        let mut host = TuiHost::new(context).unwrap();
+        host.mount(&mut app).unwrap();
+        let tree = host.tree().unwrap().clone();
+        let row = tree
+            .nodes
+            .iter()
+            .find(|node| node.key == Some(1))
+            .unwrap()
+            .id;
+        let cell = tree
+            .nodes
+            .iter()
+            .find(|node| node.key == Some(2))
+            .unwrap()
+            .id;
+        let (x, y) = center(&host, cell);
+        let events = host.click(x, y);
+        assert_eq!(host.focused(), Some(row));
+        assert!(events.iter().any(|event| {
+            event.kind == EventKind::Activate && event.node == Some(row) && event.action == Some(7)
+        }));
+    }
+
+    #[test]
+    fn pointer_moves_emit_enter_leave_and_move() {
+        let context = context(30, 10);
+        let mut app = TreeApp::new(buttons());
+        let mut host = TuiHost::new(context).unwrap();
+        host.mount(&mut app).unwrap();
+        let tree = host.tree().unwrap().clone();
+        let one = tree
+            .nodes
+            .iter()
+            .find(|node| node.key == Some(1))
+            .unwrap()
+            .id;
+        let four = tree
+            .nodes
+            .iter()
+            .find(|node| node.key == Some(4))
+            .unwrap()
+            .id;
+        let (x1, y1) = center(&host, one);
+        let (x4, y4) = center(&host, four);
+
+        let events = host.pointer(x1, y1);
+        assert!(matches!(
+            events.as_slice(),
+            [Event {
+                payload: EventPayload::Pointer(PointerEvent {
+                    transition: PointerTransition::Enter,
+                    ..
+                }),
+                ..
+            }]
+        ));
+        let events = host.pointer(x1 + 1.0, y1);
+        assert!(matches!(
+            events.as_slice(),
+            [Event {
+                payload: EventPayload::Pointer(PointerEvent {
+                    transition: PointerTransition::Move,
+                    ..
+                }),
+                ..
+            }]
+        ));
+        let events = host.pointer(x4, y4);
+        assert_eq!(events.len(), 2);
+        assert!(matches!(
+            events[0].payload,
+            EventPayload::Pointer(PointerEvent {
+                transition: PointerTransition::Leave,
+                ..
+            })
+        ));
+        assert!(matches!(
+            events[1].payload,
+            EventPayload::Pointer(PointerEvent {
+                transition: PointerTransition::Enter,
+                ..
+            })
+        ));
+        assert_eq!(host.hovered(), Some(four));
     }
 
     #[test]
@@ -1825,6 +2248,49 @@ mod tests {
         host.mount_with(&mut app, &Echo).unwrap();
         assert_eq!(app.value, "hello");
         assert!(host.screen().text().contains("hello"));
+    }
+
+    #[test]
+    fn the_wheel_scrolls_the_table_under_the_pointer() {
+        let rows = (0..20).map(|index| {
+            Element::new(Kind::Row).key(index + 10).child(
+                Element::new(Kind::Text)
+                    .role(Role::Cell)
+                    .text(format!("row {index}")),
+            )
+        });
+        let element = Element::new(Kind::Column).child(
+            Element::new(Kind::Table)
+                .key(1)
+                .grow(1.0)
+                .min_height(0.0)
+                .children(rows),
+        );
+        let context = context(20, 6);
+        let mut app = TreeApp::new(element);
+        let mut host = TuiHost::new(context).unwrap();
+        host.mount(&mut app).unwrap();
+        assert!(host.screen().text().contains("row 0"));
+        assert!(!host.screen().text().contains("row 19"));
+
+        let table = host
+            .tree()
+            .unwrap()
+            .nodes
+            .iter()
+            .find(|node| node.key == Some(1))
+            .map(|node| node.id)
+            .unwrap();
+        let (x, y) = center(&host, table);
+        host.wheel(x, y, 2);
+        assert!(
+            host.trace()
+                .iter()
+                .any(|command| matches!(command, Command::Scroll { .. }))
+        );
+        let text = host.screen().text();
+        assert!(text.contains("row 6"), "{text}");
+        assert!(!text.contains("row 0"), "{text}");
     }
 
     #[test]

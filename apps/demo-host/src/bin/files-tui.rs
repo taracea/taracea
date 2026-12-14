@@ -4,7 +4,8 @@
 //! cargo run -p taracea-demo-host --bin taracea-files-tui -- /path/to/dir
 //! ```
 //!
-//! Tab moves focus, Enter/Space activate, `Ctrl+R` refreshes and `Ctrl+Q` quits.
+//! Tab moves focus, Enter/Space activate, the mouse clicks and scrolls,
+//! `Ctrl+R` refreshes and `Ctrl+Q` quits.
 
 use std::error::Error;
 

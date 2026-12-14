@@ -122,7 +122,14 @@ impl HostFeatures {
                 dialogs: true,
                 screen_reader: true,
             },
-            Platform::Tui | Platform::Headless => Self {
+            Platform::Tui => Self {
+                hover: true,
+                pointer: true,
+                clipboard: false,
+                dialogs: false,
+                screen_reader: false,
+            },
+            Platform::Headless => Self {
                 hover: false,
                 pointer: false,
                 clipboard: false,
@@ -230,7 +237,9 @@ mod tests {
         assert_eq!(context.theme, Theme::Terminal);
         assert_eq!(context.color, ColorProfile::Ansi256);
         assert!(context.cell.is_some());
-        assert!(!context.host_features.pointer);
+        assert!(context.host_features.pointer);
+        assert!(context.host_features.hover);
+        assert!(!context.host_features.clipboard);
         assert!(context.is_tui());
     }
 

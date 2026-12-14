@@ -10,7 +10,8 @@ use std::io::{self, Write};
 
 use crossterm::cursor::{Hide, Show};
 use crossterm::event::{
-    self, Event as CrosstermEvent, KeyCode as TuiKeyCode, KeyEvent, KeyEventKind, KeyModifiers,
+    self, DisableMouseCapture, EnableMouseCapture, Event as CrosstermEvent, KeyCode as TuiKeyCode,
+    KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
 use crossterm::terminal::{self, EnterAlternateScreen, LeaveAlternateScreen};
 use crossterm::{execute, queue};
@@ -222,10 +223,52 @@ fn session<A: App, B: Broker>(
                 host.resize(context.viewport)?;
                 host.dispatch_with(app, Event::context(), broker)?;
             }
+            CrosstermEvent::Mouse(mouse) => {
+                handle_mouse(host, app, broker, mouse)?;
+            }
             _ => {}
         }
     }
     Ok(())
+}
+
+fn handle_mouse<A: App, B: Broker>(
+    host: &mut TuiHost,
+    app: &mut A,
+    broker: &B,
+    mouse: MouseEvent,
+) -> Result<(), TerminalError> {
+    let (x, y) = pointer_position(host.cell(), mouse.column, mouse.row);
+    match mouse.kind {
+        MouseEventKind::Moved => {
+            for event in host.pointer(x, y) {
+                host.dispatch_with(app, event, broker)?;
+            }
+        }
+        MouseEventKind::Down(MouseButton::Left) => {
+            for event in host.click(x, y) {
+                host.dispatch_with(app, event, broker)?;
+            }
+        }
+        MouseEventKind::ScrollUp => {
+            for event in host.wheel(x, y, -1) {
+                host.dispatch_with(app, event, broker)?;
+            }
+        }
+        MouseEventKind::ScrollDown => {
+            for event in host.wheel(x, y, 1) {
+                host.dispatch_with(app, event, broker)?;
+            }
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+/// Converts a terminal cell position to logical viewport units.
+#[must_use]
+pub fn pointer_position(cell: CellMetrics, column: u16, row: u16) -> (f32, f32) {
+    (f32::from(column) * cell.width, f32::from(row) * cell.height)
 }
 
 /// A broker for sessions that do not configure one.
@@ -377,7 +420,7 @@ struct Guard {
 impl Guard {
     fn enter(out: &mut impl Write) -> io::Result<Self> {
         terminal::enable_raw_mode()?;
-        if let Err(error) = execute!(out, EnterAlternateScreen, Hide) {
+        if let Err(error) = execute!(out, EnterAlternateScreen, Hide, EnableMouseCapture) {
             let _ = terminal::disable_raw_mode();
             return Err(error);
         }
@@ -393,7 +436,7 @@ impl Drop for Guard {
         self.active = false;
         let _ = terminal::disable_raw_mode();
         let mut out = io::stdout();
-        let _ = execute!(out, Show, LeaveAlternateScreen);
+        let _ = execute!(out, Show, LeaveAlternateScreen, DisableMouseCapture);
     }
 }
 
@@ -423,6 +466,12 @@ mod tests {
         assert_eq!(fit_status("日本", 3), "日 ");
         assert_eq!(fit_status("日本語", 4), "日本");
         assert_eq!(fit_status("a\nb", 4), "a b ");
+    }
+
+    #[test]
+    fn cell_positions_map_to_logical_units() {
+        let (x, y) = pointer_position(CellMetrics::new(8.0, 16.0), 3, 2);
+        assert_eq!((x, y), (24.0, 32.0));
     }
 
     #[test]

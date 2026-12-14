@@ -7,8 +7,8 @@
 //!
 //! Unlike `taracea-files-tui`, the app is the wasm artifact: the guest is
 //! instantiated in wasmtime, every update is validated, and the terminal host
-//! only ever sees trees and effects. Tab moves focus, Enter/Space activate,
-//! `Ctrl+R` refreshes and `Ctrl+Q` quits.
+//! only ever sees trees and effects. Tab moves focus, Enter/Space activate, the
+//! mouse clicks and scrolls, `Ctrl+R` refreshes and `Ctrl+Q` quits.
 
 use std::error::Error;
 
