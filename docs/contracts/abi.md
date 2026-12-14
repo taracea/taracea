@@ -17,7 +17,7 @@ app/
 ```
 
 The component exports exactly the two functions in
-[`taracea-ui.wit`](taracea-ui.wit):
+[`taracea-app.wit`](taracea-app.wit):
 
 ```wit
 export init: func(context: context) -> result<update, string>;

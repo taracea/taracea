@@ -2,7 +2,7 @@
 
 The live ABI is typed WIT. This document defines the JSON projection used by the
 conformance kit, the inspector and review diffs. It is not a wire format and no
-host decodes it in place of [`taracea-ui.wit`](taracea-ui.wit).
+host decodes it in place of [`taracea-app.wit`](taracea-app.wit).
 
 ## Envelope
 

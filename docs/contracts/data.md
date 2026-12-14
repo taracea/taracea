@@ -1,7 +1,7 @@
 # Data: context, tree, events, effects
 
 This document defines what crosses the ABI. The WIT interface `types` in
-[`taracea-ui.wit`](taracea-ui.wit) is the schema; the Rust types in
+[`taracea-app.wit`](taracea-app.wit) is the schema; the Rust types in
 `taracea-core` mirror it, and `wit-bindgen`/`jco` generate the bindings. There is
 no hand-written byte codec.
 

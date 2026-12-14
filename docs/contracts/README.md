@@ -15,7 +15,7 @@ A MUST without a conformance test is a TODO, not a contract.
               │ app (Rust → wasm component)    │
               │ state · view · update          │
               └───────────────┬────────────────┘
-                              │ abi.md · data.md · taracea-ui.wit
+                              │ abi.md · data.md · taracea-app.wit
                               │ context, event → tree, effects
               ┌───────────────▼────────────────┐
               │ host (trusted interpreter)     │
@@ -36,7 +36,7 @@ A MUST without a conformance test is a TODO, not a contract.
 | [layout.md](layout.md) | host ↔ layout engine | text metrics, style derivation, geometry, line boxes, snapping |
 | [host.md](host.md) | host ↔ platform | command trace, diffing, input, focus, scroll, effects, accessibility |
 
-The executable form of the WIT surface lives in [`taracea-ui.wit`](taracea-ui.wit).
+The executable form of the WIT surface lives in [`taracea-app.wit`](taracea-app.wit).
 
 ## Invariants
 
@@ -66,7 +66,7 @@ When documents disagree, this order wins:
 4. code and comments.
 
 The Rust types in `taracea-core` MUST match [data.md](data.md) and the WIT
-interface in [`taracea-ui.wit`](taracea-ui.wit). If they do not, the code is
+interface in [`taracea-app.wit`](taracea-app.wit). If they do not, the code is
 wrong.
 
 ## Proposed refinements
