@@ -203,6 +203,7 @@ dependencies = [
  "serde_json",
  "taracea",
  "taracea-core",
+ "taracea-headless",
 ]
 
 [[package]]

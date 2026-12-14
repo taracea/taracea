@@ -114,3 +114,41 @@ mod tests {
         assert!(matches!(error, HarnessError::Tree(_)));
     }
 }
+
+#[cfg(test)]
+mod headless_tests {
+    use super::*;
+    use crate::app::{ACTION_REFRESH, DemoApp};
+    use taracea_headless::{Command, HeadlessHost};
+
+    #[test]
+    fn demo_runs_through_the_headless_host() {
+        let context = Context::new(Platform::Headless, Size::new(800.0, 600.0));
+        let mut app = DemoApp::init(&context);
+        let mut host = HeadlessHost::new(context);
+
+        let trace = host.mount(&app).unwrap();
+        assert_eq!(trace.last(), Some(&Command::Paint));
+        assert!(trace.iter().any(|command| matches!(
+            command,
+            Command::Create {
+                kind: Kind::Table,
+                ..
+            }
+        )));
+
+        let trace = host
+            .dispatch(
+                &mut app,
+                Event::activate(NodeId(3)).with_action(ACTION_REFRESH),
+            )
+            .unwrap();
+        let has_update = trace
+            .iter()
+            .any(|command| matches!(command, Command::Update { .. }));
+        let ends_with_paint = trace.last() == Some(&Command::Paint);
+        assert!(has_update);
+        assert!(ends_with_paint);
+        assert_eq!(host.effects().len(), 1);
+    }
+}

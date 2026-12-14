@@ -15,4 +15,5 @@ path = "src/lib.rs"
 [dependencies]
 taracea = { workspace = true }
 taracea-core = { workspace = true }
+taracea-headless = { workspace = true }
 serde_json = "1"
