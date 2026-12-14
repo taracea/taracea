@@ -20,6 +20,14 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
+      - name: Install wasm-tools
+        uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-tools
+
+      - name: Validate WIT
+        run: wasm-tools component wit docs/contracts/taracea-app.wit > /dev/null
+
       - name: Format
         run: cargo fmt --all -- --check
 

@@ -1,23 +1,21 @@
-[package]
-name = "taracea"
-description = "A cross-platform UI framework for systems tools: one Rust core, terminal, desktop and web hosts."
-version = "0.0.1"
+[workspace]
+resolver = "3"
+members = [
+    "crates/taracea",
+    "crates/taracea-core",
+]
+
+[workspace.package]
+version = "0.1.0"
 edition = "2024"
 rust-version = "1.85"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/taracea/taracea"
 homepage = "https://taracea.rs"
 authors = ["Juan Chávez <53982463+janitochvvll2311@users.noreply.github.com>"]
-keywords = ["gui", "tui", "wasm", "cross-platform", "framework"]
-categories = ["gui", "wasm"]
-readme = "README.md"
-exclude = ["npm", ".github", "docs"]
 
-[lib]
-path = "src/lib.rs"
-
-[package.metadata.docs.rs]
-all-features = true
+[workspace.dependencies]
+taracea-core = { version = "0.1.0", path = "crates/taracea-core" }
 
 [profile.release]
 lto = "thin"

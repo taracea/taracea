@@ -4,4 +4,11 @@ version = 4
 
 [[package]]
 name = "taracea"
-version = "0.0.1"
+version = "0.1.0"
+dependencies = [
+ "taracea-core",
+]
+
+[[package]]
+name = "taracea-core"
+version = "0.1.0"
