@@ -31,6 +31,10 @@ never sees a cell.
   event to the app.
 - Synchronous `call` execution through an embedder `Broker`,
   `TuiHost::dispatch_with` and the broker-aware terminal runners.
+- Vertical scrolling for `overflow = scroll` containers, with clipping,
+  PageUp/PageDown/Home/End, focus reveal and `scroll_to` effects.
+- Minimal single-line text editing for a focused textbox: caret, insertion,
+  Backspace/Delete, Left/Right/Home/End, `change` and `submit`.
 
 ## Screen model
 
@@ -72,14 +76,42 @@ ring is decorative, is applied after text, and is never a pointer target.
 | --- | --- |
 | `Tab` | focus next, wrapping; emit `blur`/`focus` |
 | `Shift+Tab` | focus previous, wrapping; emit `blur`/`focus` |
-| `Enter` on a textbox | `submit` with the tree's value |
+| printable, `Space`, `Backspace`, `Delete`, arrows, `Home`, `End` in a textbox | local edit; `change` for text changes |
+| `Enter` in a textbox | `submit` with the current value |
 | `Enter` on a button, tab or actionable focusable node | `activate` |
 | `Space` on a button or tab | `activate` |
+| `PageUp`, `PageDown`, `Home`, `End` outside a textbox | scroll the nearest container |
 | anything else | `key` for the focused node, or no target |
 
 `dispatch_key` routes a chord and delivers every resulting event to the app.
-Chords with `Ctrl`, `Alt` or `Meta` are never consumed by focus traversal or
-activation; they pass through as `key`.
+Chords with `Ctrl`, `Alt` or `Meta` are never consumed by focus traversal,
+editing, scrolling or activation; they pass through as `key`.
+
+## Scrolling
+
+A node with `overflow = scroll` owns a vertical, cell-aligned offset. Painting
+translates its descendants and clips them to the container rectangle and every
+ancestor clip. The offset is keyed by identity, clamped when the content shrinks
+and reported as a `scroll` command.
+
+- Focus moves reveal the focused node with `nearest` alignment.
+- `scroll_to` effects reveal their target with the requested alignment.
+- `PageUp`/`PageDown` move by one page (the container height minus one row);
+  `Home`/`End` go to the start/end.
+- Horizontal offsets are represented and traced but stay zero until a view needs
+  them. Virtualized tables remain deferred.
+
+## Text editing
+
+A focused textbox gets a host-owned edit state: the text, a caret and its
+identity anchor. Typing inserts at the caret; `Backspace`/`Delete` remove a
+character; `Left`/`Right`/`Home`/`End` move it. Text changes emit `change` with
+the full value and `Enter` emits `submit`.
+
+The caret is drawn as an underline cell, so it remains visible inside the
+reverse-video focus ring. Selection, clipboard, IME composition, mouse placement
+and multi-line editing are not implemented; the web host will delegate them to
+native input elements and the terminal host will grow them incrementally.
 
 ## Backend and status line
 
@@ -87,8 +119,8 @@ activation; they pass through as `key`.
 screen, hides the cursor and reserves the last row for a reverse-video status
 line that names the focused role and label. A guard restores raw mode and the
 main screen when the session returns or unwinds. Only `Press` events are mapped:
-repeat and release are ignored until editing lands, because a repeated `Enter`
-must not activate twice.
+repeat and release are ignored for now, because a repeated `Enter` must not
+activate twice.
 
 `Context.viewport` is the content area above the status line. A resize recomputes
 the current tree at the new viewport, keeps focus, commits an interim frame and
@@ -110,9 +142,10 @@ cargo run -p taracea-host-tui --example demo
 terminal host and headless consume the same functions, and a parity test compares
 their full traces for the same demo and viewport. A focus-only frame re-emits the
 frame's geometry plus `focus` and `paint`, so a trace has exactly one `paint` per
-committed frame and the same geometry shape as headless.
+committed frame and the same geometry shape as headless. Scroll changes add one
+`scroll` command per container after `focus`.
 
-`scroll` and `theme` commands still wait for scrolling and colour tokens.
+`theme` commands still wait for colour tokens.
 
 ## Calls
 
@@ -130,12 +163,16 @@ hanging. The demo filesystem broker and its `fs.list` schema live in
 
 The following are deliberately deferred and stay visible in the roadmap:
 
-- scrolling (`Home`, `End`, `PageUp`, `PageDown`, `scroll_to`, clip offsets);
-- text editing: caret, selection, composition, clipboard and host-owned paste;
+- horizontal scrolling and virtualized tables;
+- selection, clipboard, IME composition and mouse-driven caret placement;
 - colour tokens and the truecolor / 256 / 16 / mono palette;
 - mouse input; keys and focus only for now;
-- `scroll` and `theme` trace commands;
-- asynchronous calls, timeouts, cancellation and concurrent-call budgets.
+- `theme` trace commands;
+- asynchronous calls, timeouts, cancellation and concurrent-call budgets;
+- a sandboxed wasm driver for the terminal session (native apps run today; the
+  component is verified through the headless harness).
 
 The renderer and focus rules are backend-independent on purpose: they are tested
 without a TTY, and the backend wraps them rather than owning them.
+
+The sample app that exercises all of this is [files-app.md](files-app.md).

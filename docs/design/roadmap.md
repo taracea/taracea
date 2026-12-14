@@ -76,13 +76,17 @@ quit; cell snapshots are stable.
 **Status:** in progress. `taracea-host-tui` has the cell buffer, text truncation,
 wide-glyph handling, focus order, keyed focus preservation, `autofocus`, the
 `focus` effect, Tab/Shift+Tab/Enter/Space routing, ANSI output, the `crossterm`
-backend with raw mode and alternate screen, a status line, resize, and the
-shared command trace in `taracea-host-core` (parity-tested against headless).
-`apps/files` is the files-browser component; `apps/demo-host` provides the real
-`fs.list` broker, a native TUI binary and the sandboxed call test. Still open:
-scrolling, text editing, colour tokens and profiles, mouse input,
-`scroll`/`theme` trace commands, and asynchronous broker hardening. See
-[tui.md](tui.md) and [broker.md](broker.md).
+backend with raw mode and alternate screen, a status line, resize, vertical
+scrolling, single-line text editing and the shared command trace in
+`taracea-host-core` (parity-tested against headless). `apps/files` is the
+files-browser component; `apps/demo-host` provides the real `fs.list` broker, a
+native TUI binary and the sandboxed call test. The app navigates directories,
+scrolls long listings and filters by typing. Still open: horizontal scroll,
+selection/clipboard/IME, colour tokens and profiles, mouse input, `theme` trace
+commands, asynchronous broker hardening, a sandboxed TUI embedder (native runs
+today; wasm is verified through the headless harness), and the web/desktop
+fronts. See [tui.md](tui.md), [broker.md](broker.md) and
+[files-app.md](files-app.md).
 
 ## Phase 4 — Web host
 

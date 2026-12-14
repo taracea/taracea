@@ -81,6 +81,7 @@ ADR, not a requirement for V1.
 | [hosts.md](hosts.md) | The host contract and the terminal, web, desktop and headless hosts. |
 | [tui.md](tui.md) | The terminal renderer, focus, key routing and broker execution in `taracea-host-tui`. |
 | [broker.md](broker.md) | The demo `fs.list` broker, its JSON schema and the sandboxed call test. |
+| [files-app.md](files-app.md) | The canonical sample app and what each front must provide. |
 | [roadmap.md](roadmap.md) | Phases, exit criteria and status. |
 | [risks.md](risks.md) | Risks, mitigations and the decisions still open. |
 | [../reference/telar.md](../reference/telar.md) | Prior art: what Telar got right and where Taracea differs. |

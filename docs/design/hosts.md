@@ -45,11 +45,13 @@ loop.
 The first slice lives in `taracea-host-tui`: a reusable cell buffer, ellipsis
 truncation, wide-glyph continuation cells, focus order and keyed focus
 preservation, Tab/Enter/Space routing, ANSI frames, a `crossterm` backend with
-raw mode and alternate screen, a status line, resize, the shared command trace
-and synchronous `call` execution. `apps/demo-host` adds the real `fs.list`
-broker and the files-browser binary. Scrolling, text editing, colour tokens,
-mouse input, `scroll`/`theme` commands and asynchronous broker hardening are the
-next slice; see [tui.md](tui.md) and [broker.md](broker.md).
+raw mode and alternate screen, a status line, resize, vertical scrolling,
+single-line text editing, the shared command trace and synchronous `call`
+execution. `apps/demo-host` adds the real `fs.list` broker and the files-browser
+binary. Horizontal scroll, selection/clipboard/IME, colour tokens, mouse input,
+`theme` commands, asynchronous broker hardening and the web/desktop fronts are
+next; see [tui.md](tui.md), [broker.md](broker.md) and
+[files-app.md](files-app.md).
 
 ## Web (`web`)
 

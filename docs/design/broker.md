@@ -46,7 +46,9 @@ means `"."`. The result, UTF-8 JSON:
 
 Entries are sorted by name. `size` is zero for directories. `truncated` is true
 when the broker hit its entry cap. The `FilesApp` filter is local and never
-calls the broker.
+calls the broker. Directory rows carry a trailing `/`; activating one sends the
+next `fs.list` with a child path, and the Up action sends the parent path. See
+[files-app.md](files-app.md).
 
 Failures:
 
