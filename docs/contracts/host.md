@@ -5,6 +5,13 @@ The app instance runs inside the host, so nothing is sent to a remote renderer.
 The host embeds no app logic, reads no app source and never inspects app state. It
 is the same contract for terminal, web, desktop and headless.
 
+## The sandboxed runtime
+
+`taracea-wasm` loads a component with wasmtime, checks the imported
+`taracea:app/types@1.0.0` interface and the `init`/`dispatch` exports, and returns
+validated updates. A medium host combines the loader with its own rendering;
+embedded mode links the same app crate natively.
+
 ## Responsibilities
 
 | Area | The host owns |

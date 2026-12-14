@@ -34,6 +34,10 @@ The WIT interface `types` is the schema. `context`, `tree`, `event`, `effect`,
 generate the Rust and JavaScript bindings. There is no hand-written byte codec
 and no `WIRE_VERSION`.
 
+The canonical file is `docs/contracts/taracea-app.wit`. `crates/taracea-abi/wit`
+and `crates/taracea-wasm/wit` carry byte-identical copies so each published crate
+is self-contained; CI checks all three.
+
 `list<u8>` appears only where the payload is intentionally opaque:
 
 - `call-request.params`: an operation's parameters;
@@ -235,17 +239,20 @@ The trait is an ergonomic face, not a weaker contract.
 
 ## Conformance checklist
 
-- [ ] The component imports `taracea:app/types` major `1`, a supported minor,
+- [x] The component imports `taracea:app/types` major `1`, a supported minor,
       and exports `init`/`dispatch` with the typed signatures; anything else is
       rejected before `init`.
-- [ ] `init` is called exactly once; `dispatch` before `init` is a host bug.
+- [x] `init` is called exactly once; `dispatch` before `init` is a host bug.
 - [ ] The same scripted sequence produces equal updates twice.
 - [ ] A tree with an unknown kind, role, cycle, orphan or duplicate key is
       rejected whole.
-- [ ] Every limit is enforced after the typed value arrives and before mounting.
+- [x] Every limit is enforced after the typed value arrives and before mounting.
 - [ ] `err`, trap, fuel exhaustion and execution timeout unload the instance and
       leave no partial frame.
 - [ ] A denied operation returns `err { code: denied }`; it does not fail the
       tree.
 - [ ] Embedded mode passes the same script and trace as sandboxed mode.
 - [ ] No pointer or handle crosses the boundary; native link passes owned values.
+
+`taracea-wasm` enforces the import/export check, the call order and the limits.
+The remaining rows need the effect broker (Phase 3) and the embedded parity run.

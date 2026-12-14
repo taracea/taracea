@@ -10,6 +10,7 @@
 | Terminal text fidelity | CJK/emoji widths, color depth, borders and focus differ per terminal. | Explicit color profiles, `unicode-width`, a golden corpus, and documented degradation per primitive. |
 | Terminal input ambiguity | Escape sequences, bracketed paste, focus events and keyboard protocols differ per terminal. | `crossterm`, a documented protocol set, a sequence corpus and the shared trace. |
 | WebAssembly overhead | Input latency and memory on desktop. | Native-link mode with the same contract; wasm by default only where isolation is required. |
+| Wasmtime staleness | The sandboxed runtime is pinned at `38` to keep the `1.88` MSRV; an older runtime accumulates fixes. | Track wasmtime releases; raise the MSRV or vendor backports before hosting third-party apps. |
 | Bus factor | One maintainer is the norm for young frameworks, and it is fragile. | A second owner on crates.io, npm and GitHub; ADRs; conformance instead of tribal knowledge. |
 | Scope creep | A framework can absorb years before it is useful. | Non-goals, phase gates and a V1 definition of done; no registry, no editor, no native widgets. |
 | ABI lock-in | Early decisions become permanent. | Version from day one, additive changes only, `taracea:app/guest@1` immutable. |
@@ -35,7 +36,7 @@
 | Roles, labels and state | `checked`, `expanded` and `selected` are in V1; richer table semantics later. |
 | `crossterm` plus an owned cell backend | `ratatui`'s buffer may be reused; Taracea owns semantics and snapping. |
 | Desktop = native shell + web renderer | Reuses the web renderer; ships early; native GPU host stays additive. |
-| Facade plus four crates | `taracea`, `taracea-core`, `taracea-layout`, `taracea-abi`, `taracea-conformance`. |
+| Facade plus five crates | `taracea`, `taracea-core`, `taracea-layout`, `taracea-abi`, `taracea-conformance`; plus `taracea-wasm` and `taracea-headless`. |
 | First proof apps | File browser (TUI-first) and service dashboard (web-first). |
 | Rewrite `scaffold` | Keep the workspace, CI and the taffy layout; drop the byte codec and historical names. |
 | MIT OR Apache-2.0 | Standard Rust dual license. |

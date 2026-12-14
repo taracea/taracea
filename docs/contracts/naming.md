@@ -182,6 +182,7 @@ contract.
 | CLI | `taracea-cli` | `taracea` with binaries, `cargo-taracea` only | accepted 2026-12-14 | package with `taracea` and `cargo-taracea` binaries |
 | Hosts | `taracea-host-tui`, `-web`, `-desktop` | `taracea-tui`, `-web`, `-desktop` | accepted 2026-12-14 | one crate per medium |
 | Headless | `taracea-host-headless` | `taracea-headless` | accepted 2026-12-14 | uniform with the other hosts |
+| Runtime | `taracea-wasm` | `taracea-runtime` | accepted 2026-12-14 | wasmtime loader for the sandboxed mode |
 | CLI verbs | `new`, `dev`, `check`, `build`, `bundle` | `init`, `run`, `package` | accepted 2026-12-14 | user-facing |
 | Platform names | `tui`, `web`, `desktop`, `headless` | `terminal`, `browser`, `native` | accepted 2026-12-14 | Context and WIT |
 
