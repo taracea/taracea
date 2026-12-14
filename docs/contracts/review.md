@@ -53,7 +53,7 @@ and domain.
 
 | # | Stop | What the plan says | Question to answer | OI | Decision |
 | --- | --- | --- | --- | --- | --- |
-| T1.1 | Name **Taracea** | Marquetry: many materials, one precise surface. ADR 0001 accepted. | Is the name final, including the Spanish meaning and the English pronunciation? | — | A |
+| T1.1 | Name **Taracea** | Marquetry: many materials, one precise surface. ADR 0001 accepted. | Is the name final, including the Spanish meaning, the English pronunciation and the trademark risk? | OI-54 | A / C / D |
 | T1.2 | Namespaces | crates.io `taracea`, npm `@taracea/core`, GitHub `taracea`, Pages. | Is the scoped npm name acceptable long-term, or do you want the unscoped name revisited if npm frees it? | OI-39 | A / C / D |
 | T1.3 | Domains | `taracea.rs` and `taracea.dev` are not bought; Pages works without them. | Buy both when payment is available, one, or neither? | OI-38 | A / C / D |
 

@@ -99,6 +99,7 @@ Silence is not acceptance. A changed decision that is not recorded is drift.
 | OI-49 | ABI | Manifest integrity and signatures? | Phase 7 signed artifact; manifest hash/signature then. | deferred |
 | OI-52 | Theme | Can the app influence density, contrast or colors? | No; host tokens only. Revisit for high-contrast if needed. | deferred |
 | OI-53 | Wire | Frame magic/checksum for stored files? | No magic in V1; the transport frames it; goldens start with the version. | deferred |
+| OI-54 | Legal | Trademark search for Taracea in software classes 9/42? | Confirm before a commercial launch; existing marks are furniture/marketing. | open |
 
 ## P0 in detail
 
@@ -403,6 +404,9 @@ change.
 - **OI-53 — Frame magic.** No magic in V1; the WIT list, the `Vec<u8>` or the file
   length frames it, and goldens start with the wire version. A checksum is a
   tooling concern.
+- **OI-54 — Trademark.** Existing *Taracea* marks are furniture (class 20) and
+  marketing (class 35); software is classes 9 and 42. Low risk, but confirm with a
+  search before a commercial launch or a paid support offering.
 
 ## Done
 
