@@ -5,24 +5,27 @@ engineer and are indicative.
 
 ## Phase 0 — Decide
 
-Design of record, naming, the contract's vocabulary and the decisions that would
-be expensive to reverse.
+Design of record, normative contracts, naming and the decisions that would be
+expensive to reverse.
 
 - This directory, reviewed and accepted.
+- [`docs/contracts/`](../contracts/README.md): ABI, data, wire, layout and host,
+  reviewed and accepted.
 - ADRs 0002–0004: layout ownership, app artifact and trust modes, desktop
   strategy.
 - Names secured: crates.io `taracea`, npm `@taracea/core`, GitHub `taracea`,
   GitHub Pages.
 
-**Exit:** the design is accepted and no open decision blocks Phase 1.
+**Exit:** the design and the contracts are accepted and no open decision blocks
+Phase 1.
 
 ## Phase 1 — Contract and headless host
 
 The smallest end-to-end slice: a tree crosses a boundary and is validated.
 
-- WIT world `taracea:ui@1`; the exact exports and imports.
-- `taracea-core`: tree, kinds, props, roles, events, effects, `App`.
-- `taracea-abi`: versioned wire codec, limits, decoder fuzzing.
+- WIT world `taracea:ui/app@1`: `describe`, `init` and `event`.
+- `taracea-core`: tree, keys and actions, roles, state, events, effects, `App`.
+- `taracea-abi`: manifest, versioned wire codec, limits, decoder fuzzing.
 - `taracea-spec`: scripted app, golden trees and effects, no TTY.
 - A demo app that compiles to a wasm component.
 
@@ -31,7 +34,7 @@ matches tree and effects against golden JSON; malformed payloads fail closed.
 
 ## Phase 2 — Shared layout
 
-- `taracea-layout` over taffy with host-provided metrics.
+- `taracea-layout` over taffy with host-provided shaped-text and chrome metrics.
 - Pixel and cell snapping rules.
 - Golden geometry for the same trees in both profiles.
 - Dirty-subtree recomputation (can slip to Phase 3 if needed).
@@ -108,6 +111,7 @@ command; the signed artifact loads in all hosts.
 | --- | --- |
 | Naming and namespaces | done |
 | Design of record | in review |
+| Contracts (ABI, data, wire, layout, host) | in review |
 | `scaffold` branch (tree, layout, wire) | draft, not a commitment |
 | crates.io / npm / GitHub / Pages | done |
 | Hosts, conformance, tooling | planned |

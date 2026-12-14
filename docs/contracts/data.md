@@ -1,0 +1,564 @@
+# Data: context, tree, events, effects
+
+This document defines what crosses the ABI. [wire.md](wire.md) defines how those
+values are spelled as bytes. The Rust types in `taracea-core` mirror this
+document; the codec in `taracea-abi` mirrors both.
+
+## Conventions
+
+- **Logical units** are device-independent pixels. They are finite `f32` values
+  and are never negative when they name a size, offset, padding or gap.
+- **`NodeId`** is a `u32` frame-local index. It addresses a node in the tree that
+  was just produced; it is not an identity across frames.
+- **`key`** is an app-chosen `u64` stable identity. It is what the host uses for
+  focus, scroll and selection across frames.
+- **`action`** is an app-chosen `u32` intent. It is echoed by activation events;
+  it is not interpreted by the host.
+- Strings are UTF-8. The only control character allowed in content is `\n`
+  (hard line break). Text MUST NOT contain `\t` or other control characters.
+- Lists are ordered. Children are in visual order.
+
+## Context
+
+The host passes the current context to `init` and to every `event` call. The app
+MUST NOT cache it across calls.
+
+```rust
+pub struct Context {
+    pub platform: Platform,          // tui | web | desktop | headless
+    pub viewport: Size,              // logical units
+    pub scale: f32,                  // logical → physical, > 0
+    pub theme: Theme,                // light | dark | terminal
+    pub capabilities: Capabilities,  // granted, not requested
+    pub color: ColorProfile,         // mono | ansi16 | ansi256 | truecolor | srgb
+    pub cell: Option<CellMetrics>,   // Some on a terminal
+    pub reduced_motion: bool,        // user preference; honored by animation hosts
+}
+
+pub struct Size { pub width: f32, pub height: f32 }
+pub struct CellMetrics { pub width: f32, pub height: f32 }
+```
+
+| Field | Rule |
+| --- | --- |
+| `platform` | `headless` is a real host for tests; it is not a degraded TUI. |
+| `viewport` | TUI reports `columns × cell.width` by `rows × cell.height`; pixel hosts report CSS logical pixels. |
+| `scale` | `1.0` in a terminal; device pixel ratio on the web/desktop. |
+| `theme` | Resolved by the host. The app never names a color. |
+| `capabilities` | The intersection of what the host supports and what the manifest requested. |
+| `color` | The terminal color profile or `srgb` for pixel hosts. |
+| `cell` | Present exactly on TUI; used by the host for snapping, not by the app for layout. |
+| `reduced_motion` | If true, a host with `animation` MUST render final states, not transitions. |
+
+A context change (viewport, scale, theme, capabilities, color, cell, reduced
+motion) is delivered as a `context` event with the new context argument. There is
+no separate `resize` event.
+
+## Manifest
+
+`describe` returns:
+
+```rust
+pub struct Manifest {
+    pub name: String,              // 1..=64 chars, [a-z0-9._-]
+    pub version: String,           // semver
+    pub abi: String,               // "taracea:ui@1"
+    pub capabilities: Capabilities,// requested
+    pub operations: Vec<String>,   // requested, unique, sorted, 0..=256
+}
+```
+
+Validation:
+
+- `abi` MUST be the exact major `taracea:ui@1`.
+- `version` MUST parse as semver. It is the app's version, not the ABI's.
+- `operations` MUST be unique and sorted lexicographically for canonical bytes.
+- A host MUST reject unknown capability bits and unknown operation names it
+  cannot broker, or grant a subset. It MUST NOT grant silently more than was
+  requested.
+
+## Tree
+
+```rust
+pub struct Tree {
+    pub root: NodeId,
+    pub nodes: Vec<Node>,
+}
+
+pub struct NodeId(pub u32);
+
+pub struct Node {
+    pub id: NodeId,
+    pub key: Option<u64>,
+    pub kind: Kind,
+    pub role: Role,
+    pub state: NodeState,
+    pub props: Props,
+    pub children: Vec<NodeId>,
+}
+
+pub struct NodeState {
+    pub checked: Option<bool>,   // tri-state: none, false, true
+    pub expanded: Option<bool>,
+    pub selected: Option<bool>,
+}
+```
+
+### Structure
+
+- `id` MUST equal the node's index in `nodes`.
+- Nodes are stored in pre-order: every child has a higher index than its parent.
+- Exactly one root; every node is reachable from it; no cycles or orphans.
+- Children are ordered and addressed by `NodeId`.
+- `nodes.len()` is bounded by the `max_nodes` limit; depth by `max_depth`;
+  children per node by `max_children`.
+
+### Identity
+
+There are two identities and they are not interchangeable:
+
+| Identity | Scope | Used by |
+| --- | --- | --- |
+| `NodeId` | one tree | geometry, host commands, diagnostics |
+| `key` | app lifetime | host state (focus, scroll, selection), diffing, event intent |
+
+A node with a `key` MUST have a key unique in the tree. The host MAY reject a
+tree with duplicate keys. A node without a key is identified by its position
+under its parent; inserting unkeyed siblings before it may reset its host state,
+which is why focusable and scrolled nodes SHOULD be keyed.
+
+`action` is separate from `key`: the host never uses it, and the app SHOULD make
+it stable for the same intent. Reusing an action on two nodes is legal; both
+events then carry the same action.
+
+### Kinds
+
+| Kind | Content | Children | Default role |
+| --- | --- | --- | --- |
+| `view` | none | any | `none` |
+| `row` | none | any | `none` |
+| `column` | none | any | `none` |
+| `spacer` | none | none | `none` |
+| `text` | `text` | none | `none` |
+| `heading` | `text` | none | `heading` |
+| `button` | `text` | none | `button` |
+| `text-input` | `value` | none | `textbox` |
+| `table` | none | `row` only | `table` |
+| `tabs` | none | `button` with role `tab` | `tablist` |
+
+Validation rules for composite kinds:
+
+- `table` direct children MUST be `row` nodes. Each row's direct children MUST
+  be `text` nodes with role `cell`, `columnheader` or `rowheader`. A V1 table is
+  a column of flex rows; there is no grid algorithm and no column model.
+- `tabs` direct children MUST be `button` nodes with role `tab`. The selected tab
+  is `state.selected = true` on exactly one child; the host renders the selected
+  state. Tab content is app state, not a child of the tab strip.
+- `button`, `text`, `heading`, `text-input` and `spacer` MUST have no children.
+- A host MUST reject a tree that violates these rules. It MUST NOT drop the
+  offending node and render the rest.
+
+A host that does not implement a kind rejects the tree explicitly. There is no
+silent fallback for an unknown kind.
+
+### Roles
+
+| Role | Meaning | Typical mapping |
+| --- | --- | --- |
+| `none` | no explicit role | no ARIA role |
+| `heading` | section heading | heading level 2 |
+| `button` | pressable action | `button` |
+| `textbox` | editable text | `textbox` |
+| `table` | tabular data | `table` |
+| `row` | table row | `row` |
+| `columnheader` | column header cell | `columnheader` |
+| `rowheader` | row header cell | `rowheader` |
+| `cell` | data cell | `cell` |
+| `tablist` | tab strip | `tablist` |
+| `tab` | one tab | `tab` |
+| `status` | transient status | `status` / ARIA live polite |
+
+The role is semantic. The host maps it to its accessibility tree and to its
+focus/status presentation. A kind's default role applies only when the app leaves
+`role = none`; an explicit role wins. Roles that require a parent (`row`, `cell`,
+`tab`) are validated by the host's accessibility pass, not by the tree decoder.
+
+### State
+
+`checked`, `expanded` and `selected` are accessibility state, not visual props.
+The host maps them to ARIA and to its own presentation:
+
+- `checked` on a `button` or `tab`: toggle/selected state.
+- `expanded` on a `button`: disclosure state.
+- `selected` on a `tab`: the active tab.
+
+The app owns the state; the host does not toggle it. A host MAY ignore state on a
+role that cannot express it, but MUST NOT guess a different value.
+
+Focus is host state, not node state. There is no `focused` prop.
+
+### Props
+
+```rust
+pub struct Props {
+    pub text: Option<String>,
+    pub value: Option<String>,
+    pub label: Option<String>,
+    pub action: Option<u32>,
+
+    pub grow: f32,                 // default 0
+    pub shrink: f32,               // default 1
+    pub basis: Basis,              // default auto
+    pub padding: Edges,            // default 0
+    pub gap: f32,                  // default 0
+    pub align: Align,              // default stretch
+    pub justify: Justify,          // default start
+    pub wrap: bool,                // default false
+    pub overflow: Overflow,        // default visible
+
+    pub min_width: Option<f32>,
+    pub min_height: Option<f32>,
+    pub max_width: Option<f32>,
+    pub max_height: Option<f32>,
+
+    pub disabled: bool,            // default false
+    pub focusable: bool,           // default false
+    pub autofocus: bool,           // default false
+}
+
+pub struct Edges { pub top: f32, pub right: f32, pub bottom: f32, pub left: f32 }
+pub enum Basis { Auto, Units(f32) }
+pub enum Align { Start, Center, End, Stretch }
+pub enum Justify { Start, Center, End, SpaceBetween, SpaceAround }
+pub enum Overflow { Visible, Clip, Scroll }
+```
+
+| Prop | Applies to | Rule |
+| --- | --- | --- |
+| `text` | `text`, `heading`, `button` | leaf content; empty is allowed |
+| `value` | `text-input` | current value; empty is allowed |
+| `label` | any | accessible name when `text` is not enough |
+| `action` | any | echoed by `press`, `change`, `submit` |
+| `grow` | any flex child | `>= 0`; `0` means no grow |
+| `shrink` | any flex child | `>= 0`; `1` is the normal shrink factor |
+| `basis` | any flex child | `Auto` or `>= 0` logical units |
+| `padding` | `view`, `row`, `column`, `table`, `tabs` | `>= 0` per edge |
+| `gap` | `view`, `row`, `column`, `table`, `tabs` | `>= 0` |
+| `align` | `view`, `row`, `column`, `table`, `tabs` | cross-axis alignment of children |
+| `justify` | `row`, `column`, `table` | main-axis distribution |
+| `wrap` | `text`, `heading`, `row`, `column` | text wrap or flex wrap |
+| `overflow` | `view`, `row`, `column`, `table`, `tabs` | `visible`, clip or host-owned scroll |
+| `min_*` / `max_*` | any | `>= 0`; `min <= max` when both are present |
+| `disabled` | any | disables the node and its descendants |
+| `focusable` | interactive nodes | participates in Tab order |
+| `autofocus` | focusable nodes | requests focus when first mounted |
+
+Rejections:
+
+- A prop that does not apply to a kind MUST be at its default; otherwise the
+  tree is invalid. This keeps the schema honest and catches builder mistakes.
+- `min_width > max_width` or `min_height > max_height` is invalid.
+- `autofocus = true` on a non-focusable node is invalid.
+- Text content is limited by `max_string`; the whole frame by `max_frame`.
+
+Defaults with no tri-state:
+
+- `Button` and `TextInput` builders set `focusable = true` by default. A raw tree
+  that wants a non-focusable button sets `focusable = false`.
+- `Button` and `TextInput` have host chrome (padding and minimum size) from
+  [layout.md](layout.md#metrics); the app's `padding` does not apply to them.
+  Wrap them in a container for extra spacing.
+- The `Table` builder sets `overflow = scroll` by default. A raw table node that
+  wants clipping or visible overflow sets it explicitly.
+- `disabled` is inherited by descendants for interaction and focus traversal,
+  but it is not copied into their props.
+
+There are no colors, fonts, borders, margins, z-indices, absolute positions or
+platform handles in V1. A need for one becomes an explicit capability and a new
+ABI minor, not an escape hatch.
+
+## Events
+
+```rust
+pub struct Event {
+    pub kind: EventKind,
+    pub node: Option<NodeId>,   // target in the most recent tree
+    pub key: Option<u64>,       // echo of Node.key, when present
+    pub action: Option<u32>,    // echo of Props.action, when present
+    pub request: Option<u32>,   // correlation id for results
+    pub payload: EventPayload,
+}
+
+pub enum EventPayload {
+    None,
+    Text(String),
+    Key(KeyChord),
+    Pointer(PointerEvent),
+    Result(Outcome),
+}
+```
+
+| Kind | Target | Payload | Emitted when |
+| --- | --- | --- | --- |
+| `press` | node | none | a button/tab or focusable node with an action is activated |
+| `change` | node | full text | the value of a text input changes and is committed |
+| `submit` | node | full text | Enter is pressed in a text input |
+| `focus` | node | none | the host gives focus to a node |
+| `blur` | node | none | the host takes focus from a node |
+| `key` | focused node, if any | key chord | a portable chord is not consumed by the host |
+| `pointer` | node | pointer | pointer enter/leave/move, only with the `pointer` capability |
+| `context` | none | none | any `Context` field changed; read the context argument |
+| `result` | none | outcome | an asynchronous effect completed |
+
+Rules:
+
+- Events are delivered in input order. Results from asynchronous effects MAY
+  interleave with input events; the app correlates them by `request`.
+- The host MUST NOT deliver an event that targets a node from a tree the app has
+  not produced. Input received while an update is in flight is queued.
+- The host MAY coalesce `pointer` move and `context` events. It MUST NOT coalesce
+  `press`, `change`, `submit`, `focus`, `blur` or `result`.
+- `change` is sent on committed edits, paste and cut, never during IME
+  composition. `submit` carries the current value so the app does not depend on a
+  preceding `change` arriving first.
+- `key` is sent for chords the host does not consume. Editing keys are consumed
+  while a text input is focused. Modifier-only presses are not events.
+- A `press` with no `action` is legal but useless to the app; the host still
+  reports it for diagnostics.
+- A `result` for an unknown, late or already-completed `request` is a host bug;
+  the app SHOULD ignore it and MUST NOT panic.
+- `focus`/`blur` may both be emitted when focus moves; a blur for the old node
+  precedes the focus for the new one. If the focused node disappears, the host
+  moves focus according to [host.md](host.md#focus) and emits the corresponding
+  events.
+
+### Key chords
+
+```rust
+pub struct KeyChord {
+    pub key: Key,
+    pub modifiers: Modifiers,
+}
+
+pub enum Key {
+    Char(char),          // a printable Unicode scalar
+    Enter, Escape, Tab, Backspace, Delete, Insert,
+    Home, End, PageUp, PageDown,
+    Up, Down, Left, Right, Space,
+    F(u8),               // 1..=24
+}
+
+pub struct Modifiers {
+    pub ctrl: bool,
+    pub alt: bool,
+    pub shift: bool,
+    pub meta: bool,      // Cmd on macOS, Win/Super elsewhere
+}
+```
+
+The canonical string form is used in diagnostics and JSON goldens:
+
+```text
+ctrl+alt+shift+meta+<key>
+```
+
+Modifiers appear in that order, omitting absent ones. `<key>` is `a`..`z`,
+`0`..`9`, a single printable character, `enter`, `escape`, `tab`, `backspace`,
+`delete`, `insert`, `home`, `end`, `pageup`, `pagedown`, `up`, `down`, `left`,
+`right`, `space`, or `f1`..`f24`. The string form is not the wire format; it is a
+debugging and test aid.
+
+### Pointer
+
+```rust
+pub struct PointerEvent {
+    pub transition: PointerTransition, // enter | leave | move
+    pub x: f32,                        // logical units, viewport origin
+    pub y: f32,
+}
+```
+
+Pointer events exist only when `capabilities.pointer` is true. Press and release
+are reported as `press` on the target; drag, wheel and multi-touch are out of V1.
+
+## Effects
+
+An update returns an ordered list of effects. The host executes them after
+mounting the new tree and reports asynchronous outcomes as `result` events.
+
+```rust
+pub enum Effect {
+    Call { request: u32, op: String, params: Vec<u8> },
+    Focus { node: NodeId },
+    ScrollTo { node: NodeId, align: ScrollAlign },
+    Notify { text: String },
+    Clipboard { text: String },
+    Dialog { request: u32, dialog: DialogRequest },
+    Schedule { request: u32, after_ms: u64 },
+    Navigate { route: String },
+}
+
+pub enum ScrollAlign { Start, Center, End, Nearest }
+```
+
+| Effect | Result | Requires | Rule |
+| --- | --- | --- | --- |
+| `call` | yes | granted operation | `op` is brokered by the embedder; `params` is opaque bytes |
+| `focus` | no | — | target MUST exist in the new tree and be focusable and enabled |
+| `scroll_to` | no | — | host scrolls the nearest scroll container to reveal the node |
+| `notify` | no | — | transient message; host MAY drop it under pressure |
+| `clipboard` | no | `clipboard` | writes text; unsupported hosts record a diagnostic |
+| `dialog` | yes | `dialogs` | host-owned modal; typed request |
+| `schedule` | yes | — | host delivers a `result` after `after_ms` |
+| `navigate` | no | — | embedder-level route; the host MAY unload the app |
+| | | | |
+
+### Requests and outcomes
+
+```rust
+pub enum Outcome {
+    Ok { payload: Vec<u8> },
+    Err { code: ErrorCode, message: String },
+}
+
+pub enum ErrorCode {
+    Denied, NotSupported, NotFound, Invalid, Timeout, Cancelled, Failed,
+}
+```
+
+- `request` is app-assigned, `u32`, and MUST be unique among in-flight requests.
+  The host echoes it in the `result` event and delivers at most one result per
+  request.
+- The app MUST tolerate results arriving out of order and after later events.
+- A correlated effect that is denied, unsupported or timed out returns
+  `Err { code, .. }`. An uncorrelated effect (`notify`, `clipboard`, `focus`,
+  `scroll_to`, `navigate`) cannot report failure; the app SHOULD check
+  `Context.capabilities` first and the host records a diagnostic.
+- A host MUST NOT deliver a result after the app is unloaded.
+
+### Dialogs
+
+```rust
+pub enum DialogRequest {
+    Confirm { title: String, message: String },
+    Message { title: String, message: String },
+    OpenFile { title: String, filters: Vec<String> },
+    SaveFile { title: String, suggested_name: String },
+}
+```
+
+V1 dialog results use a UTF-8 payload:
+
+| Dialog | `Ok.payload` | Cancelled |
+| --- | --- | --- |
+| `Confirm` | `"true"` or `"false"` | `Ok` with `"false"` |
+| `Message` | empty | empty |
+| `OpenFile` | chosen path | `Ok` with empty payload |
+| `SaveFile` | chosen path | `Ok` with empty payload |
+
+An empty path is the only cancel representation in V1; a host that cannot
+implement a dialog returns `Err(NotSupported)`.
+
+### Calls
+
+`call` reaches an operation through the embedder's broker. The host does not
+proxy arbitrary HTTP and does not know operation schemas:
+
+- `op` is a dotted name such as `fs.list` or `services.status`.
+- `params` and `Ok.payload` are opaque bytes; the broker and the app agree on
+  their schema. JSON is the recommended V1 encoding for human-debuggable
+  operations.
+- An operation not granted by the manifest fails with `Denied`.
+- An unknown operation fails with `NotFound`.
+- The host enforces a timeout; expiry is `Err(Timeout)`.
+- The host MUST NOT run more concurrent calls for one app than its configured
+  budget; excess calls queue or fail with `Failed`.
+
+### Ordering
+
+- Effects are submitted in the order returned.
+- `focus`, `scroll_to`, `notify` and `clipboard` are applied before the next
+  input event is delivered.
+- `call`, `dialog` and `schedule` run asynchronously; their results can arrive in
+  any order.
+- `navigate` is applied after the current update; the app may be dropped without
+  a result.
+
+## Capabilities
+
+```rust
+pub struct Capabilities {
+    pub hover: bool,
+    pub pointer: bool,
+    pub images: bool,
+    pub animation: bool,
+    pub clipboard: bool,
+    pub dialogs: bool,
+    pub native_menus: bool,
+    pub tray: bool,
+    pub dnd: bool,
+    pub deep_links: bool,
+    pub screen_reader: bool,
+}
+```
+
+| Capability | Web | Desktop | TUI | Meaning |
+| --- | --- | --- | --- | --- |
+| `hover` | yes | yes | no | enter/leave transitions |
+| `pointer` | yes | yes | no | position and movement |
+| `images` | yes | yes | no | image content (V1 has no image kind) |
+| `animation` | yes | yes | no | interpolated transitions |
+| `clipboard` | yes | yes | maybe (OSC 52) | read/write clipboard |
+| `dialogs` | yes | yes | no | host-owned modal dialogs |
+| `native_menus` | no | yes | no | native menu bar/context menus |
+| `tray` | no | yes | no | system tray |
+| `dnd` | no | yes | no | drag and drop |
+| `deep_links` | no | yes | no | route opening from the OS |
+| `screen_reader` | yes | yes | no | an accessibility tree is exposed |
+
+A capability is a promise. A host that sets one MUST implement it or fail its
+conformance suite. The app checks `Context.capabilities` and adapts; effects are
+still enforced independently.
+
+## Limits
+
+The portable limits are the same in every host. A host MAY lower one; it MUST NOT
+raise it without a new ABI version.
+
+| Limit | Default |
+| --- | --- |
+| frame | 1 MiB |
+| nodes per tree | 4096 |
+| depth | 64 |
+| children per node | 4096 |
+| string | 64 KiB |
+| operations in a manifest | 256 |
+| effects per update | 256 |
+| concurrent calls per app | host-configured |
+| wasm memory / fuel | host-configured |
+
+Exceeding a limit fails the whole update. There is no partial render and no
+best-effort tree.
+
+## JSON goldens
+
+The conformance kit and the inspector use a JSON mirror of these types:
+
+- enums are kebab-case strings (`text-input`, `space-between`);
+- options are `null` or the value;
+- `NodeId` is a number; `key` is a number or `null`;
+- bytes are base64 strings;
+- floats are JSON numbers.
+
+JSON is a review and debugging format. It is not the wire, and it is never
+decoded by a host in place of [wire.md](wire.md).
+
+## Compatibility
+
+- Kinds, roles, event kinds, effect kinds, alignments and error codes are closed
+  sets in `taracea:ui@1`. A new value is a new minor with host support; a host
+  that does not know it rejects the tree or the frame.
+- New optional props use new mask bits. A `1.0` decoder rejects unknown bits, so
+  an app that uses a new prop requires a host that advertises the newer minor.
+- Tags are never reused, renumbered or reinterpreted.
+- Removing or renaming a field is a new major.

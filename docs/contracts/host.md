@@ -1,0 +1,378 @@
+# Host: the interpreter
+
+A host is a trusted client that turns a semantic tree into one medium. It embeds
+no app logic, reads no app source and never inspects app state. It is the same
+contract for terminal, web, desktop and headless.
+
+## Responsibilities
+
+| Area | The host owns |
+| --- | --- |
+| artifact | load, validate, instantiate, grant, unload |
+| geometry | call [layout.md](layout.md), snap, store rects |
+| widgets | create, update, move, remove, paint |
+| input | normalize platform input, serialize calls, target resolution |
+| focus | focus set, Tab order, focus ring, focus events |
+| scrolling | scroll offsets, clipping, scroll-to |
+| text editing | caret, selection, composition, clipboard |
+| theme | resolve semantic tokens, color profiles |
+| accessibility | derive the a11y tree from roles, labels and state |
+| effects | broker, capability check, timeout, result events |
+| limits | frame, tree, effect, runtime and concurrency budgets |
+| diagnostics | trace, errors, inspector data |
+
+The host MUST NOT:
+
+- read or link the app's state;
+- patch a tree before validating it;
+- render a partial tree after an error;
+- synthesize events the platform did not produce;
+- hide a failed capability.
+
+## Command trace
+
+Every host emits the same logical command sequence for the same tree and input.
+The trace is the cross-host conformance surface; screenshots are host-specific.
+
+```json
+{"seq": 0, "op": "create", "node": 0, "parent": null, "index": 0, "kind": "view"}
+```
+
+| Op | Fields | Meaning |
+| --- | --- | --- |
+| `create` | `node`, `parent`, `index`, `kind` | a widget was created |
+| `update` | `node`, `role`, `state`, `props` | semantic props were applied |
+| `remove` | `node` | a widget was removed |
+| `bounds` | `node`, `x`, `y`, `w`, `h` | logical rect from the engine |
+| `text` | `node`, `lines` | logical line boxes and byte ranges |
+| `focus` | `node` or `null` | host focus changed |
+| `scroll` | `node`, `x`, `y` | scroll offset changed |
+| `theme` | `theme`, `color` | resolved theme/profile changed |
+| `paint` | none | one committed frame |
+
+Rules:
+
+- `seq` starts at `0` and increases by one.
+- `x`, `y`, `w`, `h` and line boxes are **logical** units, so the trace is
+  comparable across media. Snapped rects live in host-specific goldens.
+- Commands are emitted in this order per frame: removals (reverse pre-order),
+  creations (pre-order), updates (pre-order), bounds (pre-order), text
+  (pre-order), focus, scroll, theme, paint.
+- A host MAY batch internally, but it MUST emit the logical sequence and exactly
+  one `paint` per committed frame.
+- A host that reorders, drops or adds a command fails the shared trace. This is
+  the drift detector.
+
+## Identity and diffing
+
+`NodeId` is frame-local; `key` is identity. The host diffs the previous tree
+against the next one:
+
+1. Build an identity map: `key` when present, otherwise `(parent identity,
+   index)`.
+2. Remove widgets whose identity is absent, in reverse pre-order.
+3. Create widgets whose identity is new, in pre-order.
+4. Update role, state and props for identities present in both.
+5. Move a widget when its identity changed position; keep its state.
+6. Apply bounds and text after the tree is complete.
+
+Consequences:
+
+- A changed `key` is a removal plus a creation, not an update.
+- Moving a keyed node preserves focus, scroll and selection.
+- Inserting an unkeyed sibling before a focused node may move that focus; the
+  conformance suite documents this as the cost of not keying.
+- Widget state (focus, scroll, selection, caret) is keyed by identity and dropped
+  with it.
+- A tree is mounted only after it passes [data.md](data.md#tree) validation and
+  [wire.md](wire.md) limits. A rejected tree leaves the previous frame intact and
+  unloads the app.
+
+## Input normalization
+
+The host maps platform input to the events in [data.md](data.md#events). The app
+never sees a raw key code, a DOM event or an escape sequence.
+
+| Input | With a focused text input | Otherwise |
+| --- | --- | --- |
+| printable char, no ctrl/alt/meta | insert / replace selection → local edit | `key` chord if it is a shortcut, else `key` |
+| `Ctrl`/`Alt`/`Meta` + printable | `key` chord (host editing shortcuts excepted) | `key` chord |
+| `Enter` | `submit` with the value | activate the focused node → `press` |
+| `Space` | insert a space | activate the focused node → `press` |
+| `Tab` / `Shift+Tab` | move focus (never inserts a tab) | move focus |
+| arrows, `Home`, `End`, `Backspace`, `Delete` | edit / move caret | `key` |
+| `PageUp`, `PageDown` | `key` | `key` |
+| `Escape` | `key` | `key`; a host dialog consumes it |
+| `F1`..`F24` | `key` | `key` |
+| modifier alone | nothing | nothing |
+
+Canonicalization:
+
+- `Cmd` on macOS becomes `meta`; `Win`/`Super` elsewhere becomes `meta`.
+- Modifier order is `ctrl+alt+shift+meta`; the structured chord is the wire
+  form, the string form is diagnostic only.
+- `AltGr` that produces a character is text, not a chord, even if the platform
+  reports it as `Ctrl+Alt`.
+- Dead keys and IME composition produce no event until the text is committed.
+- Key repeat MAY repeat text editing and arrow movement. It MUST NOT repeat
+  activation, `submit` or focus traversal.
+- `key` events are only for chords the host does not consume.
+
+Activation:
+
+- A `button` or `tab` is activated by click, `Enter` or `Space` (press, not
+  repeat).
+- A focusable node with an action is activated by `Enter`; `Space` activates only
+  buttons and tabs.
+- Activation emits one `press` with the node, key and action.
+- A disabled node or a node inside a disabled subtree emits nothing.
+
+Pointer:
+
+- Emitted only with the `pointer` capability.
+- `enter`/`leave`/`move` with viewport logical coordinates.
+- A primary click on an actionable node is a `press`, not a separate down/up
+  pair in V1.
+- Drag, wheel and multi-touch are not app events in V1; the host owns wheel
+  scrolling.
+
+Context:
+
+- A viewport, scale, theme, capability, color, cell or reduced-motion change
+  emits one `context` event with the new context.
+- The host MAY coalesce rapid changes but MUST deliver the final state.
+- The host SHOULD lay out the current tree at the new viewport as an interim
+  frame; it MUST NOT render a stale viewport indefinitely.
+
+Queueing and stale targets:
+
+- App calls are serialized. Input received during an update is queued.
+- Results from effects enqueue when they complete and may interleave with input.
+- An event is resolved against the latest tree the app produced. If the target
+  disappeared, the host drops the event with a diagnostic; `key` and `action`
+  preserve intent across tree changes.
+- The host MUST NOT deliver an event for a tree the app has not produced.
+
+## Focus
+
+The host owns focus; the app declares intent.
+
+- Focusable: `focusable && !disabled`, and not inside a disabled subtree.
+- Tab order is pre-order over focusable nodes; `Tab` wraps forward, `Shift+Tab`
+  wraps backward.
+- `autofocus` requests focus on the first mount; if several nodes request it, the
+  first in pre-order wins. If none, no node is focused.
+- A `focus` effect focuses its target after the new tree is mounted. A target
+  that is missing, disabled or not focusable is a diagnostic, not an event.
+- Moving focus emits `blur` for the old node (if any) and `focus` for the new one.
+- If the focused node disappears, focus moves to the next focusable node after
+  its old position, then the previous one, then none; the host emits the
+  corresponding events.
+- A modal host dialog traps focus; the app does not receive focus events for
+  widgets behind it.
+- The focus ring is host-drawn and uses the host's focus token. The app cannot
+  color or size it.
+- TUI: the focus ring is a cell style (reverse/underline) and the status line
+  carries the focused role and label.
+
+## Scrolling
+
+- `overflow = visible` lets content paint outside the box; the medium may still
+  clip at the window.
+- `overflow = clip` cuts at the node's box.
+- `overflow = scroll` makes the host scroll the content; the offsets are host
+  state keyed by node identity.
+- The `Table` builder defaults to `overflow = scroll`; the app can override it.
+- The engine lays out the full content; it does not virtualize. V1 is bounded by
+  the node limit.
+- `scroll_to` reveals a node inside its nearest scroll container with the
+  requested alignment (`start`, `center`, `end`, `nearest`).
+- The host preserves scroll per key and clamps it when content shrinks.
+- Scrollbars are host-drawn overlays; they do not change layout. TUI draws them
+  in the node's last column/row, pixel hosts draw thin overlays.
+- Wheel scrolling scrolls the nearest scroll container under the pointer. V1 has
+  no `visible_range` event and no virtualization; both are later, additive work.
+- The app cannot query a scroll offset. `scroll_to` and `scroll` state survive
+  tree updates by key.
+
+## Text editing and IME
+
+The app owns the value; the host owns the editing session.
+
+- The host keeps caret, selection, composition and horizontal scroll per text
+  input identity.
+- Every committed edit (keystroke, paste, cut, drop) emits `change` with the full
+  value. Composition updates do not.
+- `Enter` emits `submit` with the current value. `Shift+Enter` is a `key` event;
+  V1 inputs are single-line.
+- The host clamps the caret when the app returns a shorter value.
+- The host implements select-all, copy, cut and paste with the platform
+  clipboard, subject to the `clipboard` capability.
+- Undo/redo is not part of V1: the value lives in the app, and a host-local undo
+  stack would diverge from app state. This is an open item.
+- Web/desktop use a hidden input or textarea for IME and composition; the DOM
+  mirror receives only committed text. TUI terminals commit text before the host
+  sees it; the host inserts the characters it receives.
+- A text input with no `action` still edits, but the app cannot correlate the
+  change; this is a design bug the conformance suite warns about.
+
+## Theme
+
+The app names semantics, never colors. The host resolves these tokens:
+
+| Token | Used for |
+| --- | --- |
+| `surface` | page/background |
+| `surface_raised` | cards, panels |
+| `text` | primary text |
+| `text_muted` | secondary text |
+| `accent` | selection, active tab, primary action |
+| `accent_text` | text on accent |
+| `danger` | errors and destructive actions |
+| `focus` | focus ring |
+| `selection` | text selection |
+| `disabled` | disabled content |
+
+- Pixel hosts emit CSS custom properties or the equivalent; TUI maps tokens to
+  truecolor, 256, 16 or mono.
+- `color` in `Context` is the profile the app can rely on for text/glyph choices;
+  it does not let the app pick colors.
+- `reduced_motion` disables interpolation on hosts with `animation`.
+- Disabled, selected and focus states are host presentation; the app supplies
+  the semantic state, not the style.
+
+## Effects
+
+Effects run after the new tree is mounted and laid out:
+
+1. validate the tree;
+2. diff and mount;
+3. compute layout and snap;
+4. apply immediate effects: `focus`, `scroll_to`, `notify`, `clipboard`;
+5. paint;
+6. start asynchronous effects: `call`, `dialog`, `schedule`;
+7. apply `navigate` (the app may be unloaded).
+
+| Effect | Host behavior |
+| --- | --- |
+| `call` | check the manifest grant, ask the broker, enforce a timeout, deliver one result |
+| `focus` | focus after mount; missing/disabled target is a diagnostic |
+| `scroll_to` | scroll the nearest container; no result |
+| `notify` | transient host message; may be dropped under pressure |
+| `clipboard` | write text if granted; otherwise diagnostic |
+| `dialog` | host modal if granted; otherwise `Err(NotSupported)` |
+| `schedule` | timer; deliver one result after the delay |
+| `navigate` | embedder router; no result; the app may be dropped |
+
+Broker rules:
+
+- The host never proxies arbitrary HTTP and never invents operations.
+- An operation not in the manifest is `Denied`; an unknown operation is
+  `NotFound`.
+- A call timeout is `Err(Timeout)`; unloading the app cancels pending calls and
+  drops their results.
+- The host limits concurrent calls per app; excess calls queue or fail.
+- The host logs the app name, operation and request id with every denial,
+  timeout and failure.
+
+## Accessibility
+
+The semantic tree is the only accessibility source. There is no parallel model.
+
+| Semantic | Web/desktop | TUI |
+| --- | --- | --- |
+| role | ARIA role | status line label; focus order |
+| `label` / `text` | accessible name | status line |
+| `checked` / `expanded` / `selected` | ARIA state | textual state in the status line |
+| `disabled` | `aria-disabled` | dimmed; skipped by focus |
+| focus | DOM focus + ring | ring + status line |
+| `status` | ARIA live polite | status line |
+| `table`, `row`, `cell` | table semantics | rows and cell order |
+| `tablist`, `tab` | tab semantics | selected marker |
+
+Rules:
+
+- Every actionable node MUST have a `label` or `text`; an unnamed button is a
+  conformance warning.
+- Every action reachable by pointer MUST be reachable by keyboard.
+- Headings are level 2 in V1; heading levels are an open item.
+- TUI has no screen-reader tree; it exposes role/label/state in the status line
+  and keeps a sensible focus order. It MUST NOT claim `screen_reader`.
+- A host that claims `screen_reader` MUST expose the semantic tree, not a
+  separate hand-built one.
+
+## Capabilities and degradation
+
+| Capability | Web | Desktop | TUI |
+| --- | --- | --- | --- |
+| `hover` | yes | yes | no |
+| `pointer` | yes | yes | no |
+| `images` | yes | yes | no |
+| `animation` | yes | yes | no |
+| `clipboard` | yes | yes | maybe (OSC 52) |
+| `dialogs` | yes | yes | no |
+| `native_menus` | no | yes | no |
+| `tray` | no | yes | no |
+| `dnd` | no | yes | no |
+| `deep_links` | no | yes | no |
+| `screen_reader` | yes | yes | no |
+
+Degradation rules:
+
+| Situation | Rule |
+| --- | --- |
+| unknown kind | reject the tree; never ignore |
+| image without `images` | alt text or placeholder |
+| animation without `animation` | render the final state |
+| hover/pointer without capability | do not emit the event |
+| dialog without `dialogs` | `Err(NotSupported)`; do not silently inline |
+| text too wide | ellipsis; wrap only where allowed |
+| interactive target smaller than a cell | grow to one cell |
+| clipboard without capability | diagnostic; the app should have checked |
+
+Silent degradation is a conformance failure.
+
+## Performance
+
+- TUI budget: a 200×60 frame in one pass; no per-cell allocation in the hot loop.
+- Pixel budget: a 4096-node panel at 60 Hz when only small subtrees change;
+  V1 may recompute the whole tree and is expected to stay within one frame for
+  dense systems panels.
+- Diffing is keyed; a frame that recreates every widget because identities are
+  unstable is a bug, not a performance tuning problem.
+- Layout and text shaping are cached per frame; the host does not re-shape the
+  same run twice.
+- Effects never block input; a slow operation is asynchronous and correlated.
+
+## Conformance checklist
+
+- [ ] The shared trace for a scripted app matches on every host.
+- [ ] Every kind is created, updated, moved and removed with stable identity.
+- [ ] Focus survives a keyed update and moves correctly when the target vanishes.
+- [ ] Tab order is pre-order, wraps, and skips disabled subtrees.
+- [ ] Text editing commits `change`, submits on `Enter`, and never leaks
+      composition.
+- [ ] Pointer events appear only with the capability.
+- [ ] `context` is delivered for every viewport/scale/theme/capability change.
+- [ ] `scroll` state survives a keyed update and clamps on shrink.
+- [ ] Every effect produces at most one result; failures are explicit or
+      diagnostic.
+- [ ] Denied and unsupported effects are explicit and auditable.
+- [ ] ARIA/status-line output matches roles, labels and state.
+- [ ] Unknown kinds, bad trees and oversized frames fail closed.
+- [ ] The terminal snap never produces a zero-size interactive target.
+- [ ] No app action is pointer-only.
+- [ ] The host trace is deterministic across runs.
+
+## Open items
+
+- Scrollbar layout: overlay vs reserved cells; V1 proposes overlay.
+- Keyboard scrolling beyond `scroll_to` (PageUp/PageDown/Home/End) and whether it
+  is host-owned or an app key event.
+- Table virtualization and `visible_range`, deferred to V1.1.
+- Undo/redo ownership for text inputs.
+- Heading levels and richer table semantics.
+- IME edge cases on Linux terminals and web workers.
+- Native GPU host: `vello` + `parley` + `accesskit`, behind an ADR.
+- A native menu/tray event schema; V1 keeps them host-side.
+- Paste size limits and clipboard sandboxing.

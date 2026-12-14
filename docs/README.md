@@ -2,6 +2,8 @@
 
 - [design/](design/README.md) — the design of record for the framework (draft for
   review).
+- [contracts/](contracts/README.md) — normative interfaces: ABI, data, wire,
+  layout and host (draft for review).
 - [adr/](adr/) — architecture decisions:
   - [0001 — Name: Taracea](adr/0001-naming.md) (accepted)
   - [0002 — Shared layout in the host](adr/0002-shared-layout.md) (proposed)

@@ -34,8 +34,10 @@
 
 ## Open decisions
 
-ADRs 0002–0004 are proposed. The list below is the review checklist; accepting an
-item moves it into an ADR.
+ADRs 0002–0004 are proposed. The interface details for items 1–6 are now written
+out in [`docs/contracts/`](../contracts/README.md); the contracts are the detailed
+review. This list keeps the product, scope and governance calls; accepting an
+item moves it into an ADR or a contract update.
 
 1. **App artifact.** Wasm always, or native-link as a first-class mode?
    *Recommendation:* both, behind the same contract (ADR 0003). Sandboxed wasm for
@@ -51,10 +53,10 @@ item moves it into an ADR.
    kind only when a kind needs exclusive fields.
 5. **Accessibility depth.** Roles and labels only, or full state?
    *Recommendation:* add `checked`, `expanded`, `selected` before freezing V1.
-6. **Terminal stack.** `crossterm` + `ratatui` primitives, or a higher-level
-   widget library?
-   *Recommendation:* `crossterm` plus our cell backend; borrow `ratatui` layout
-   vocabulary but own the renderer.
+6. **Terminal stack.** `crossterm` + a cell backend, or a higher-level widget
+   library?
+   *Recommendation:* `crossterm` plus our cell backend; `ratatui`'s buffer/backend
+   may be reused, but Taracea owns widget semantics and snapping.
 7. **Desktop shell.** `wry` webview, or a native toolkit?
    *Recommendation:* `wry` for V1; native GPU renderer later (ADR 0004).
 8. **Package layout.** One crate, or facade plus `core`, `layout`, `abi`, `spec`?

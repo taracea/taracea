@@ -1,14 +1,16 @@
 # Design
 
-**Status:** draft for review · 2026-12-13 · target: `0.1.0` and later
+**Status:** draft for review · 2026-12-14 · target: `0.1.0` and later
 
 Taracea is a cross-platform UI framework for systems tools. An app writes its
 interface once in Rust; the terminal, a desktop window and a browser render the
 same semantic tree with the same geometry. The terminal is a first-class target,
 not a fallback.
 
-This directory is the design of record for the framework. The naming decision
-lives in [`docs/adr/0001-naming.md`](../adr/0001-naming.md).
+This directory is the reasoning of record. The normative interfaces live in
+[`docs/contracts/`](../contracts/README.md); the naming decision lives in
+[`docs/adr/0001-naming.md`](../adr/0001-naming.md). When they disagree, the
+contracts win.
 
 ## The bet
 
@@ -69,7 +71,8 @@ ADR, not a requirement for V1.
 
 | Document | What it settles |
 | --- | --- |
-| [contract.md](contract.md) | The app artifact, trust model, tree, events, effects, capabilities, limits and versioning. |
+| [contract.md](contract.md) | Overview of the app artifact, trust model and data flow; links to the normative contracts. |
+| [contracts/](../contracts/README.md) | Normative ABI, data, wire, layout and host interfaces. |
 | [layout.md](layout.md) | The shared engine, text metrics, snapping and parity. |
 | [hosts.md](hosts.md) | The host contract and the terminal, web, desktop and headless hosts. |
 | [roadmap.md](roadmap.md) | Phases, exit criteria and status. |
@@ -84,7 +87,7 @@ ADR, not a requirement for V1.
 - The `scaffold` branch holds an early, compiling skeleton: a semantic tree,
   events, effects, a taffy-based layout engine and a wire codec. It is a draft to
   be reviewed, not a commitment.
-- This design and the naming ADR.
+- This design, the contracts, and the naming ADR.
 
 ## How this document changes
 

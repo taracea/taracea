@@ -1,0 +1,23 @@
+// The only surface of a Taracea app component.
+//
+// Everything semantic crosses as a versioned Taracea frame (see wire.md).
+// The WIT layer is deliberately tiny: it names the three calls and their
+// ownership, not the tree, events or effects. This keeps one contract for the
+// wasm component and the native link, and makes the boundary fuzzable.
+
+package taracea:ui@1.0.0;
+
+world app {
+    /// Returns an encoded manifest: name, version, ABI, requested capabilities
+    /// and operations. The host calls this once, before `init`, and validates
+    /// the result. A malformed manifest is fatal.
+    export describe: func() -> result<list<u8>, string>;
+
+    /// Starts an instance and returns the first update: an encoded tree plus
+    /// effects. Called exactly once per instance.
+    export init: func(context: list<u8>) -> result<list<u8>, string>;
+
+    /// Delivers one normalized event with the current host context and returns
+    /// the next update. The host serializes calls; the app is single-threaded.
+    export event: func(context: list<u8>, event: list<u8>) -> result<list<u8>, string>;
+}

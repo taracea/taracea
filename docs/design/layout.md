@@ -1,5 +1,7 @@
 # Layout
 
+> Normative interface: [`docs/contracts/layout.md`](../contracts/layout.md).
+
 The layout engine is the reason three hosts can share one interface. It lives in
 `taracea-layout`, runs in the host, and is the only implementation of geometry.
 

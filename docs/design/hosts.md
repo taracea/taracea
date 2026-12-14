@@ -1,5 +1,7 @@
 # Hosts
 
+> Normative interface: [`docs/contracts/host.md`](../contracts/host.md).
+
 A host is a trusted client that interprets the tree for one medium. It embeds no
 app logic and does not read the app's source.
 
@@ -24,8 +26,9 @@ The first host, and the one that keeps the abstraction honest.
 
 - **Input**: `crossterm` events mapped to semantic events; portable key chords;
   mouse only when the capability is enabled.
-- **Output**: a cell renderer over `ratatui`. Borders consume cells, text is
-  truncated with ellipsis, images degrade to alt text.
+- **Output**: a cell renderer. `ratatui`'s buffer/backend may be reused, but
+  Taracea owns widget semantics and snapping. Text is truncated with ellipsis;
+  images degrade to alt text.
 - **Color**: truecolor when `COLORTERM` says so, 256 otherwise, 16 as a floor,
   mono as a profile.
 - **Focus**: visible focus ring in cells; Tab order derived from the tree;

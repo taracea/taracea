@@ -3,6 +3,11 @@
 The app and the host meet on one immutable interface: `taracea:ui@1`. The app is
 data; the host is the interpreter.
 
+This page is the overview. The normative definitions live in
+[`docs/contracts/`](../contracts/README.md): [ABI](../contracts/abi.md),
+[data](../contracts/data.md), [wire](../contracts/wire.md),
+[layout](../contracts/layout.md) and [host](../contracts/host.md).
+
 ## The app artifact
 
 An app is a Rust crate compiled to a WebAssembly component:
@@ -14,9 +19,9 @@ ui/
   app.wasm        # built artifact
 ```
 
-The host loads the component, calls `init(context)` to receive the first tree,
-then calls `event(event)` for every normalized input and receives
-`update { tree, effects }`.
+The host loads the component, calls `describe()` for the manifest, then
+`init(context)` for the first tree, then `event(context, event)` for every
+normalized input. Each call returns a `tree` plus `effects`.
 
 Two runtime modes share the contract:
 
@@ -28,184 +33,62 @@ Two runtime modes share the contract:
 The ABI does not change between modes; only the runtime does. This keeps the
 sandbox from being a permanent performance tax.
 
-## The tree
+## The data
 
-The tree is a flat node table, not a recursive type. It is cheap to encode,
-bounded, and safe for limits.
+The tree is a flat, pre-order node table, not a recursive type. It is cheap to
+encode, bounded and safe for limits.
 
 ```text
 tree {
   root: node-id
-  nodes: [ { id, kind, role, props, children: [node-id] } ]
+  nodes: [ { id, key?, kind, role, state, props, children: [node-id] } ]
 }
 ```
 
-- `id` is the node's index in `nodes`; children always have a higher index than
-  their parent (pre-order).
-- A tree has exactly one root and every node is reachable from it. Cycles and
-  orphans are invalid.
+- `id` is the node's index; children have a higher index than their parent.
+- `key` is the stable identity the host uses for focus, scroll and selection.
+- `action` is the app intent echoed by `press`, `change` and `submit`.
+- A tree has exactly one root and every node is reachable from it.
 - Children are ordered.
 
-### Kinds
+The portable core for V1 is `view`, `row`, `column`, `spacer`, `text`, `heading`,
+`button`, `text-input`, `table` and `tabs`. Props are semantic: layout intent,
+text, labels, state and actions. There are no colors, fonts, pixels, borders,
+margins or platform handles.
 
-The portable core for V1:
+Events are normalized (`press`, `change`, `submit`, `focus`, `blur`, `key`,
+`pointer`, `context`, `result`). Effects are requests (`call`, `focus`,
+`scroll_to`, `notify`, `clipboard`, `dialog`, `schedule`, `navigate`). Every
+asynchronous effect answers with a `result` event correlated by a request id.
 
-| Kind | Purpose |
+## One geometry
+
+The app never measures text or queries a rectangle. The host runs the shared
+engine and supplies metrics; the engine returns logical rectangles and text line
+boxes; the host snaps them to pixels or cells.
+
+This is the bet: a terminal and a panel must agree about order, proportions and
+wrapping, so layout cannot be delegated to CSS, Yoga and a native toolkit. The
+cost is a positioned DOM mirror on the web and explicit text/IME/selection work;
+[ADR 0002](../adr/0002-shared-layout.md) records it.
+
+## What is normative
+
+| Document | Settles |
 | --- | --- |
-| `view` | neutral container |
-| `row` | horizontal flex container |
-| `column` | vertical flex container |
-| `spacer` | flexible space |
-| `text` | run of text |
-| `heading` | section heading |
-| `button` | pressable action |
-| `text-input` | single-line editable field |
-| `table` | tabular data |
-| `tabs` | tab strip |
+| [contracts/abi.md](../contracts/abi.md) | lifecycle, WIT surface, trust, errors, versions |
+| [contracts/data.md](../contracts/data.md) | context, manifest, tree, events, effects, limits |
+| [contracts/wire.md](../contracts/wire.md) | framing, tags, canonical bytes, error taxonomy |
+| [contracts/layout.md](../contracts/layout.md) | metrics, style derivation, text lines, snapping |
+| [contracts/host.md](../contracts/host.md) | trace, diff, input, focus, scroll, effects, a11y |
 
-A host that cannot implement a kind rejects the tree explicitly. Unknown kinds
-are an error, never a silent no-op.
+When this page and a contract disagree, the contract wins.
 
-### Props
+## Non-negotiables
 
-Props are semantic and portable. V1:
-
-| Prop | Type | Meaning |
-| --- | --- | --- |
-| `text` | string? | text content |
-| `label` | string? | accessibility label when text is not enough |
-| `grow` | f32 | flex grow factor |
-| `padding` | f32 | inner spacing, logical units |
-| `gap` | f32 | spacing between children |
-| `min_width` | f32 | minimum width hint |
-| `min_height` | f32 | minimum height hint |
-| `disabled` | bool | cannot be activated |
-| `focusable` | bool | participates in keyboard focus |
-| `autofocus` | bool | requests focus when the screen appears |
-
-No colors, no fonts, no pixels, no platform handles. Theme is resolved by the
-host from semantic roles.
-
-### Roles
-
-`none`, `heading`, `button`, `textbox`, `table`, `tablist`, `status`. Web maps
-them to ARIA, desktop reuses the web mapping, the terminal maps them to focus
-order and the status line. Per-node state (`checked`, `expanded`, `selected`) is
-part of the first host release; adding it after `taracea:ui@1` ships would need a
-new package version.
-
-## Events
-
-Hosts normalize platform input; the app never sees a DOM event, a key code or a
-terminal escape sequence unless it asks for a key chord.
-
-```text
-event {
-  kind: press | change | submit | focus | blur | key | pointer | resize | result
-  node: node-id?
-  request: u32?
-  payload: string
-}
-```
-
-- `press`, `change`, `submit`, `focus`, `blur` target a node.
-- `key` carries a portable chord such as `ctrl+r`; only apps that ask receive it.
-- `pointer` carries a transition (`enter`, `leave`, `move`) and exists only where
-  the capability is set.
-- `resize` carries the new viewport.
-- `result` carries the correlation id of an effect.
-
-## Effects
-
-Effects are requests, never direct access. Every effect is asynchronous; the
-host answers with a `result` event. The app's update loop stays a pure
-`event -> update` function.
-
-| Effect | Payload | Result |
-| --- | --- | --- |
-| `call` | `id`, `op`, `params` | `result { id, ok, payload }` |
-| `navigate` | `route` | host-owned |
-| `notify` | `text` | none |
-| `clipboard` | `text` | none |
-| `dialog` | `kind`, `payload` | `result { id, ... }` |
-| `schedule` | `id`, `after_ms` | `result { id }` |
-
-`call` reaches an operation through the embedder (the engine or the app's own
-broker). The host never proxies arbitrary HTTP. Unknown operations fail the
-effect, not the app.
-
-### Async results
-
-There is no `async` in the app and no second export. A result is just another
-event. Timeouts and cancellation are host policy and surface as `result` events
-with an error payload.
-
-## Focus
-
-The host owns focus. The app declares intent: `focusable`, `autofocus`, and (in
-V1.1) tab order. The app receives `focus` and `blur` events and can request focus
-through an effect. Without this, Tab diverges between a terminal and a desktop
-window.
-
-## Accessibility
-
-Every node can carry a role and a label. The host derives its accessibility tree
-from the semantic tree:
-
-- Web: ARIA attributes on the DOM mirror.
-- Desktop: the same DOM mapping inside the webview; `accesskit` when the native
-  renderer exists.
-- Terminal: focus order, a status line and readable text; no screen-reader tree.
-
-An inaccessible primitive is a design bug, not a host bug.
-
-## Capabilities
-
-The host advertises what it can do in `context`. The app adapts; a host that
-sets a capability must implement it or fail conformance.
-
-| Capability | Web | Desktop | TUI |
-| --- | --- | --- | --- |
-| `hover` | yes | yes | no |
-| `pointer` | yes | yes | no |
-| `images` | yes | yes | no (alt text) |
-| `animation` | yes | yes | no (snap) |
-| `clipboard` | yes | yes | yes (OSC 52) |
-| `dialogs` | yes | yes | no (inline) |
-
-Color depth is a separate profile detail: truecolor, 256, 16 or mono for the
-terminal; sRGB for pixels.
-
-## Limits
-
-The host enforces, before decoding or instantiating:
-
-| Limit | Default |
-| --- | --- |
-| nodes per tree | 4096 |
-| depth | 64 |
-| payload | 1 MiB |
-| children per node | 4096 |
-| wasm memory / fuel | host-configured |
-
-Exceeding a limit fails closed: the host rejects the payload or the instance,
-never panics and never renders a partial tree.
-
-## Encoding and versioning
-
-- The wire is a versioned binary format with explicit tags, not declaration
-  order. Strings are length-prefixed UTF-8; integers are varints; floats are
-  little-endian `f32`.
-- `WIRE_VERSION` changes when the spelling changes; the ABI package version
-  (`taracea:ui@1`) changes only for a breaking contract change.
-- `taracea:ui@1` is immutable. Additive changes ship as a new package version;
-  a host advertises the range it accepts and rejects the rest.
-- JSON is a development and inspector format, not the wire.
-
-## What a host must implement
-
-For every primitive: create, update, remove, apply props, apply theme, map input
-to semantic events, own focus/scroll/selection/composition, execute effects,
-enforce capabilities and limits, and reject unknown kinds with an explicit error.
-
-That list is the conformance suite, not a suggestion.
+- Unknown kinds, roles, tags or masks fail closed; no partial tree is rendered.
+- The host owns focus, scrolling, selection, IME, theme and accessibility.
+- The app never blocks: time, I/O and randomness are effects.
+- `taracea:ui@1` is immutable; additive changes are a new minor, breaking changes
+  a new major.
+- Drift is a failing test: one scripted app, one command trace, three hosts.
