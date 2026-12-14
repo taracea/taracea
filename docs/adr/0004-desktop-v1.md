@@ -1,7 +1,8 @@
 # 0004 — Desktop V1: native shell, web renderer
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2026-12-13
+- **Accepted:** 2026-12-14
 
 ## Context
 

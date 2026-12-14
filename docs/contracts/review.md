@@ -69,7 +69,7 @@ what desktop V1 is.
 | --- | --- | --- | --- | --- | --- |
 | T2.1 | Shared layout in the host | One taffy engine in the host; metrics from the host; snapping per medium. | Accept the bet that parity is worth a positioned DOM and manual text/IME work? | OI-01 | A · 2026-12-14 |
 | T2.2 | App artifact and trust | Wasm component by default; native link for first-party; same data contract. | Are both modes first-class, or is wasm the only supported artifact for V1? | OI-02 | A · 2026-12-14 |
-| T2.3 | Desktop V1 | Native shell (`winit` + `wry`) around the web renderer; native GPU later. | Is a WebView acceptable for the first desktop release? | OI-03 | A / C / D |
+| T2.3 | Desktop V1 | Native shell (`winit` + `wry`) around the web renderer; native GPU later. | Is a WebView acceptable for the first desktop release? | OI-03 | A · 2026-12-14 |
 
 ---
 
