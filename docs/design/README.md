@@ -27,7 +27,7 @@ app (Rust)                        host (trusted)
   view(state) -> Tree      ──►     layout (shared)  ──►  cells  (TUI)
   update(event) -> Effects         theme · focus         pixels (desktop)
         │                          a11y · effects        DOM    (web)
-        └── taracea:ui@1 (versioned bytes)
+        └── taracea:app/component@1 (versioned bytes)
 ```
 
 ## Four principles
@@ -94,4 +94,4 @@ ADR, not a requirement for V1.
 
 A change to a decision here is a design change, recorded as an ADR. Additive
 details can be edited in place. The ABI package version is immutable: breaking
-changes produce a new `taracea:ui@N`.
+changes produce a new `taracea:app/component@N`.

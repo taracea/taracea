@@ -29,7 +29,7 @@ pub struct Context {
     pub viewport: Size,              // logical units
     pub scale: f32,                  // logical → physical, > 0
     pub theme: Theme,                // light | dark | terminal
-    pub capabilities: Capabilities,  // granted, not requested
+    pub capabilities: Capabilities,  // what the medium can do, not authorization
     pub color: ColorProfile,         // mono | ansi16 | ansi256 | truecolor | srgb
     pub cell: Option<CellMetrics>,   // Some on a terminal
     pub reduced_motion: bool,        // user preference; honored by animation hosts
@@ -45,7 +45,7 @@ pub struct CellMetrics { pub width: f32, pub height: f32 }
 | `viewport` | TUI reports `columns × cell.width` by `rows × cell.height`; pixel hosts report CSS logical pixels. |
 | `scale` | `1.0` in a terminal; device pixel ratio on the web/desktop. |
 | `theme` | Resolved by the host. The app never names a color. |
-| `capabilities` | The intersection of what the host supports and what the manifest requested. |
+| `capabilities` | What the medium can do. It is a host feature set, not a grant of app authority. |
 | `color` | The terminal color profile or `srgb` for pixel hosts. |
 | `cell` | Present exactly on TUI; used by the host for snapping, not by the app for layout. |
 | `reduced_motion` | If true, a host with `animation` MUST render final states, not transitions. |
@@ -54,28 +54,8 @@ A context change (viewport, scale, theme, capabilities, color, cell, reduced
 motion) is delivered as a `context` event with the new context argument. There is
 no separate `resize` event.
 
-## Manifest
-
-`describe` returns:
-
-```rust
-pub struct Manifest {
-    pub name: String,              // 1..=64 chars, [a-z0-9._-]
-    pub version: String,           // semver
-    pub abi: String,               // "taracea:ui@1"
-    pub capabilities: Capabilities,// requested
-    pub operations: Vec<String>,   // requested, unique, sorted, 0..=256
-}
-```
-
-Validation:
-
-- `abi` MUST be the exact major `taracea:ui@1`.
-- `version` MUST parse as semver. It is the app's version, not the ABI's.
-- `operations` MUST be unique and sorted lexicographically for canonical bytes.
-- A host MUST reject unknown capability bits and unknown operation names it
-  cannot broker, or grant a subset. It MUST NOT grant silently more than was
-  requested.
+The UI core has no manifest. The component world identifies the contract; app
+identity, installation, grants and signatures belong to the embedder.
 
 ## Tree
 
@@ -274,7 +254,7 @@ Defaults with no tri-state:
   but it is not copied into their props.
 
 There are no colors, fonts, borders, margins, z-indices, absolute positions or
-platform handles in V1. A need for one becomes an explicit capability and a new
+platform handles in V1. A need for one becomes an explicit host feature and a new
 ABI minor, not an escape hatch.
 
 ## Events
@@ -306,7 +286,7 @@ pub enum EventPayload {
 | `focus` | node | none | the host gives focus to a node |
 | `blur` | node | none | the host takes focus from a node |
 | `key` | focused node, if any | key chord | a portable chord is not consumed by the host |
-| `pointer` | node | pointer | pointer enter/leave/move, only with the `pointer` capability |
+| `pointer` | node | pointer | pointer enter/leave/move, only with the `pointer` feature |
 | `context` | none | none | any `Context` field changed; read the context argument |
 | `result` | none | outcome | an asynchronous effect completed |
 
@@ -395,7 +375,6 @@ pub enum Effect {
     Clipboard { text: String },
     Dialog { request: u32, dialog: DialogRequest },
     Schedule { request: u32, after_ms: u64 },
-    Navigate { route: String },
 }
 
 pub enum ScrollAlign { Start, Center, End, Nearest }
@@ -403,15 +382,13 @@ pub enum ScrollAlign { Start, Center, End, Nearest }
 
 | Effect | Result | Requires | Rule |
 | --- | --- | --- | --- |
-| `call` | yes | granted operation | `op` is brokered by the embedder; `params` is opaque bytes |
+| `call` | yes | embedder broker | `op` is brokered by the embedder; `params` is opaque bytes |
 | `focus` | no | — | target MUST exist in the new tree and be focusable and enabled |
 | `scroll_to` | no | — | host scrolls the nearest scroll container to reveal the node |
 | `notify` | no | — | transient message; host MAY drop it under pressure |
 | `clipboard` | no | `clipboard` | writes text; unsupported hosts record a diagnostic |
 | `dialog` | yes | `dialogs` | host-owned modal; typed request |
 | `schedule` | yes | — | host delivers a `result` after `after_ms` |
-| `navigate` | no | — | embedder-level route; the host MAY unload the app |
-| | | | |
 
 ### Requests and outcomes
 
@@ -432,7 +409,7 @@ pub enum ErrorCode {
 - The app MUST tolerate results arriving out of order and after later events.
 - A correlated effect that is denied, unsupported or timed out returns
   `Err { code, .. }`. An uncorrelated effect (`notify`, `clipboard`, `focus`,
-  `scroll_to`, `navigate`) cannot report failure; the app SHOULD check
+  `scroll_to`) cannot report failure; the app SHOULD check
   `Context.capabilities` first and the host records a diagnostic.
 - A host MUST NOT deliver a result after the app is unloaded.
 
@@ -468,7 +445,8 @@ proxy arbitrary HTTP and does not know operation schemas:
 - `params` and `Ok.payload` are opaque bytes; the broker and the app agree on
   their schema. JSON is the recommended V1 encoding for human-debuggable
   operations.
-- An operation not granted by the manifest fails with `Denied`.
+- The embedder's broker decides whether an operation is allowed; a denied
+  operation fails with `Denied`. The UI core does not declare grants.
 - An unknown operation fails with `NotFound`.
 - The host enforces a timeout; expiry is `Err(Timeout)`.
 - The host MUST NOT run more concurrent calls for one app than its configured
@@ -481,10 +459,13 @@ proxy arbitrary HTTP and does not know operation schemas:
   input event is delivered.
 - `call`, `dialog` and `schedule` run asynchronously; their results can arrive in
   any order.
-- `navigate` is applied after the current update; the app may be dropped without
-  a result.
 
-## Capabilities
+## Host features
+
+`Capabilities` describes what the medium can do. It is **not** an authorization
+grant: platform authority, operation grants and signatures belong to the
+embedder (V2 platform profile). The Rust type is still named `Capabilities`; the
+naming pass may rename it to `Features` (TN.4).
 
 ```rust
 pub struct Capabilities {
@@ -516,7 +497,7 @@ pub struct Capabilities {
 | `deep_links` | no | yes | no | route opening from the OS |
 | `screen_reader` | yes | yes | no | an accessibility tree is exposed |
 
-A capability is a promise. A host that sets one MUST implement it or fail its
+A host feature is a promise. A host that sets one MUST implement it or fail its
 conformance suite. The app checks `Context.capabilities` and adapts; effects are
 still enforced independently.
 
@@ -532,7 +513,6 @@ raise it without a new ABI version.
 | depth | 64 |
 | children per node | 4096 |
 | string | 64 KiB |
-| operations in a manifest | 256 |
 | effects per update | 256 |
 | concurrent calls per app | host-configured |
 | wasm memory / fuel | host-configured |
@@ -556,8 +536,8 @@ decoded by a host in place of [wire.md](wire.md).
 ## Compatibility
 
 - Kinds, roles, event kinds, effect kinds, alignments and error codes are closed
-  sets in `taracea:ui@1`. A new value is a new minor with host support; a host
-  that does not know it rejects the tree or the frame.
+  sets in `taracea:app/component@1`. A new value is a new minor with host support;
+  a host that does not know it rejects the tree or the frame.
 - New optional props use new mask bits. A `1.0` decoder rejects unknown bits, so
   an app that uses a new prop requires a host that advertises the newer minor.
 - Tags are never reused, renumbered or reinterpreted.

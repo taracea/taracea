@@ -4,7 +4,7 @@ Names are decisions. This registry lists every name that appears in the ABI, the
 Rust API, the wire and the crates, with its status. A name is not final because a
 document uses it; it is final when this registry says so.
 
-**Status:** draft · 2026-12-14 · target: `taracea:ui@1`
+**Status:** draft · 2026-12-14 · target: `taracea:app/component@1`
 
 ## Status
 
@@ -38,6 +38,7 @@ document uses it; it is final when this registry says so.
 | component wasm | artifact form | T3.1 · 2026-12-14 |
 | `taracea:app@1` | WIT package | TN.1 · 2026-12-14 |
 | `component` | WIT world | TN.1b · 2026-12-14 |
+| `taracea:app/component@1` | ABI identifier | TN.1c / T3.0 · 2026-12-14 |
 | ~~`resize` event~~ | wire | replaced by `context` (OI-06, proposed) |
 
 ## Open: ABI
@@ -46,14 +47,14 @@ document uses it; it is final when this registry says so.
 | --- | --- | --- | --- | --- |
 | Package | `taracea:app@1` | `taracea:ui@1`, `taracea:runtime@1`, `taracea:framework@1` | accepted 2026-12-14 | framework of apps, not only UI |
 | World | `component` | `app`, `guest`, `ui` | accepted 2026-12-14 | full name `taracea:app/component@1` |
-| ABI identifier | `taracea:app/component@1` | `taracea:app@1` | blocked by OI-58 | used by the manifest and the `ABI` constant; if the manifest leaves the core, the component type is the identifier |
-| Export 1 | `describe` | `manifest`, `metadata`, `info` | open | returns the manifest |
-| Export 2 | `init` | `start`, `create`, `open` | open | returns the first update |
-| Export 3 | `event` | `update`, `dispatch`, `send` | open | takes context + event, returns update |
+| ABI identifier | `taracea:app/component@1` | `taracea:app@1` | accepted 2026-12-14 | the component world is authoritative; the Rust `ABI` constant is diagnostic |
+| Export 1 | ~~`describe`~~ | — | rejected by T3.0 | removed with the manifest |
+| Export 1 | `init` | `start`, `create`, `open` | open | returns the first update |
+| Export 2 | `event` | `update`, `dispatch`, `send` | open | takes context + event, returns update |
 | WIT file | `taracea-ui.wit` | `app.wit`, `taracea.wit` | open | repository filename, not wire |
 | Artifact | `app.wasm` | `<name>.wasm`, `taracea-app.wasm`, `component.wasm` | open | build output name |
 | Source dir | `app/` | `ui/`, `src/` | open | project layout |
-| Message kinds | `context`, `event`, `update`, `manifest` | `init`, `frame`, `reply` | open | wire names; versioned |
+| Message kinds | `context`, `event`, `update` | `init`, `frame`, `reply` | open | wire names; versioned |
 | Wire version | `WIRE_VERSION` | `FRAME_VERSION` | open | constant name |
 
 ### TN.1 availability check (2026-12-14)
@@ -71,10 +72,14 @@ The derived crate/npm names are free but not reserved: anyone can take them unti
 we publish. Reserving them is OI-56; it only makes sense for an artifact we
 actually plan to ship.
 
+The UI core has no manifest, no grants and no signatures. `Manifest`, `describe`
+and authorization live in the V2 platform profile, not in the core type table.
+
 **Migration.** `taracea 0.0.1` and `@taracea/core 0.0.1` expose the string
-`taracea:ui@1`. If the package becomes `taracea:app/...@1`, both constants change
-and a new version must be published (OI-57). The old version remains in registry
-history; it is not reused.
+`taracea:ui@1`. The new component world is `taracea:app/component@1`; the Rust
+`ABI` constant may carry that string for diagnostics, but it is not a wire
+manifest. A new version must be published (OI-57). The old version remains in
+registry history; it is not reused.
 
 ## Open: core types
 
@@ -82,7 +87,6 @@ history; it is not reused.
 | --- | --- | --- | --- | --- |
 | App trait | `App` | `Application`, `Component` | open | Rust API |
 | Context | `Context` | `Env`, `Environment`, `HostContext` | open | passed on every call |
-| Manifest | `Manifest` | `Metadata`, `Descriptor`, `AppInfo` | open | `describe` result |
 | Update | `Update` | `Frame`, `Render`, `Change` | open | tree + effects |
 | Tree | `Tree` | `ViewTree`, `ElementTree` | open | flat semantic tree |
 | Node | `Node` | `Element`, `Item` | open | `Element` is the builder |
@@ -91,6 +95,7 @@ history; it is not reused.
 | Props | `Props` | `Attrs`, `Attributes` | open | semantic properties |
 | Kind | `Kind` | `Primitive`, `Widget`, `Tag` | open | closed set |
 | Role | `Role` | `A11yRole` | open | closed set |
+| Host features | `Capabilities` | `Features`, `HostFeatures` | open | avoid confusion with platform authority (V2) |
 | Builder | `Element` | `El`, `Builder`, `Ui` | open | `Element::new` |
 | App method | `view` | `render`, `build` | open | **conflicts with kind `view`** |
 | App method | `update` | `event`, `reduce` | open | ABI export is `event` |
@@ -124,7 +129,7 @@ rename the kind to `box`/`panel`/`container`, or rename the method to
 | Clipboard | `clipboard` | `copy` | open | write text |
 | Dialog | `dialog` | `modal` | open | typed request |
 | Timer | `schedule` | `timer`, `after` | open | delayed result |
-| Routing | `navigate` | `route`, `open` | open | embedder-level |
+| Routing | ~~`navigate`~~ | — | rejected by T3.0 | embedder-owned, not an app effect |
 
 ## Open: kinds, roles, props
 

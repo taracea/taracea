@@ -3,7 +3,7 @@
 Normative interfaces between the pieces of Taracea. The [design](../design/README.md)
 explains why; these documents state what must be true.
 
-**Status:** draft for review · 2026-12-14 · target: `taracea:ui@1`
+**Status:** draft for review · 2026-12-14 · target: `taracea:app/component@1`
 
 The key words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are used as in RFC 2119.
 A MUST without a conformance test is a TODO, not a contract.
@@ -31,7 +31,7 @@ A MUST without a conformance test is a TODO, not a contract.
 | Contract | Parties | Settles |
 | --- | --- | --- |
 | [abi.md](abi.md) | app ↔ host | artifact, lifecycle, WIT surface, errors, trust modes, version negotiation |
-| [data.md](data.md) | app ↔ host | context, manifest, tree, identity, kinds, roles, props, events, effects, capabilities, limits |
+| [data.md](data.md) | app ↔ host | context, tree, identity, kinds, roles, props, events, effects, host features, limits |
 | [wire.md](wire.md) | encoders ↔ decoders | framing, byte spelling, tags, canonical rules, error taxonomy |
 | [layout.md](layout.md) | host ↔ layout engine | text metrics, style derivation, geometry, line boxes, snapping |
 | [host.md](host.md) | host ↔ platform | command trace, diffing, input, focus, scroll, effects, accessibility |
@@ -53,8 +53,8 @@ These hold across every contract:
 4. **Drift is a test failure.** The same scripted app, tree and input MUST produce
    the same logical command trace on every host. Hosts differ in resolution, not
    in structure.
-5. **The major is immutable.** `taracea:ui@1` does not change. Additive changes
-   ship as a new minor; breaking changes are a new major.
+5. **The major is immutable.** `taracea:app/component@1` does not change.
+   Additive changes ship as a new minor; breaking changes are a new major.
 
 ## Precedence
 
@@ -73,9 +73,10 @@ and [wire.md](wire.md). If they do not, the code is wrong.
 The first design summary left several details open. This set of contracts
 resolves them as follows; each item is a proposal for review.
 
-1. **`describe` export.** An app publishes a manifest (name, version, ABI,
-   requested capabilities and operations) before `init`; the host validates it
-   and grants a subset.
+1. **Core minimum.** The UI core has `init` and `event`, no `describe`, no
+   manifest and no grants. The component world is the contract; identity,
+   installation, grants, signatures and routing belong to the embedder. Platform
+   authority is a V2 profile, outside `taracea:app/component@1`.
 2. **Context on every call.** `init` and `event` both receive the current
    `Context`. A single `context` event replaces the standalone `resize` event;
    the app reads viewport, scale, theme and capabilities from the argument.
@@ -86,8 +87,8 @@ resolves them as follows; each item is a proposal for review.
 4. **Typed event payloads.** Events carry a typed payload (text, key chord,
    pointer, result) instead of one opaque string.
 5. **`focus` and `scroll_to` effects.** The app can request focus and scrolling
-   but cannot perform either. `navigate` is an embedder-level request: the host
-   may unload the app, and no result is promised.
+   but cannot perform either. Routing is embedder-owned and is not an app effect
+   in the UI core.
 6. **Richer layout props.** `shrink`, `basis`, four-sided `padding`, `align`,
    `justify`, `wrap` and `max_*` join the original `grow`, `padding`, `gap` and
    minimums. Margins and borders stay out of V1.
@@ -107,8 +108,8 @@ resolves them as follows; each item is a proposal for review.
 
 ## Versioning
 
-- **ABI major** (`taracea:ui@1`): the semantic contract. Immutable. Breaking
-  changes create `taracea:ui@2`.
+- **ABI major** (`taracea:app/component@1`): the semantic contract. Immutable.
+  Breaking changes create `taracea:app/component@2`.
 - **ABI minor** (`1.x`): additive features that a host may or may not support.
   An app that needs a minor can check `Context` or fail at the first use.
 - **Wire version** (`WIRE_VERSION`, `u16`): the byte spelling. It changes on any
@@ -129,7 +130,7 @@ and covers:
 - limit and failure-path tests: oversized frames, unknown tags, cycles,
   orphans, duplicate keys, missing nodes.
 
-A host is conformant when the suite passes and its capability claims are true.
+A host is conformant when the suite passes and its host-feature claims are true.
 
 ## Review and open items
 
@@ -141,6 +142,6 @@ A host is conformant when the suite passes and its capability claims are true.
   alternatives. Names are decisions, not defaults.
 
 The P0 block gates Phase 1: shared layout, artifact and trust, desktop V1, the
-byte ABI, identity, context delivery, typed payloads, text metrics, overflow,
-props, the manifest, focus/scroll effects and the naming pass. P1 gates the first
-host and V1; P2 covers packaging, governance, namespaces and release.
+byte ABI, the core/platform boundary, identity, context delivery, typed payloads,
+text metrics, overflow, props, focus/scroll effects and the naming pass. P1 gates
+the first host and V1; P2 covers packaging, governance, namespaces and release.

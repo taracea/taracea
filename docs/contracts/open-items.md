@@ -4,7 +4,7 @@ Everything that is not closed yet, with an owner-facing decision. The [review
 tour](review.md) walks the whole plan in order; this register is the
 authoritative list behind it.
 
-**Status:** 2026-12-14 · target: `taracea:ui@1`
+**Status:** 2026-12-14 · target: `taracea:app/component@1`
 
 ## How to read this
 
@@ -12,6 +12,7 @@ authoritative list behind it.
 | --- | --- |
 | `proposed` | An ADR or contract contains a recommendation; it needs accept/change. |
 | `accepted` | The decision is normative; the ADR or contract is updated. |
+| `rejected` | The proposal is not adopted; the contract is updated to exclude it. |
 | `open` | No recommendation yet, or the recommendation is not written down. |
 | `deferred` | Deliberately after V1, with a trigger and a phase. |
 | `done` | Closed; evidence is linked. |
@@ -47,17 +48,17 @@ Silence is not acceptance. A changed decision that is not recorded is drift.
 | OI-08 | Layout | Who breaks text lines? | Host shapes clusters; engine breaks and returns line boxes. | proposed |
 | OI-09 | Data/Host | How do tables scroll? | `overflow` prop; `Table` defaults to scroll; host owns offsets. | proposed |
 | OI-10 | Data/Wire | One props struct or a schema per kind? | One typed struct; wire presence mask; unknown bits fail. | proposed |
-| OI-11 | ABI | Does the app declare capabilities and operations? | `describe` manifest; host grants a subset. | proposed |
+| OI-11 | ABI | Does the app declare capabilities and operations? | No manifest in the UI core; embedder owns grants; V2 platform profile. | rejected for core · V2 |
 | OI-12 | Data | Can the app focus or scroll itself? | Host-owned; `focus` and `scroll_to` effects. | proposed |
-| OI-55 | Naming | Are the ABI and public API names final? | Component form accepted; names are reviewed in `naming.md`. | open |
-| OI-58 | Scope | Is the manifest/describe/grants/signatures part of the UI core or the embedder? | Keep the UI core minimal; the embedder owns identity, grants, signatures and routing. | open |
+| OI-55 | Naming | Are the ABI and public API names final? | Package `taracea:app@1`, world `component`; the rest is reviewed in `naming.md`. | open |
+| OI-58 | Scope | Is the manifest/describe/grants/signatures part of the UI core or the embedder? | Keep the UI core minimal; the embedder owns identity, grants, signatures and routing. | accepted 2026-12-14 |
 
 ### P1 — first host and V1
 
 | ID | Area | Question | Current proposal | Status |
 | --- | --- | --- | --- | --- |
-| OI-13 | Effects | How does an app learn which operations were granted? | Keep `Denied` on call for V1; add introspection later only if needed. | open |
-| OI-14 | Effects | Does `navigate` stay in the app ABI? | Keep it embedder-level; the app may be dropped. | proposed |
+| OI-13 | Effects | How does an app learn which operations were granted? | V2 platform profile; in V1 a denial is a `Denied` result. | deferred |
+| OI-14 | Effects | Does `navigate` stay in the app ABI? | No; routing is embedder-owned. | rejected |
 | OI-15 | Text | Who owns undo/redo? | App-owned; no undo in V1; host-local undo rejected. | deferred |
 | OI-16 | Text | How much editing is in V1? | Selection and clipboard in V1; password and max-length later. | proposed |
 | OI-17 | A11y | Heading levels and richer state? | Heading level 2 fixed in V1; add `level` in 1.1. | deferred |
@@ -76,7 +77,7 @@ Silence is not acceptance. A changed decision that is not recorded is drift.
 | OI-30 | Desktop | Native GPU host trigger? | Latency, GPU-heavy views or missing OS integration; new ADR. | deferred |
 | OI-31 | Desktop | Native menu/tray/DnD/deep-link events? | Host-side in V1; event schema later. | deferred |
 | OI-32 | Wire | Exact version or range? | Exact `1` in V1; range later. | proposed |
-| OI-33 | ABI | Manifest caching and re-describe? | Cache by artifact hash; `describe` idempotent. | proposed |
+| OI-33 | ABI | Manifest caching and re-describe? | No manifest in the core; V2 platform profile only. | deferred |
 | OI-44 | ABI | Component only, or a plain wasm module fallback? | Component only in V1; `jco` for web; a plain module is a separate profile. | accepted 2026-12-14 |
 | OI-45 | ABI/Host | One instance per screen, and what on a fatal error? | One instance per screen; a host may run several; fatal error unloads, no auto-restart. | proposed |
 | OI-46 | Data | Is `Context` complete (locale, contrast, input mode, capabilities)? | Keep the current fields; add locale/contrast/input mode in 1.1. | open |
@@ -100,7 +101,7 @@ Silence is not acceptance. A changed decision that is not recorded is drift.
 | OI-41 | Release | Cadence and versioning after `0.0.1`? | `0.1.0` after Phase 1; minor per phase; no breaking within a major. | open |
 | OI-42 | Security | Audit cadence? | Revisit at each phase exit; external audit before a platform launch. | open |
 | OI-43 | Docs | ABI changelog and migration notes? | One changelog per accepted contract change. | proposed |
-| OI-49 | ABI | Manifest integrity and signatures? | Phase 7 signed artifact; manifest hash/signature then. | deferred |
+| OI-49 | ABI | Manifest integrity and signatures? | V2 platform profile; the UI core has no manifest. | deferred |
 | OI-52 | Theme | Can the app influence density, contrast or colors? | No; host tokens only. Revisit for high-contrast if needed. | deferred |
 | OI-53 | Wire | Frame magic/checksum for stored files? | No magic in V1; the transport frames it; goldens start with the version. | deferred |
 | OI-54 | Legal | Trademark search for Taracea in software classes 9/42? | Confirm before a commercial launch; existing marks are furniture/marketing. | open |
@@ -163,7 +164,7 @@ release) or native toolkit wrappers (three widget sets, three behaviors).
 **Question.** Is the live ABI a typed WIT world or a versioned byte frame behind a
 minimal WIT shim?
 
-**Proposal.** Bytes. WIT exposes `describe`, `init` and `event` with `list<u8>`;
+**Proposal.** Bytes. WIT exposes `init` and `event` with `list<u8>`;
 [data.md](data.md) and [wire.md](wire.md) define the contents. One contract serves
 wasm and native link, and the decoder is the limit boundary and the fuzz target.
 
@@ -273,31 +274,30 @@ larger frames).
 
 **Close by.** Accept [data.md](data.md#props).
 
-### OI-11 — Manifest and grants
+### OI-11 — Manifest and grants (rejected in the UI core)
 
 **Question.** Does an app declare what it needs, and does the host grant it?
 
-**Proposal.** `describe` returns a manifest with name, version, ABI, requested
-capabilities and operations. The host validates, grants a subset, and advertises
-the granted capabilities in `Context`. An ungranted call returns `Denied`. See
-[abi.md](abi.md#manifest-and-grants).
+**Decision (T3.0).** No. `describe`, the manifest, operation grants and signatures
+are not part of `taracea:app/component@1`. The embedder owns identity,
+installation, authorization and signatures. A V2 platform profile may define a
+manifest and an authority model, but it is a separate layer.
 
-**Alternative.** No manifest: every effect is attempted and fails at runtime. Less
-ABI surface, worse least-privilege and auditability.
+**Why.** The component world already identifies the contract; a manifest `abi`
+string duplicates it. Grants and signatures are policy, not UI semantics.
 
-**If changed.** `describe`, the manifest codec, host installation and the effect
-broker change.
+**Alternative.** Keep the manifest in the core for diagnostics and least
+privilege; accept a second source of truth and a larger ABI.
 
-**Close by.** Accept [abi.md](abi.md#manifest-and-grants) and the manifest in
-[data.md](data.md#manifest).
+**Close by.** Reopen only with a V2 platform ADR.
 
 ### OI-12 — Focus and scroll effects
 
 **Question.** Can the app focus a node or scroll it into view?
 
 **Proposal.** Host owns both; the app requests `focus { node }` and
-`scroll_to { node, align }`. No result. `navigate` is resolved separately in
-OI-14. See [data.md](data.md#effects).
+`scroll_to { node, align }`. No result. Routing is not an app effect; see OI-14.
+See [data.md](data.md#effects).
 
 **Alternative.** App-managed focus (diverges per platform) or no scroll request
 (the app cannot reveal an error field).
@@ -315,8 +315,10 @@ final, or are we still assuming them?
 **Proposal.** Treat every public name as a decision. [naming.md](naming.md) is the
 registry; the tour reviews it in TN.1–TN.9. The component form is accepted
 (T3.1), the package is `taracea:app@1` and the world is `component` (TN.1/TN.1b,
-2026-12-14). The exact ABI identifier (full world vs package), `describe`/`init`/
-`event`, `app.wasm`, the `view` kind and the event/effect names are still open.
+2026-12-14). The ABI identifier is the component world
+`taracea:app/component@1`; `describe` and the manifest are removed by T3.0.
+`init`/`event`, `app.wasm`, the `view` kind and the event/effect names are still
+open.
 
 **Why it matters.** Names that cross the ABI are expensive to rename; names that
 only exist in Rust are cheaper. The `view` conflict (method vs kind) is the first
@@ -325,14 +327,38 @@ one that will hurt if it reaches code.
 **Close by.** Accept, change or defer each naming stop in [review.md](review.md);
 mark the name in [naming.md](naming.md).
 
+### OI-58 — Core vs platform boundary
+
+**Question.** Are `describe`, the manifest, capability/operation grants and signed
+bundles part of the UI contract, or the embedder's platform?
+
+**Proposal.** The core is UI-only: validate the component world, carry the tree,
+events, effects, context and limits. The embedder owns app identity, version
+display, installation, grants, signatures and routing. If a manifest is useful,
+it is a separate optional platform profile, not part of
+`taracea:app/component@1`.
+
+**Why.** The component model already identifies the implemented world; an `abi`
+string in the manifest duplicates it. Grants and signatures are policy, not UI
+semantics. Copying a platform manifest into the UI core turns Taracea into an app
+platform by accident.
+
+**Alternative.** Keep the manifest in the core for convenience and diagnostics;
+accept two sources of truth and a larger surface.
+
+**If changed.** If the manifest stays, `describe`, `abi` and `Manifest` remain,
+and every host must verify both the component type and the manifest.
+
+**Close by.** Accepted T3.0 · 2026-12-14.
+
 ## P1 notes
 
-- **OI-13 — Grant discovery.** Today the only signal is a `Denied` result. Keep
-  that for V1; add `Context.granted_operations` only if a real app needs to
-  pre-flight a menu.
-- **OI-14 — `navigate`.** Keep it as an embedder-level request with no result and
-  no promise that the app survives. An app that must survive uses internal
-  screens; a host that navigates disposes and reinitializes.
+- **OI-13 — Grant discovery (V2).** In V1 a denial is a `Denied` result; there is
+  no manifest. Grant introspection belongs to the V2 platform profile if it is
+  ever specified.
+- **OI-14 — `navigate` (rejected).** Routing is embedder-owned and is not an app
+  effect. The embedder may dispose and reinitialize the app; the UI core does not
+  know about routes.
 - **OI-15 — Undo/redo.** The app owns the value, so a host-local undo stack would
   diverge. V1 has no undo; an app that wants it models a history and uses effects.
 - **OI-16 — Text editing scope.** V1: caret, selection, copy/cut/paste, IME
@@ -371,8 +397,9 @@ mark the name in [naming.md](naming.md).
   host-side; an app event schema is later.
 - **OI-32 — Wire versions.** Accept exactly `1` in V1; a range (`1..=N`) arrives
   with the second wire version.
-- **OI-33 — Manifest caching.** Cache by artifact hash; `describe` is idempotent
-  and side-effect free. Re-describe only on a new artifact.
+- **OI-33 — Manifest caching.** There is no manifest in the UI core. If a V2
+  platform profile adds one, cache it by artifact hash and keep `describe`
+  idempotent.
 - **OI-44 — Artifact form.** V1 is component-only; the host hides whether `jco`
   or wasmtime is used. A plain module would be a second profile, not a fallback.
 - **OI-45 — Instances and fatal errors.** One app instance per screen; a host may
@@ -392,9 +419,9 @@ mark the name in [naming.md](naming.md).
 - **OI-51 — TUI clipboard.** Claim it only when OSC 52 is verified in the target
   terminal; otherwise `false` and the app falls back.
 - **OI-57 — ABI migration.** `taracea 0.0.1` and `@taracea/core 0.0.1` expose
-  `taracea:ui@1`. If the package becomes `taracea:app/...@1`, the constants in
-  Rust and npm change and a new version is required. `0.0.1` remains in registry
-  history; do not reuse it.
+  `taracea:ui@1`. The new component world is `taracea:app/component@1`; the
+  constants in Rust and npm change and a new version is required. `0.0.1` remains
+  in registry history; do not reuse it.
 
 ## P2 notes
 
@@ -425,8 +452,9 @@ mark the name in [naming.md](naming.md).
   before a platform that hosts third-party apps.
 - **OI-43 — Changelog.** Every accepted contract change gets an entry with the
   wire/ABI version and a migration note.
-- **OI-49 — Manifest integrity.** Signed artifacts are Phase 7; a manifest hash
-  or signature belongs there. V1 trusts the artifact source.
+- **OI-49 — Manifest integrity.** There is no manifest in the UI core. Signed
+  artifacts, hashes and bundle verification belong to the V2 platform profile;
+  V1 trusts the artifact source.
 - **OI-52 — Theme influence.** The app names semantics; the host owns density,
   contrast and colors. A high-contrast theme is a host token, not an app prop.
 - **OI-53 — Frame magic.** No magic in V1; the WIT list, the `Vec<u8>` or the file

@@ -1,18 +1,16 @@
 // The only surface of a Taracea app component.
 //
+// The component world is the contract: the host validates it at instantiation.
+// There is no manifest and no describe call in the UI core. Identity, grants,
+// signatures and routing belong to the embedder, not to this world.
+//
 // Everything semantic crosses as a versioned Taracea frame (see wire.md).
-// The WIT layer is deliberately tiny: it names the three calls and their
-// ownership, not the tree, events or effects. This keeps one contract for the
-// wasm component and the native link, and makes the boundary fuzzable.
+// The export names are still under TN.2 in the naming pass; the shape is one
+// init call and one call per event.
 
-package taracea:ui@1.0.0;
+package taracea:app@1.0.0;
 
-world app {
-    /// Returns an encoded manifest: name, version, ABI, requested capabilities
-    /// and operations. The host calls this once, before `init`, and validates
-    /// the result. A malformed manifest is fatal.
-    export describe: func() -> result<list<u8>, string>;
-
+world component {
     /// Starts an instance and returns the first update: an encoded tree plus
     /// effects. Called exactly once per instance.
     export init: func(context: list<u8>) -> result<list<u8>, string>;

@@ -25,9 +25,9 @@ expensive to reverse.
 
 The smallest end-to-end slice: a tree crosses a boundary and is validated.
 
-- WIT world `taracea:ui/app@1`: `describe`, `init` and `event`.
+- WIT world `taracea:app/component@1`: `init` and `event`.
 - `taracea-core`: tree, keys and actions, roles, state, events, effects, `App`.
-- `taracea-abi`: manifest, versioned wire codec, limits, decoder fuzzing.
+- `taracea-abi`: versioned wire codec, limits, decoder fuzzing.
 - `taracea-spec`: scripted app, golden trees and effects, no TTY.
 - A demo app that compiles to a wasm component.
 
@@ -79,11 +79,11 @@ and effects on web and TUI; parity suite green.
 **Exit:** the same app runs on all three hosts from the same artifact; shell
 integration tests pass.
 
-## Phase 6 — Effects, capabilities and limits
+## Phase 6 — Effects, host features and limits
 
 - Effects reach an operation through the embedder's broker.
 - Async results, timeouts and cancellation as events.
-- Capability negotiation and denial semantics.
+- Host-feature negotiation and degradation; no grant manifest in the core.
 - Fuel, memory, epoch and payload limits under fuzzing.
 
 **Exit:** a denied operation is explicit and auditable; an oversized tree or a
@@ -94,10 +94,11 @@ fuel-exhausted instance fails closed.
 - `cargo taracea new / dev / check / build / bundle`.
 - Hot reload as rebuild-and-reload.
 - Inspector: tree, boxes, events, effects, frame timeline.
-- Signed artifact and version checks in every host.
+- Version checks in every host; signed artifacts belong to the platform profile.
 
 **Exit:** a new project is created, built and run on three targets from one
-command; the signed artifact loads in all hosts.
+command; the versioned artifact loads in all hosts. Signing belongs to the
+platform profile.
 
 ## Phase 8 — After V1
 
@@ -107,6 +108,8 @@ command; the signed artifact loads in all hosts.
 - i18n and bidirectional text.
 - Dynamic component loading, if the need is proven.
 - Hot reload with state preservation.
+- Platform authority/capability profile (V2): manifest, grants, signatures and
+  routing, separate from `taracea:app/component@1`.
 
 ## Status
 

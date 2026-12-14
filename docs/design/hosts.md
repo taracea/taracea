@@ -14,7 +14,7 @@ For every primitive a host implements:
 - map platform input to normalized events;
 - own focus, scrolling, selection and IME composition;
 - execute effects and return results as events;
-- enforce capabilities and limits;
+- enforce host features and limits;
 - reject unknown kinds with an explicit error.
 
 The same scripted app runs against every host, and the host emits a trace of
@@ -25,7 +25,7 @@ primitive commands. The trace is compared in CI; drift is a diff.
 The first host, and the one that keeps the abstraction honest.
 
 - **Input**: `crossterm` events mapped to semantic events; portable key chords;
-  mouse only when the capability is enabled.
+  mouse only when the host feature is enabled.
 - **Output**: a cell renderer. `ratatui`'s buffer/backend may be reused, but
   Taracea owns widget semantics and snapping. Text is truncated with ellipsis;
   images degrade to alt text.
@@ -34,7 +34,7 @@ The first host, and the one that keeps the abstraction honest.
 - **Focus**: visible focus ring in cells; Tab order derived from the tree;
   the status line carries the active role and label.
 - **Clipboard**: OSC 52 where supported; otherwise an explicit unsupported
-  capability.
+  host feature.
 - **Screens**: alternate screen, raw mode and panic hook restore the terminal.
 - **Tests**: ANSI cell snapshots plus the shared trace.
 
@@ -106,10 +106,10 @@ thing:
 | Situation | Rule |
 | --- | --- |
 | Unknown kind | reject the tree; never ignore |
-| Image without image capability | render alt text or a placeholder |
-| Animation without animation capability | render the final state |
-| Hover/pointer without capability | do not emit the event |
-| Dialog without capability | inline the dialog content, or fail the effect |
+| Image without image support | render alt text or a placeholder |
+| Animation without animation support | render the final state |
+| Hover/pointer without the feature | do not emit the event |
+| Dialog without the feature | inline the dialog content, or fail the effect |
 | Text too wide | ellipsis; wrap only where allowed |
 | Interactive target smaller than a cell | grow to one cell |
 

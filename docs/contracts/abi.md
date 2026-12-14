@@ -1,12 +1,13 @@
 # ABI: app ↔ host
 
 This is the only boundary between untrusted app code and a trusted host. It has
-three calls, two trust modes and one versioned data contract.
+two calls, two trust modes and one versioned data contract.
 
 ## Artifact
 
-A Taracea app is a WebAssembly component whose world is `taracea:ui/app@1`, or
-the same Rust crate linked natively in embedded mode.
+A Taracea app is a WebAssembly component whose world is
+`taracea:app/component@1`, or the same Rust crate linked natively in embedded
+mode.
 
 ```text
 app/
@@ -15,18 +16,15 @@ app/
   app.wasm          # component, built by `cargo taracea build`
 ```
 
-The component exports exactly the three functions in
-[`taracea-ui.wit`](taracea-ui.wit):
+The component exports exactly the two functions in
+[`taracea-ui.wit`](taracea-ui.wit). The shape is fixed — one initial call and one
+call per event — while the export names are still under TN.2 in the naming pass:
 
 ```wit
-export describe: func() -> result<list<u8>, string>;
 export init: func(context: list<u8>) -> result<list<u8>, string>;
 export event: func(context: list<u8>, event: list<u8>) -> result<list<u8>, string>;
 ```
 
-- `describe` returns an encoded [`Manifest`](data.md#manifest). It has no side
-  effects and MAY be called more than once; hosts SHOULD cache it by artifact
-  hash.
 - `init` returns the first encoded `Update` (`tree`, `effects`). It is called
   exactly once per instance.
 - `event` receives the current [`Context`](data.md#context) and one encoded
@@ -34,6 +32,9 @@ export event: func(context: list<u8>, event: list<u8>) -> result<list<u8>, strin
 
 The bodies are bytes, not WIT records. [wire.md](wire.md) is normative for their
 spelling; [data.md](data.md) is normative for their meaning.
+
+The component world is the ABI identifier. The host validates the world and its
+version at instantiation; there is no second declaration in an app manifest.
 
 ## Why bytes and not typed WIT
 
@@ -61,9 +62,8 @@ an ADR.
 
 ```text
 load artifact
-  → validate component and package
+  → validate the component world and version
   → instantiate
-  → describe() → validate manifest → grant capabilities/operations
   → init(context) → mount tree, execute effects
   → event(context, event) → patch tree, execute effects
   → … until the host closes the app, or a fatal error unloads it
@@ -72,11 +72,10 @@ load artifact
 Rules:
 
 - The host MUST NOT call `event` before `init`.
-- The host MUST call at most one of `describe`, `init` or `event` at a time per
-  instance. An app instance is single-threaded; concurrency is one instance per
-  task.
-- The host MUST validate the manifest before `init`. Invalid name, version, ABI,
-  capabilities or operations are fatal.
+- The host MUST call at most one of `init` or `event` at a time per instance. An
+  app instance is single-threaded; concurrency is one instance per task.
+- The host MUST validate the component world `taracea:app/component@1` before
+  `init`. A different world, a different major or a malformed component is fatal.
 - The host MUST mount a tree only after validating it completely. A tree that
   fails validation is never partially rendered.
 - The host MAY drop an instance at any time. App state is not durable; durable
@@ -91,10 +90,30 @@ Rules:
 | Sandboxed | wasmtime, or the browser runtime | capability + limits + wasm sandbox | platforms, third-party apps |
 | Embedded | native link | process trust; data contract still enforced | first-party product builds |
 
-Both modes use the same manifest, context, events, updates, limits and
-validation. Embedded mode MAY skip the byte encoding and call the Rust `App`
-trait directly, but it MUST apply the same tree validation, limit checks and
-effect brokering. Isolation is the only difference; semantics are not.
+Both modes use the same context, events, updates, limits and validation. Embedded
+mode MAY skip the byte encoding and call the Rust `App` trait directly, but it
+MUST apply the same tree validation, limit checks and effect brokering. Isolation
+is the only difference; semantics are not.
+
+## Core vs platform
+
+The UI core ends at the component world, the tree, the events, the effects, the
+context and the limits. It does **not** own:
+
+- app identity, installation, update or version display;
+- capability or operation grants;
+- signatures, hashes or bundle verification;
+- routing or `navigate` between screens or apps.
+
+Those belong to the **embedder** — the platform or product that loads the app.
+The app is still untrusted: the host enforces limits and the embedder enforces
+its own policy. A platform profile with a manifest, grants and signed bundles is
+a V2 layer, separate from `taracea:app/component@1`; it is not part of this
+contract.
+
+An operation is reached through the embedder's broker. The core does not declare
+which operations an app may call; the broker decides and returns a `result`
+event. A denial is `Err { code: Denied }`, not a tree-level failure.
 
 ## Errors
 
@@ -141,30 +160,6 @@ bytes as a conformance test.
 - No pointer, handle or reference crosses the boundary. There is no shared
   mutable state.
 
-## Manifest and grants
-
-The manifest is the app's declaration for least privilege:
-
-```text
-manifest {
-  name, version, abi,
-  capabilities: requested host capabilities,
-  operations: requested operation names,
-}
-```
-
-The host validates it and grants a subset:
-
-- `Context.capabilities` contains the granted platform capabilities.
-- An operation that is not granted fails its `call` effect with
-  `denied`. The app MUST handle that result.
-- A capability that is not granted is not advertised in `Context`; effects that
-  need it fail or are dropped according to [data.md](data.md#effects).
-
-`describe` is part of the artifact, not a side-channel file: an app is
-self-describing, and a host cannot be tricked into running an app under a
-different manifest.
-
 ## Limits
 
 The host enforces, before decoding or instantiating:
@@ -187,17 +182,17 @@ ABI version. Exceeding a limit fails closed.
 
 The host checks, in order:
 
-1. the component package major is `taracea:ui@1`;
-2. `Manifest.abi` is `taracea:ui@1`;
-3. the frame `WIRE_VERSION` is one the host decodes;
-4. the manifest's requested capabilities and operations are known.
+1. the component world is `taracea:app/component@1`;
+2. the world's package major is `1`;
+3. the frame `WIRE_VERSION` is one the host decodes.
 
 Any mismatch is fatal before `init`. The host MUST NOT guess, coerce or partially
-support an unknown version.
+support an unknown version. The component type is authoritative; a separate
+manifest string is not part of the contract.
 
-`taracea:ui@1` is immutable. Additive changes are a new minor and a new wire
-version; a host advertises the minors it supports. Breaking changes are
-`taracea:ui@2`.
+`taracea:app/component@1` is immutable. Additive changes are a new minor and a
+new wire version; a host advertises the minors it supports. Breaking changes are
+`taracea:app/component@2`.
 
 ## Native link
 
@@ -205,18 +200,19 @@ The Rust face of the contract is:
 
 ```rust
 pub trait App: Sized {
-    fn describe() -> Manifest;
     fn init(context: &Context) -> Self;
-    fn event(&mut self, context: &Context, event: Event) -> Update;
+    fn view(&self, context: &Context) -> Element;
+    fn update(&mut self, event: Event, context: &Context) -> Effects;
 }
 ```
 
-The `taracea` facade generates the component exports from this trait and provides
-the same entry points for a native host. An embedded host MAY call the trait
-directly; if it does, it is still responsible for:
+The method names are under TN.4/TN.5 in the naming pass; the split is fixed. The
+`taracea` facade generates the component exports from this trait: the `event`
+export calls `update`, then `view`, and encodes the `Update`. A native host MAY
+call the trait directly; if it does, it is still responsible for:
 
 - validating every tree and effect with the same rules as the decoder;
-- enforcing the same limits and capability grants;
+- enforcing the same limits;
 - treating panics as fatal;
 - preserving the same event ordering and effect semantics.
 
@@ -224,17 +220,18 @@ The trait is an ergonomic face, not a weaker contract.
 
 ## Conformance checklist
 
-- [ ] `describe` before `init`; a malformed manifest is rejected.
-- [ ] `init` called exactly once; `event` before `init` is a host bug.
+- [ ] The component world is `taracea:app/component@1`; a different world or
+      major is rejected before `init`.
+- [ ] `init` is called exactly once; `event` before `init` is a host bug.
 - [ ] The same scripted sequence produces byte-identical updates twice.
 - [ ] Every frame is rejected before decode when it exceeds the frame limit.
-- [ ] Unknown package major, manifest ABI and wire version are rejected.
+- [ ] An unknown wire version is rejected.
 - [ ] A tree with an unknown kind, role, mask, cycle, orphan or duplicate key is
       rejected whole.
 - [ ] `err`, trap, fuel exhaustion and execution timeout unload the instance and
       leave no partial frame.
-- [ ] An ungranted operation yields `denied`; an ungranted capability is absent
-      from `Context`.
+- [ ] A denied operation returns `Err { code: Denied }`; it does not fail the
+      tree.
 - [ ] Embedded mode passes the same script and trace as sandboxed mode.
 - [ ] Input buffers are not retained across calls (fuzz under a moving
       allocator).

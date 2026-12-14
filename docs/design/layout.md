@@ -66,7 +66,7 @@ The host snaps the computed rectangles. The rules are part of the contract.
 | Image | rendered | placeholder + alt text |
 | Animation | interpolated | snapped per host frame |
 
-A terminal host that cannot honor a rule must report a degraded capability, not
+A terminal host that cannot honor a rule must report a degraded host feature, not
 silently clip.
 
 ## Parity
@@ -94,7 +94,7 @@ Text is the only part of layout that cannot be fully shared:
   no ligatures, no proportional fonts.
 - **Native desktop (later)**: `parley` for shaping, `skrifa` for fonts.
 
-Where the media cannot agree, the difference is documented as a capability. The
+Where the media cannot agree, the difference is documented as a host feature. The
 app should not depend on exact text width.
 
 ## What the app cannot do
@@ -104,7 +104,7 @@ app should not depend on exact text width.
 - Choose a font, a color or a pixel size.
 - Ask for a specific cell count.
 
-If a real need appears, it becomes an explicit capability with a measured cost,
+If a real need appears, it becomes an explicit host feature with a measured cost,
 not an escape hatch in the builder.
 
 ## Why not CSS

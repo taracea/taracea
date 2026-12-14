@@ -8,7 +8,7 @@ contract for terminal, web, desktop and headless.
 
 | Area | The host owns |
 | --- | --- |
-| artifact | load, validate, instantiate, grant, unload |
+| artifact | load, validate, instantiate, unload |
 | geometry | call [layout.md](layout.md), snap, store rects |
 | widgets | create, update, move, remove, paint |
 | input | normalize platform input, serialize calls, target resolution |
@@ -17,7 +17,7 @@ contract for terminal, web, desktop and headless.
 | text editing | caret, selection, composition, clipboard |
 | theme | resolve semantic tokens, color profiles |
 | accessibility | derive the a11y tree from roles, labels and state |
-| effects | broker, capability check, timeout, result events |
+| effects | broker, host-feature check, timeout, result events |
 | limits | frame, tree, effect, runtime and concurrency budgets |
 | diagnostics | trace, errors, inspector data |
 
@@ -27,7 +27,7 @@ The host MUST NOT:
 - patch a tree before validating it;
 - render a partial tree after an error;
 - synthesize events the platform did not produce;
-- hide a failed capability.
+- hide a failed host feature.
 
 ## Command trace
 
@@ -129,7 +129,7 @@ Activation:
 
 Pointer:
 
-- Emitted only with the `pointer` capability.
+- Emitted only with the `pointer` feature.
 - `enter`/`leave`/`move` with viewport logical coordinates.
 - A primary click on an actionable node is a `press`, not a separate down/up
   pair in V1.
@@ -138,7 +138,7 @@ Pointer:
 
 Context:
 
-- A viewport, scale, theme, capability, color, cell or reduced-motion change
+- A viewport, scale, theme, host-feature, color, cell or reduced-motion change
   emits one `context` event with the new context.
 - The host MAY coalesce rapid changes but MUST deliver the final state.
 - The host SHOULD lay out the current tree at the new viewport as an interim
@@ -207,7 +207,7 @@ The app owns the value; the host owns the editing session.
   V1 inputs are single-line.
 - The host clamps the caret when the app returns a shorter value.
 - The host implements select-all, copy, cut and paste with the platform
-  clipboard, subject to the `clipboard` capability.
+  clipboard, subject to the `clipboard` feature.
 - Undo/redo is not part of V1: the value lives in the app, and a host-local undo
   stack would diverge from app state. This is an open item.
 - Web/desktop use a hidden input or textarea for IME and composition; the DOM
@@ -250,29 +250,28 @@ Effects run after the new tree is mounted and laid out:
 3. compute layout and snap;
 4. apply immediate effects: `focus`, `scroll_to`, `notify`, `clipboard`;
 5. paint;
-6. start asynchronous effects: `call`, `dialog`, `schedule`;
-7. apply `navigate` (the app may be unloaded).
+6. start asynchronous effects: `call`, `dialog`, `schedule`.
 
 | Effect | Host behavior |
 | --- | --- |
-| `call` | check the manifest grant, ask the broker, enforce a timeout, deliver one result |
+| `call` | ask the embedder's broker, enforce a timeout, deliver one result |
 | `focus` | focus after mount; missing/disabled target is a diagnostic |
 | `scroll_to` | scroll the nearest container; no result |
 | `notify` | transient host message; may be dropped under pressure |
-| `clipboard` | write text if granted; otherwise diagnostic |
-| `dialog` | host modal if granted; otherwise `Err(NotSupported)` |
+| `clipboard` | write text if the host feature exists; otherwise diagnostic |
+| `dialog` | host modal if the feature exists; otherwise `Err(NotSupported)` |
 | `schedule` | timer; deliver one result after the delay |
-| `navigate` | embedder router; no result; the app may be dropped |
 
 Broker rules:
 
 - The host never proxies arbitrary HTTP and never invents operations.
-- An operation not in the manifest is `Denied`; an unknown operation is
+- The embedder decides which operations an app may call; the UI core has no
+  manifest and no grants. A denial is `Denied`; an unknown operation is
   `NotFound`.
 - A call timeout is `Err(Timeout)`; unloading the app cancels pending calls and
   drops their results.
 - The host limits concurrent calls per app; excess calls queue or fail.
-- The host logs the app name, operation and request id with every denial,
+- The host logs the instance, operation and request id with every denial,
   timeout and failure.
 
 ## Accessibility
@@ -301,9 +300,9 @@ Rules:
 - A host that claims `screen_reader` MUST expose the semantic tree, not a
   separate hand-built one.
 
-## Capabilities and degradation
+## Host features and degradation
 
-| Capability | Web | Desktop | TUI |
+| Feature | Web | Desktop | TUI |
 | --- | --- | --- | --- |
 | `hover` | yes | yes | no |
 | `pointer` | yes | yes | no |
@@ -324,11 +323,11 @@ Degradation rules:
 | unknown kind | reject the tree; never ignore |
 | image without `images` | alt text or placeholder |
 | animation without `animation` | render the final state |
-| hover/pointer without capability | do not emit the event |
+| hover/pointer without the feature | do not emit the event |
 | dialog without `dialogs` | `Err(NotSupported)`; do not silently inline |
 | text too wide | ellipsis; wrap only where allowed |
 | interactive target smaller than a cell | grow to one cell |
-| clipboard without capability | diagnostic; the app should have checked |
+| clipboard without the feature | diagnostic; the app should have checked |
 
 Silent degradation is a conformance failure.
 
@@ -352,12 +351,14 @@ Silent degradation is a conformance failure.
 - [ ] Tab order is pre-order, wraps, and skips disabled subtrees.
 - [ ] Text editing commits `change`, submits on `Enter`, and never leaks
       composition.
-- [ ] Pointer events appear only with the capability.
-- [ ] `context` is delivered for every viewport/scale/theme/capability change.
+- [ ] Pointer events appear only with the feature.
+- [ ] `context` is delivered for every viewport/scale/theme/host-feature change.
 - [ ] `scroll` state survives a keyed update and clamps on shrink.
 - [ ] Every effect produces at most one result; failures are explicit or
       diagnostic.
 - [ ] Denied and unsupported effects are explicit and auditable.
+- [ ] A denied operation returns an error result; there is no grant manifest in
+      the UI core.
 - [ ] ARIA/status-line output matches roles, labels and state.
 - [ ] Unknown kinds, bad trees and oversized frames fail closed.
 - [ ] The terminal snap never produces a zero-size interactive target.
@@ -376,3 +377,5 @@ Silent degradation is a conformance failure.
 - Native GPU host: `vello` + `parley` + `accesskit`, behind an ADR.
 - A native menu/tray event schema; V1 keeps them host-side.
 - Paste size limits and clipboard sandboxing.
+- Platform authority, operation grants and signatures: V2 platform profile,
+  outside `taracea:app/component@1`.

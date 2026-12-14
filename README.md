@@ -11,6 +11,9 @@ interface rendered as terminal cells, desktop windows and browser documents.
 > Status: `0.0.1` — name-holding release. It publishes the ABI identifier and
 > the version. The framework starts landing in `0.1.0`; the three hosts arrive
 > through `0.4.0`.
+>
+> The published `0.0.1` still reports the historical `taracea:ui@1`; the next
+> release moves to `taracea:app/component@1`.
 
 ## Why
 

@@ -1,7 +1,7 @@
 # The contract
 
-The app and the host meet on one immutable interface: `taracea:ui@1`. The app is
-data; the host is the interpreter.
+The app and the host meet on one immutable interface:
+`taracea:app/component@1`. The app is data; the host is the interpreter.
 
 This page is the overview. The normative definitions live in
 [`docs/contracts/`](../contracts/README.md): [ABI](../contracts/abi.md),
@@ -19,9 +19,10 @@ ui/
   app.wasm        # built artifact
 ```
 
-The host loads the component, calls `describe()` for the manifest, then
-`init(context)` for the first tree, then `event(context, event)` for every
-normalized input. Each call returns a `tree` plus `effects`.
+The host validates the component world, then calls `init(context)` for the first
+tree and `event(context, event)` for every normalized input. Each call returns a
+`tree` plus `effects`. There is no manifest in the UI core: identity, grants and
+signatures belong to the embedder.
 
 Two runtime modes share the contract:
 
@@ -58,8 +59,9 @@ margins or platform handles.
 
 Events are normalized (`press`, `change`, `submit`, `focus`, `blur`, `key`,
 `pointer`, `context`, `result`). Effects are requests (`call`, `focus`,
-`scroll_to`, `notify`, `clipboard`, `dialog`, `schedule`, `navigate`). Every
-asynchronous effect answers with a `result` event correlated by a request id.
+`scroll_to`, `notify`, `clipboard`, `dialog`, `schedule`). Every asynchronous
+effect answers with a `result` event correlated by a request id. Routing is
+embedder-owned and is not an app effect.
 
 ## One geometry
 
@@ -77,7 +79,7 @@ cost is a positioned DOM mirror on the web and explicit text/IME/selection work;
 | Document | Settles |
 | --- | --- |
 | [contracts/abi.md](../contracts/abi.md) | lifecycle, WIT surface, trust, errors, versions |
-| [contracts/data.md](../contracts/data.md) | context, manifest, tree, events, effects, limits |
+| [contracts/data.md](../contracts/data.md) | context, tree, events, effects, host features, limits |
 | [contracts/wire.md](../contracts/wire.md) | framing, tags, canonical bytes, error taxonomy |
 | [contracts/layout.md](../contracts/layout.md) | metrics, style derivation, text lines, snapping |
 | [contracts/host.md](../contracts/host.md) | trace, diff, input, focus, scroll, effects, a11y |
@@ -89,6 +91,6 @@ When this page and a contract disagree, the contract wins.
 - Unknown kinds, roles, tags or masks fail closed; no partial tree is rendered.
 - The host owns focus, scrolling, selection, IME, theme and accessibility.
 - The app never blocks: time, I/O and randomness are effects.
-- `taracea:ui@1` is immutable; additive changes are a new minor, breaking changes
-  a new major.
+- `taracea:app/component@1` is immutable; additive changes are a new minor,
+  breaking changes a new major.
 - Drift is a failing test: one scripted app, one command trace, three hosts.

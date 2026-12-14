@@ -19,7 +19,7 @@ u8    message_kind
 | `context` | `1` | context | host → app (`init`) |
 | `event` | `2` | context + event | host → app (`event`) |
 | `update` | `3` | tree + effects | app → host |
-| `manifest` | `4` | manifest | app → host (`describe`) |
+| `4` | reserved | — | no manifest in the UI core |
 
 The frame length is supplied by the transport (the WIT `list<u8>` length, a
 `Vec<u8>` in native link, or a file length). A frame has no trailing bytes: after
@@ -251,7 +251,7 @@ effect:
 | `clipboard` | `4` | `string text` |
 | `dialog` | `5` | `u32 request`, `u8 dialog_kind`, fields |
 | `schedule` | `6` | `u32 request`, `u64 after_ms` |
-| `navigate` | `7` | `string route` |
+| `7` | reserved | routing is embedder-owned |
 
 Scroll align: `0` start, `1` center, `2` end, `3` nearest.
 
@@ -263,21 +263,6 @@ Dialog kinds and fields:
 | `message` | `1` | `string title`, `string message` |
 | `open_file` | `2` | `string title`, `u32 filter_count`, `string` filters |
 | `save_file` | `3` | `string title`, `string suggested_name` |
-
-## Manifest
-
-```text
-manifest:
-  string name
-  string version
-  string abi
-  u32    capabilities
-  u32    operation_count
-  string operation * operation_count
-```
-
-Operations are unique and sorted by the encoder. The decoder rejects duplicates
-and an unsorted list, so the manifest has one spelling.
 
 ## Limits and validation
 
@@ -292,7 +277,6 @@ The decoder enforces, before trusting a value:
 | string length > `max_string` or remaining frame | `Limit("string")` |
 | bytes length > remaining frame | `Truncated` |
 | `effect_count > max_effects` | `Limit("effects")` |
-| `operation_count > max_operations` | `Limit("operations")` |
 | list count > remaining frame | `Truncated` |
 | unknown enum tag | `InvalidTag { of, tag }` |
 | unknown mask bit | `InvalidMask { of, bits }` |

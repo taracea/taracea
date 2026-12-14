@@ -4,7 +4,7 @@ A guided pass over the whole plan: the design, the ADRs, the five contracts, the
 roadmap, the risks and the operations. Read it in order; each stop has one
 question and one decision.
 
-**Status:** draft for review · 2026-12-14 · target: `taracea:ui@1`
+**Status:** draft for review · 2026-12-14 · target: `taracea:app/component@1`
 
 ## How to use this tour
 
@@ -89,34 +89,36 @@ are not. The `view` conflict — the app method `App::view()` vs the container k
 | --- | --- | --- | --- | --- | --- |
 | TN.1 | ABI package | `taracea:app@1` | Is `app` the right package, or should it be `ui`/`runtime`? | OI-55, OI-56 | C · 2026-12-14: package `taracea:app@1` |
 | TN.1b | ABI world | `component` | If the package is `app`, is the world `app`, `guest`, `component` or `ui`? | OI-55, OI-57 | C · 2026-12-14: world `component` |
-| TN.1c | ABI identifier | `taracea:app/component@1` | Is the manifest/ABI constant the full world, or only the package `taracea:app@1`? | OI-55, OI-57 | A / C / D |
-| TN.2 | Exports | `describe`, `init`, `event` | Are these the three verbs, or `manifest`/`start`/`dispatch`? | OI-55 | A / C / D |
+| TN.1c | ABI identifier | `taracea:app/component@1` | Is the component world the canonical identifier, or a manifest string? | OI-55, OI-57 | A · 2026-12-14: component type authoritative |
+| TN.2 | Exports | `init`, `event` | Are these the two verbs, or `start`/`dispatch`? | OI-55 | A / C / D |
 | TN.3 | Artifact and files | `app.wasm`, `app/`, `taracea-ui.wit` | Do the build artifact and source layout have the right names? | OI-55 | A / C / D |
 | TN.4 | Core types | `App`, `Context`, `Manifest`, `Update`, `Tree`, `Node`, `Props`, `Kind`, `Role`, `Element` | Is the `view` method vs `view` kind conflict fixed, and are the types named for what they are? | OI-55 | A / C / D |
-| TN.5 | Events and effects | `press`, `change`, `submit`, `key`, `context`, `result`; `call`, `focus`, `scroll_to`, `notify`, `clipboard`, `dialog`, `schedule`, `navigate` | Do the verbs describe the semantic action, not the platform? | OI-55 | A / C / D |
+| TN.5 | Events and effects | `press`, `change`, `submit`, `key`, `context`, `result`; `call`, `focus`, `scroll_to`, `notify`, `clipboard`, `dialog`, `schedule` | Do the verbs describe the semantic action, not the platform? | OI-55 | A / C / D |
 | TN.6 | Kinds, roles, props | `text-input` vs `textbox`, `tabs` vs `tablist`, `action`, `label`, `value`, `overflow` | Do kind and role names agree, and is `action` the right word for intent? | OI-55 | A / C / D |
 | TN.7 | Crates, hosts, CLI | `taracea-core`, `-layout`, `-abi`, `-spec`, `-host-*`; `new/dev/check/build/bundle` | Is `-abi` or `-wire` right, and is `-spec` the conformance kit? | OI-55 | A / C / D |
 | TN.8 | Builder methods | `Element::new/role/text/label/grow/padding/gap/child/build` | Is the builder fluent and unambiguous without abbreviations? | OI-55 | A / C / D |
-| TN.9 | Wire vocabulary | `context`, `event`, `update`, `manifest`; `WIRE_VERSION`; JSON names | Do the wire and JSON names match the Rust names exactly? | OI-55 | A / C / D |
+| TN.9 | Wire vocabulary | `context`, `event`, `update`; `WIRE_VERSION`; JSON names | Do the wire and JSON names match the Rust names exactly? | OI-55 | A / C / D |
 
 ---
 
 ## Part 3 — ABI: app ↔ host
 
-**What this part decides.** The exact surface a host can rely on: three calls, a
-manifest, two trust modes and a fatal-error policy. If this is wrong, every host
-and every app changes.
+**What this part decides.** The exact surface a host can rely on: two calls, two
+trust modes and a fatal-error policy. The core stops at the component world; the
+manifest, grants, signatures and routing belong to the embedder. If this is wrong,
+every host and every app changes.
 
 | # | Stop | What the plan says | Question to answer | OI | Decision |
 | --- | --- | --- | --- | --- | --- |
-| T3.1 | Artifact | A component world `taracea:ui/app@1`; `app.wasm` built by the tool. | Is a component the artifact, or do you want a plain wasm module fallback? | OI-44 | A · 2026-12-14 · names → TN.1–TN.3 |
-| T3.2 | WIT surface | `describe`, `init(context)`, `event(context, event)`; all payloads are `list<u8>`. | Is three calls enough, or does `describe` belong outside the component? | OI-11 | A / C / D |
+| T3.0 | Core vs platform | UI core: world validation, tree, events, effects, limits. Embedder: identity, grants, signatures, routing. | Is the manifest/describe/grants/signatures part of Taracea or the embedder? | OI-58 | A · 2026-12-14: core minimum; platform V2 |
+| T3.1 | Artifact | A component world `taracea:app/component@1`; `app.wasm` built by the tool. | Is a component the artifact, or do you want a plain wasm module fallback? | OI-44 | A · 2026-12-14 · names → TN.1–TN.3 |
+| T3.2 | WIT surface | `init(context)`, `event(context, event)`; all payloads are `list<u8>`. | Are two calls enough for the UI contract? | OI-55 | A / C / D |
 | T3.3 | Bytes vs typed WIT | Versioned bytes behind a minimal WIT shim; one contract for wasm and native link. | Accept the manual codec for one contract, or prefer typed WIT and generated bindings? | OI-04 | A / C / D |
-| T3.4 | Lifecycle | Describe → validate manifest → grant → init → event…; one call at a time. | Is a single app instance per screen enough, or do you need concurrent instances per host? | OI-45 | A / C / D |
+| T3.4 | Lifecycle | Validate component world → instantiate → init → event…; one call at a time. | Is a single app instance per screen enough, or do you need concurrent instances per host? | OI-45 | A / C / D |
 | T3.5 | Trust modes | Sandboxed wasm and embedded native link; same validation and effect broker. | Does embedded mode need the byte codec, or is the Rust trait enough if it validates identically? | OI-02 | A / C / D |
 | T3.6 | Errors | `err`, trap, fuel, memory and timeout are fatal; effect failures are results. | Is unloading on the first app error too strict, or the right fail-closed policy? | OI-45 | A / C / D |
 | T3.7 | Determinism and ownership | No clock, RNG or I/O; no retained input buffers; no re-entry. | Is byte-identical replay a requirement for V1, or only for the conformance kit? | OI-40 | A / C / D |
-| T3.8 | Manifest and grants | App declares capabilities and operations; host grants a subset; `Context` shows granted capabilities. | Does the app need to know granted operations up front, or is `Denied` on call enough? | OI-11, OI-13 | A / C / D |
+| T3.8 | Manifest and grants | Removed from the core; embedder owns identity, grants, signatures and routing. | Should any of this return as a V2 platform profile? | OI-11, OI-13 | A · 2026-12-14: outside core; V2 |
 | T3.9 | Limits and versions | Frame 1 MiB, 4096 nodes, depth 64, 64 KiB strings; exact wire version 1. | Are these the right V1 defaults, and is exact-version negotiation enough? | OI-32 | A / C / D |
 | T3.10 | Native link | Same Rust `App` trait; the host still validates trees, limits and effects. | Accept that native link is a trust-mode change, not a semantics change? | OI-02 | A / C / D |
 | T3.11 | Conformance checklist | Lifecycle, determinism, limits, unknown tags, traps, grants, native equivalence. | Is anything missing before this becomes the acceptance suite for every host? | — | A / C / D |
@@ -132,7 +134,7 @@ written against these types.
 | --- | --- | --- | --- | --- | --- |
 | T4.1 | Conventions | Logical units; frame-local `NodeId`; stable `key`; app `action`; UTF-8; ordered children. | Are logical units and a single `f32` box model enough for terminals and retina displays? | — | A / C / D |
 | T4.2 | Context | Platform, viewport, scale, theme, granted capabilities, color profile, cell metrics, reduced motion. | Is anything missing for a real systems tool (locale, contrast, input mode)? | OI-06, OI-46 | A / C / D |
-| T4.3 | Manifest | Name, semver, ABI, requested capabilities, sorted operations. | Is the app version enough, or do you want a content hash/signature in the manifest? | OI-11, OI-49 | A / C / D |
+| T4.3 | Manifest | Removed from the core; the component world is the contract. | Should identity/version/signatures live only in the embedder? | OI-11, OI-49 | A · 2026-12-14: removed |
 | T4.4 | Tree structure | Flat, pre-order, one root, ordered children, validated whole. | Is a flat table the right shape, or do you want a recursive builder at the ABI? | — | A / C / D |
 | T4.5 | Identity | `key` for host state; `action` for app intent; ids are frame-local. | Accept the two-identity model? It is the cost of stable focus and event intent. | OI-05 | A / C / D |
 | T4.6 | Kinds | view, row, column, spacer, text, heading, button, text-input, table, tabs. | Is this the right V1 primitive set, or is a `panel`/`scroll` kind needed first? | — | A / C / D |
@@ -140,9 +142,9 @@ written against these types.
 | T4.8 | Props | Text/value/label/action; grow/shrink/basis; padding/gap; align/justify/wrap; min/max; disabled/focusable/autofocus; overflow. | Is this the full V1 prop set, and is one struct the right schema? | OI-09, OI-10 | A / C / D |
 | T4.9 | Events | press, change, submit, focus, blur, key, pointer, context, result; typed payload. | Does the event set cover real tools (selection, scroll, dialog, command palette)? | OI-07, OI-47 | A / C / D |
 | T4.10 | Key chords and pointer | Structured keys with ctrl/alt/shift/meta; enter/leave/move only. | Is hover/move enough for V1, or is drag/selection needed? | OI-47 | A / C / D |
-| T4.11 | Effects | call, focus, scroll_to, notify, clipboard, dialog, schedule, navigate. | Are these the right requests, and should `navigate` stay in the app ABI? | OI-12, OI-14 | A / C / D |
+| T4.11 | Effects | call, focus, scroll_to, notify, clipboard, dialog, schedule. | Are these the right requests, with routing outside the app? | OI-12, OI-14 | A / C / D |
 | T4.12 | Requests and outcomes | App-assigned `u32` request ids; Ok/Err; typed dialogs; opaque call bytes. | Is opaque bytes right for operations, or should `call` carry a typed payload too? | OI-48 | A / C / D |
-| T4.13 | Capabilities | hover, pointer, images, animation, clipboard, dialogs, native menus, tray, DnD, deep links, screen reader. | Is the capability list complete for V1, and is "maybe" for TUI clipboard acceptable? | OI-46, OI-51 | A / C / D |
+| T4.13 | Host features | hover, pointer, images, animation, clipboard, dialogs, native menus, tray, DnD, deep links, screen reader. | Is the host-feature list complete for V1, and is "maybe" for TUI clipboard acceptable? | OI-46, OI-51 | A / C / D |
 | T4.14 | Limits and compatibility | Frame/node/depth/string/effect limits; closed sets; additive minors; no tag reuse. | Are the limits and the minor-version rules strict enough to fail closed without freezing progress? | OI-32 | A / C / D |
 
 ---
@@ -158,7 +160,7 @@ same bytes and reject the same garbage.
 | T5.2 | Primitives and canonical rules | LEB128, finite `f32`, length-prefixed UTF-8, option tags, closed enum tags. | Are minimal varints and canonical floats worth the decoder strictness? | — | A / C / D |
 | T5.3 | Context and event | Fixed field order; event payload depends on kind; key/pointer/outcome encodings. | Is a kind-dependent payload clear enough for independent decoders? | — | A / C / D |
 | T5.4 | Update, tree and state | Node table, pre-order, key presence, state bits, props mask, children. | Is encoding the redundant node id worth the validation, or should it be implicit? | — | A / C / D |
-| T5.5 | Props, effects and manifest | Props bits 0–19; eight effects; typed dialogs; sorted manifest. | Is the presence mask the right trade-off versus fixed fields? | OI-10 | A / C / D |
+| T5.5 | Props and effects | Props bits 0–19; seven effects; typed dialogs. | Is the presence mask the right trade-off versus fixed fields? | OI-10 | A / C / D |
 | T5.6 | Limits and errors | Checked lengths before allocation; ten error variants; no partial decode. | Does the error taxonomy give a host enough to diagnose a bad artifact? | — | A / C / D |
 | T5.7 | Versioning and vectors | Tags never reused; exact version 1; one smoke vector; suite owns the rest. | Is exact-version matching acceptable for V1, or do you want a supported range now? | OI-32 | A / C / D |
 
@@ -197,9 +199,9 @@ input, focus, scrolling, theme, effects and accessibility.
 | T7.6 | Scrolling | `overflow`; table defaults to scroll; host offsets; `scroll_to`; overlay scrollbars. | Is host-owned scrolling enough without `visible_range`, wheel and keyboard details? | OI-09, OI-19, OI-20, OI-21 | A / C / D |
 | T7.7 | Text editing and IME | App owns value; host owns caret, selection, composition and clipboard. | Is V1 editing (selection + clipboard, no undo/password) enough for a file browser? | OI-15, OI-16, OI-28, OI-29 | A / C / D |
 | T7.8 | Theme | Ten semantic tokens; host resolves light/dark/terminal and color depth. | Is the token set enough, and should the app ever influence density or contrast? | OI-52 | A / C / D |
-| T7.9 | Effects | Immediate effects before paint; async after; broker, grants, timeouts, diagnostics. | Is the effect order and failure policy what you want for dialogs and long operations? | OI-12, OI-13, OI-14 | A / C / D |
+| T7.9 | Effects | Immediate effects before paint; async after; broker, timeout, diagnostics. | Is the effect order and failure policy what you want for dialogs and long operations? | OI-12, OI-13 | A / C / D |
 | T7.10 | Accessibility | Roles, labels, state; ARIA on web/desktop; status line on TUI. | Is role/label/state plus a TUI status line a credible V1 accessibility story? | OI-17, OI-18 | A / C / D |
-| T7.11 | Capabilities and degradation | Explicit matrix; unknown kind rejects; no silent fallback. | Are the degradation rules strict enough, and is TUI clipboard "maybe" honest? | OI-51 | A / C / D |
+| T7.11 | Host features and degradation | Explicit matrix; unknown kind rejects; no silent fallback. | Are the degradation rules strict enough, and is TUI clipboard "maybe" honest? | OI-51 | A / C / D |
 | T7.12 | Performance and conformance | 200×60 TUI in one pass; 4096 nodes; keyed diff; host checklist. | Are the budgets realistic for the systems tools you have in mind? | — | A / C / D |
 
 ---
@@ -212,7 +214,7 @@ phase. The phases are gated by exit criteria, not dates.
 | # | Stop | What the plan says | Question to answer | OI | Decision |
 | --- | --- | --- | --- | --- | --- |
 | T8.1 | Phase 0 — Decide | Design, contracts, ADRs and namespaces accepted. | Is anything besides the P0 register missing before code starts? | — | A / C / D |
-| T8.2 | Phase 1 — Contract and headless | WIT, core, ABI, spec, demo; golden trees and effects; fail closed. | Is the manifest part of Phase 1, or should it wait for Phase 6? | OI-11 | A / C / D |
+| T8.2 | Phase 1 — Contract and headless | WIT, core, ABI, spec, demo; golden trees and effects; fail closed. | Is the core/platform boundary part of Phase 1, or a later profile? | OI-58 | A / C / D |
 | T8.3 | Phase 2 — Shared layout | Taffy, shaped metrics, pixel/cell snap, golden geometry; dirty subtrees optional. | Is full recompute acceptable for V1, with dirty subtrees later? | OI-08, OI-24 | A / C / D |
 | T8.4 | Phase 3 — Terminal host | Cell renderer, focus, tables/tabs, color profiles, ANSI snapshots. | Is the file browser the right first proof, and are borders required here? | OI-22 | A / C / D |
 | T8.5 | Phase 4 — Web host | DOM mirror, ARIA, IME, Playwright, axe, worker mode. | Is the same artifact on web and TUI the right exit, or is a web-first app needed? | — | A / C / D |
@@ -269,7 +271,7 @@ not architecture, but they can block the plan.
 
 ## Suggested order
 
-1. **P0 first.** T2.1–T2.3, TN.1–TN.9, T3.3, T3.8, T4.2, T4.5, T4.8, T4.9,
+1. **P0 first.** T2.1–T2.3, TN.1–TN.9, T3.0, T3.3, T4.2, T4.5, T4.8, T4.9,
    T4.11, T6.2 and T7.6 are the decisions that block Phase 1. Accepting them as a
    block is the fastest path; changing one may cascade.
 2. **P1 next.** The first host and the V1 definition require T6.7, T7.3–T7.7 and
