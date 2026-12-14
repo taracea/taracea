@@ -73,6 +73,8 @@ struct Server {
 
 #[derive(Deserialize)]
 struct CallBody {
+    #[serde(default)]
+    request: u32,
     op: String,
     #[serde(default)]
     params: Vec<u8>,
@@ -128,7 +130,7 @@ fn route(server: &Arc<Server>, request: &Request) -> Result<(u16, &'static str, 
             let body: CallBody = serde_json::from_slice(&request.body)
                 .map_err(|error| format!("call json: {error}"))?;
             let outcome = server.broker.call(&CallRequest {
-                request: 0,
+                request: body.request,
                 op: body.op,
                 params: body.params,
             });
@@ -150,6 +152,14 @@ fn route(server: &Arc<Server>, request: &Request) -> Result<(u16, &'static str, 
                 200,
                 "application/json",
                 serde_json::to_vec(&value).map_err(|error| error.to_string())?,
+            ))
+        }
+        ("GET", "/api/audit") => {
+            let audit = server.broker.audit();
+            Ok((
+                200,
+                "application/json",
+                serde_json::to_vec(&audit).map_err(|error| error.to_string())?,
             ))
         }
         _ => Ok(not_found()),

@@ -26,8 +26,9 @@ cargo run -p taracea-demo-host --bin taracea-files-web -- /path/to/dir
 
 The generated bindings live in `apps/demo-host/web/generated` and are ignored by
 git. The server only serves them and exposes `POST /api/call` for the demo
-`fs.list` broker. `TARACEA_WEB_ADDR` and `TARACEA_WEB_GENERATED` override the
-address and the generated directory.
+`fs.list` broker; `GET /api/audit` returns the broker's recent calls.
+`TARACEA_WEB_ADDR` and `TARACEA_WEB_GENERATED` override the address and the
+generated directory.
 
 `bun scripts/smoke-web.mjs` exercises the transpiled app and host without a
 browser: mount, refresh, navigate and filter through the same event loop the

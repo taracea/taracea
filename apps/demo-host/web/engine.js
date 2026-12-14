@@ -35,6 +35,7 @@ export function createEngine() {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
+          request: call.request,
           op: call.op,
           params: Array.from(call.params),
         }),

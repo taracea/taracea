@@ -4,9 +4,12 @@
 //! directory it refuses to leave. It is embedder code, not framework code:
 //! operation names, payload schemas and grants never enter `taracea-core`.
 
+use std::collections::VecDeque;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
+use serde::Serialize;
 use serde_json::{Value, json};
 use taracea_core::prelude::*;
 use taracea_host_core::Broker;
@@ -17,10 +20,37 @@ pub const MAX_ENTRIES: usize = 4096;
 /// Maximum accepted parameter payload.
 pub const MAX_PARAMS: usize = 64 * 1024;
 
+/// Maximum audit entries kept in memory.
+pub const MAX_AUDIT: usize = 256;
+
+/// One broker call as seen by the operator.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize)]
+pub struct AuditEntry {
+    /// Correlation id sent by the app.
+    pub request: u32,
+    /// Operation name.
+    pub op: String,
+    /// Parameter bytes received.
+    pub params: usize,
+    /// Result payload bytes; zero on failure.
+    pub payload: usize,
+    /// Stable error code, or `None` when the call succeeded.
+    pub code: Option<&'static str>,
+}
+
+impl AuditEntry {
+    /// Whether the call was refused or failed.
+    #[must_use]
+    pub const fn failed(&self) -> bool {
+        self.code.is_some()
+    }
+}
+
 /// A filesystem broker rooted at one directory.
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub struct FilesBroker {
     root: PathBuf,
+    audit: Mutex<VecDeque<AuditEntry>>,
 }
 
 impl FilesBroker {
@@ -38,13 +68,56 @@ impl FilesBroker {
                 "broker root is not a directory",
             ));
         }
-        Ok(Self { root })
+        Ok(Self {
+            root,
+            audit: Mutex::new(VecDeque::new()),
+        })
     }
 
     /// The canonical root the broker cannot leave.
     #[must_use]
     pub fn root(&self) -> &Path {
         &self.root
+    }
+
+    /// The recorded calls, oldest first.
+    ///
+    /// The trail is bounded to [`MAX_AUDIT`] entries; old calls are dropped.
+    #[must_use]
+    pub fn audit(&self) -> Vec<AuditEntry> {
+        self.audit
+            .lock()
+            .map(|audit| audit.iter().cloned().collect())
+            .unwrap_or_default()
+    }
+
+    /// Drops the recorded calls.
+    pub fn clear_audit(&self) {
+        if let Ok(mut audit) = self.audit.lock() {
+            audit.clear();
+        }
+    }
+
+    fn record(&self, request: &CallRequest, outcome: &Outcome) {
+        let entry = AuditEntry {
+            request: request.request,
+            op: request.op.clone(),
+            params: request.params.len(),
+            payload: match outcome {
+                Outcome::Ok(payload) => payload.len(),
+                Outcome::Err { .. } => 0,
+            },
+            code: match outcome {
+                Outcome::Ok(_) => None,
+                Outcome::Err { code, .. } => Some(code.as_str()),
+            },
+        };
+        if let Ok(mut audit) = self.audit.lock() {
+            if audit.len() >= MAX_AUDIT {
+                audit.pop_front();
+            }
+            audit.push_back(entry);
+        }
     }
 
     fn list(&self, params: &[u8]) -> Outcome {
@@ -152,13 +225,15 @@ impl FilesBroker {
 
 impl Broker for FilesBroker {
     fn call(&self, request: &CallRequest) -> Outcome {
-        match request.op.as_str() {
+        let outcome = match request.op.as_str() {
             "fs.list" => self.list(&request.params),
             _ => Outcome::error(
                 ErrorCode::NotFound,
                 format!("unknown operation: {}", request.op),
             ),
-        }
+        };
+        self.record(request, &outcome);
+        outcome
     }
 }
 
@@ -278,5 +353,76 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    #[test]
+    fn calls_are_audited_with_their_outcome() {
+        let dir = TempDir::new();
+        std::fs::write(dir.0.join("a.txt"), b"a").unwrap();
+        let broker = FilesBroker::new(&dir.0).unwrap();
+        let value = payload(broker.call(&request("fs.list", json!({"path":"."}))));
+
+        let audit = broker.audit();
+        assert_eq!(audit.len(), 1);
+        assert_eq!(audit[0].request, 1);
+        assert_eq!(audit[0].op, "fs.list");
+        assert!(audit[0].params > 0);
+        assert_eq!(audit[0].code, None);
+        assert!(!audit[0].failed());
+        assert!(audit[0].payload >= value.to_string().len());
+    }
+
+    #[test]
+    fn denials_and_unknown_operations_are_audited() {
+        let dir = TempDir::new();
+        let broker = FilesBroker::new(&dir.0).unwrap();
+        let _ = broker.call(&request("fs.list", json!({"path":".."})));
+        let _ = broker.call(&request("fs.remove", json!({})));
+
+        let audit = broker.audit();
+        assert_eq!(audit.len(), 2);
+        assert_eq!(audit[0].code, Some("denied"));
+        assert_eq!(audit[1].code, Some("not-found"));
+        assert_eq!(audit[1].op, "fs.remove");
+        assert!(audit.iter().all(AuditEntry::failed));
+    }
+
+    #[test]
+    fn oversized_params_are_refused_before_parsing() {
+        let dir = TempDir::new();
+        let broker = FilesBroker::new(&dir.0).unwrap();
+        let request = CallRequest {
+            request: 7,
+            op: "fs.list".to_owned(),
+            params: vec![b' '; MAX_PARAMS + 1],
+        };
+        assert!(matches!(
+            broker.call(&request),
+            Outcome::Err {
+                code: ErrorCode::Invalid,
+                ..
+            }
+        ));
+
+        let audit = broker.audit();
+        assert_eq!(audit.len(), 1);
+        assert_eq!(audit[0].request, 7);
+        assert_eq!(audit[0].params, MAX_PARAMS + 1);
+        assert_eq!(audit[0].code, Some("invalid"));
+    }
+
+    #[test]
+    fn the_audit_trail_is_bounded() {
+        let dir = TempDir::new();
+        let broker = FilesBroker::new(&dir.0).unwrap();
+        for _ in 0..(MAX_AUDIT + 5) {
+            let _ = broker.call(&request("fs.remove", json!({})));
+        }
+        let audit = broker.audit();
+        assert_eq!(audit.len(), MAX_AUDIT);
+        assert_eq!(audit.last().unwrap().op, "fs.remove");
+
+        broker.clear_audit();
+        assert!(broker.audit().is_empty());
     }
 }
