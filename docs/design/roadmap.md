@@ -113,10 +113,11 @@ bindings on `0.0.0.0:5180` and exposes only a demo `/api/call` broker for
 parity between the terminal and the browser is covered by
 `apps/demo-host/tests/parity.rs` for both the native and the sandboxed app, and
 the browser mirror, aria snapshot and axe checks run in Playwright. Text input
-uses a hidden element for native IME composition with the host-owned caret;
-canvas metrics and worker isolation are still pending. Known tech debt: the DOM
-mirror uses `div` + ARIA for every node; native semantic elements wait for
-focus/IME/ARIA coverage. See [web.md](web.md).
+uses a hidden element for native IME composition with the host-owned caret, and
+layout uses canvas-measured advances and font box with a deterministic fallback.
+Worker isolation is still pending. Known tech debt: the DOM mirror uses `div` +
+ARIA for every node; native semantic elements wait for focus/IME/ARIA coverage.
+See [web.md](web.md).
 
 ## Phase 5 — Desktop host
 

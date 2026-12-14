@@ -162,6 +162,28 @@ The host side is `WebHost::composition_start/update/end`, exposed through
 by `日本` leaves `日本`. There is still no selection or multi-line edit model;
 both wait for the selection slice.
 
+## Text metrics
+
+The host owns layout, but only the browser can shape text. At boot the client
+measures the same computed font the DOM renders with using `canvas.measureText`:
+per-character advances for U+0020–U+02FF, the cell width from `0`, and the font
+box (`fontBoundingBoxAscent/Descent`) with the CSS line height. It sends that
+table once through `set-metrics` before `mount`.
+
+- `MeasuredMetrics` sums the per-character advances of each grapheme cluster and
+  uses the measured baseline and line box.
+- Characters outside the table fall back to the deterministic rule (Unicode
+  display width times the cell width), so a proportional font, a missing font or
+  a Node smoke run still lay out.
+- When `document.fonts.ready` resolves, the client measures again and relayouts
+  through `resize`, so a late webfont does not leave stale geometry.
+- The palette and snapping are unchanged: the measured box is snapped to whole
+  pixels like any other geometry.
+
+Limits: summing per-character advances ignores kerning and ligatures, and
+scripts outside the measured range still use the cell fallback. Run-based
+shaping belongs with real shaping (parley) in the desktop slice.
+
 ## Browser tests
 
 `apps/demo-host/web/e2e` holds the Playwright and axe suite. The caller starts
@@ -262,7 +284,6 @@ interfaces and `validate` checks the binary. The generated `.d.ts` files in
 
 ## Not in this slice
 
-- canvas text metrics instead of the deterministic monospace metrics;
 - worker isolation;
 - selection, clipboard and dialogs;
 - async call timeouts, cancellation and concurrent-call budgets;

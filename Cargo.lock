@@ -922,6 +922,7 @@ dependencies = [
  "taracea-core",
  "taracea-host-core",
  "taracea-layout",
+ "unicode-segmentation",
  "unicode-width",
 ]
 

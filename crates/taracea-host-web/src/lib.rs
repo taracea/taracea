@@ -17,12 +17,14 @@ use taracea_core::prelude::*;
 use taracea_host_core::focus::{self, FocusAnchor};
 use taracea_host_core::scroll::{self, ScrollWindow};
 use taracea_host_core::{Broker, Command, Token, create_all, diff, push_geometry, push_theme};
-use taracea_layout::{
-    Layout, LayoutRequest, MonospaceMetrics, SnappedLayout, compute_validated, snap_pixels,
-};
+use taracea_layout::{Layout, LayoutRequest, SnappedLayout, compute_validated, snap_pixels};
 use unicode_width::UnicodeWidthStr;
 
-/// The character cell the web preview uses to shape text.
+mod metrics;
+
+pub use metrics::MeasuredMetrics;
+
+/// The default cell, used when the browser supplies no measured metrics.
 pub const CELL: CellMetrics = CellMetrics::new(8.0, 16.0);
 
 /// Lines moved by one wheel notch.
@@ -86,7 +88,7 @@ struct Composition {
 #[derive(Clone, Debug)]
 pub struct WebHost {
     context: Context,
-    metrics: MonospaceMetrics,
+    metrics: MeasuredMetrics,
     cell: CellMetrics,
     tree: Option<Tree>,
     layout: Option<Layout>,
@@ -114,13 +116,23 @@ impl WebHost {
     ///
     /// Returns an error for a non-web context or an empty viewport.
     pub fn new(context: Context) -> Result<Self, WebError> {
+        Self::with_metrics(context, MeasuredMetrics::monospace(CELL))
+    }
+
+    /// Creates a browser host with metrics measured by the browser.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for a non-web context or an empty viewport.
+    pub fn with_metrics(context: Context, metrics: MeasuredMetrics) -> Result<Self, WebError> {
         if !matches!(context.platform, Platform::Web | Platform::Desktop) {
             return Err(WebError::NotWeb);
         }
         validate_viewport(context.viewport)?;
+        let cell = metrics.cell();
         Ok(Self {
-            metrics: MonospaceMetrics::new(CELL),
-            cell: CELL,
+            metrics,
+            cell,
             palette: Palette::resolve(context.theme),
             context,
             tree: None,
@@ -194,6 +206,14 @@ impl WebHost {
     #[must_use]
     pub const fn revision(&self) -> u64 {
         self.revision
+    }
+
+    /// Installs shaping metrics without recomputing geometry.
+    ///
+    /// Call [`WebHost::resize`] afterwards to relayout the current tree.
+    pub fn apply_metrics(&mut self, metrics: MeasuredMetrics) {
+        self.cell = metrics.cell();
+        self.metrics = metrics;
     }
 
     /// Sets the viewport. The caller normally delivers a `context` event next.
@@ -1632,6 +1652,24 @@ mod tests {
         let root = &state.nodes[0];
         assert_eq!(root.rect.x, 0);
         assert_eq!(root.rect.y, 0);
+    }
+
+    #[test]
+    fn measured_metrics_change_the_geometry_after_resize() {
+        let mut host = WebHost::new(context(320.0, 200.0)).unwrap();
+        let mut app = Static {
+            element: Element::new(Kind::Column).child(Element::new(Kind::Text).text("WWW")),
+        };
+        host.mount(&mut app).unwrap();
+        let before = host.state().nodes[1].lines[0].width;
+
+        let mut metrics = MeasuredMetrics::monospace(CELL);
+        metrics.set_advance('W', 20.0);
+        host.apply_metrics(metrics);
+        host.resize(Size::new(320.0, 200.0)).unwrap();
+
+        let after = host.state().nodes[1].lines[0].width;
+        assert!(after > before, "measured W is wider: {before} -> {after}");
     }
 
     #[test]

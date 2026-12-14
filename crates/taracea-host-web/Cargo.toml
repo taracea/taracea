@@ -19,6 +19,7 @@ serde = { workspace = true }
 taracea-core = { workspace = true }
 taracea-host-core = { workspace = true }
 taracea-layout = { workspace = true }
+unicode-segmentation = { workspace = true }
 unicode-width = { workspace = true }
 
 [dev-dependencies]
