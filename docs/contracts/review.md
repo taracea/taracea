@@ -88,7 +88,7 @@ are not. The `view` conflict — the app method `App::view()` vs the container k
 | # | Stop | What it names | Question to answer | OI | Decision |
 | --- | --- | --- | --- | --- | --- |
 | TN.1 | ABI package | `taracea:app@1` | Is `app` the right package, or should it be `ui`/`runtime`? | OI-55, OI-56 | C · 2026-12-14: package `taracea:app@1` |
-| TN.1b | ABI world | `app` | If the package is `app`, is the world `app`, `guest`, `component` or `ui`? | OI-55 | A / C / D |
+| TN.1b | ABI world | `app` | If the package is `app`, is the world `app`, `guest`, `component` or `ui`? | OI-55, OI-57 | A / C / D |
 | TN.2 | Exports | `describe`, `init`, `event` | Are these the three verbs, or `manifest`/`start`/`dispatch`? | OI-55 | A / C / D |
 | TN.3 | Artifact and files | `app.wasm`, `app/`, `taracea-ui.wit` | Do the build artifact and source layout have the right names? | OI-55 | A / C / D |
 | TN.4 | Core types | `App`, `Context`, `Manifest`, `Update`, `Tree`, `Node`, `Props`, `Kind`, `Role`, `Element` | Is the `view` method vs `view` kind conflict fixed, and are the types named for what they are? | OI-55 | A / C / D |

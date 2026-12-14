@@ -83,6 +83,7 @@ Silence is not acceptance. A changed decision that is not recorded is drift.
 | OI-48 | Effects | Opaque call params or a typed operation schema? | Opaque bytes with a JSON convention for V1. | proposed |
 | OI-50 | Host | Tab order overrides beyond tree order? | Tree order only in V1; explicit tab order in 1.1. | deferred |
 | OI-51 | Host | Does TUI claim clipboard? | Only when OSC 52 is verified; otherwise false. | open |
+| OI-57 | Release | Migrate the published `0.0.1` ABI string to `taracea:app/...@1`? | Bump `0.0.2` or fold into `0.1.0`; `0.0.1` stays historical. | open |
 
 ### P2 — product, operations, governance
 
@@ -389,6 +390,10 @@ mark the name in [naming.md](naming.md).
   host state are additive in 1.1.
 - **OI-51 — TUI clipboard.** Claim it only when OSC 52 is verified in the target
   terminal; otherwise `false` and the app falls back.
+- **OI-57 — ABI migration.** `taracea 0.0.1` and `@taracea/core 0.0.1` expose
+  `taracea:ui@1`. If the package becomes `taracea:app/...@1`, the constants in
+  Rust and npm change and a new version is required. `0.0.1` remains in registry
+  history; do not reuse it.
 
 ## P2 notes
 

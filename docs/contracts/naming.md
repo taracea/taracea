@@ -43,8 +43,8 @@ document uses it; it is final when this registry says so.
 
 | Name | Current | Alternatives | Status | Note |
 | --- | --- | --- | --- | --- |
-| Package | `taracea:ui@1` | `taracea:app@1`, `taracea:runtime@1`, `taracea:framework@1` | open | `ui` names the contract family; `app` names the guest world |
-| World | `app` | `component`, `guest`, `ui` | open | `app` is the guest; `host` is the future counterpart |
+| Package | `taracea:app@1` | `taracea:ui@1`, `taracea:runtime@1`, `taracea:framework@1` | accepted 2026-12-14 | framework of apps, not only UI |
+| World | `app` | `guest`, `component`, `ui` | open | `app` is the guest; `host` is the future counterpart; `app/app` is redundant |
 | Export 1 | `describe` | `manifest`, `metadata`, `info` | open | returns the manifest |
 | Export 2 | `init` | `start`, `create`, `open` | open | returns the first update |
 | Export 3 | `event` | `update`, `dispatch`, `send` | open | takes context + event, returns update |
@@ -68,6 +68,11 @@ The WIT namespace `taracea:` is ours; there is no public WIT registry to check.
 The derived crate/npm names are free but not reserved: anyone can take them until
 we publish. Reserving them is OI-56; it only makes sense for an artifact we
 actually plan to ship.
+
+**Migration.** `taracea 0.0.1` and `@taracea/core 0.0.1` expose the string
+`taracea:ui@1`. If the package becomes `taracea:app/...@1`, both constants change
+and a new version must be published (OI-57). The old version remains in registry
+history; it is not reused.
 
 ## Open: core types
 
