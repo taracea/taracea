@@ -221,10 +221,10 @@ phase. The phases are gated by exit criteria, not dates.
 | T8.4 | Phase 3 — Terminal host | Cell renderer, focus, tables/tablists, color profiles, ANSI snapshots. | Is the file browser the right first proof, and are borders required here? | OI-22 | A · 2026-12-14: no borders in V1 |
 | T8.5 | Phase 4 — Web host | DOM mirror, ARIA, IME, Playwright, axe, worker mode. | Is the same artifact on web and TUI the right exit, or is a web-first app needed? | — | A · 2026-12-14 |
 | T8.6 | Phase 5 — Desktop host | winit + wry shell, native menus/dialogs/tray/DnD, wasmtime/native link. | Is a WebView shell plus host-side OS integration the right desktop V1? | OI-03, OI-31 | A · 2026-12-14 |
-| T8.7 | Phase 6 — Effects and limits | Broker, async results, denial semantics, fuel/epoch/memory limits under fuzzing. | Should effects and limits move earlier, before the web host? | OI-13 | A · 2026-12-14: tree limits in Phase 1 |
-| T8.8 | Phase 7 — Tooling | `cargo taracea`, hot reload, inspector, versioned artifacts. | Is the toolchain in scope for V1, or can it follow the first host? | OI-34 | A · 2026-12-14: `cargo component` in Phase 1 |
+| T8.7 | Phase 6 — Effects and limits | Broker, async results, denial semantics, fuel/epoch/memory limits under fuzzing. | Should effects and limits move earlier, before the web host? | OI-13 | A · 2026-12-14: tree limits P1; broker P3; hardening P6 |
+| T8.8 | Phase 7 — Tooling | `cargo taracea`, hot reload, inspector, versioned artifacts. | Is the toolchain in scope for V1, or can it follow the first host? | OI-34 | A · 2026-12-14: `cargo component` in P1; tooling at 0.7.0 |
 | T8.9 | Phase 8 — After V1 | Native GPU, virtualization, animation, i18n/bidi, dynamic components, hot reload state. | Is this the right after-V1 list, and is anything missing that would change V1? | OI-21, OI-27, OI-30 | A · 2026-12-14 |
-| T8.10 | Status and V1 DoD | One view, one signed artifact, three hosts, navigation and mutation, all suites green. | Is this the right bar for calling V1 done? | — | A · 2026-12-14: versioned, not signed |
+| T8.10 | Status and V1 DoD | One view, one signed artifact, three hosts, navigation and mutation, all suites green. | Is this the right bar for calling V1 done? | — | A · 2026-12-14: versioned, V1 = 0.7.0 |
 
 ---
 
@@ -294,6 +294,8 @@ reopenings:
   workspace, CI and the taffy layout; drop the byte codec and historical names.
 - Phase 1 starts with the WIT world, `taracea-core`, `taracea-abi` bindings and
   `taracea-conformance`; tree limits are enforced there.
+- The roadmap puts a minimal broker in Phase 3 and V1 at `0.7.0` (`0.6.0`
+  effects/limits, `0.7.0` tooling).
 - Every accepted contract change gets a changelog entry with the ABI version and
   a migration note (OI-43).
 
@@ -308,6 +310,8 @@ reopenings:
 - **Host:** one shared layout engine, three media, logical command trace, host
   features limited to `hover`, `pointer`, `clipboard`, `dialogs` and
   `screen_reader`.
+- **Versions:** `0.1.0` core, `0.2.0` layout, `0.3.0` TUI, `0.4.0` web, `0.5.0`
+  desktop, `0.6.0` effects/limits, `0.7.0` tooling = V1.
 - **Remaining items** are deferred with triggers or scheduled: TN.10 names,
   IME/paste/`Context` 1.1/event extensions, TUI clipboard, domains, trademark and
   derived name reservations. None blocks Phase 1.

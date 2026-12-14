@@ -51,7 +51,7 @@ pub struct CellMetrics { pub width: f32, pub height: f32 }
 | Field | Rule |
 | --- | --- |
 | `platform` | `headless` is a real host for tests; it is not a degraded TUI. |
-| `viewport` | TUI reports `columns × cell.width` by `rows × cell.height`; pixel hosts report CSS logical pixels. |
+| `viewport` | TUI reports `columns × cell.width` by `rows × cell.height`, excluding the status-line row; pixel hosts report CSS logical pixels. |
 | `scale` | `1.0` in a terminal; device pixel ratio on the web/desktop. |
 | `theme` | Resolved by the host. The app never names a color. |
 | `host_features` | What the medium can do. It is not a grant of app authority. |
@@ -111,7 +111,7 @@ There are two identities and they are not interchangeable:
 | `NodeId` | one tree | geometry, host commands, diagnostics |
 | `key` | app lifetime | host state (focus, scroll, selection), diffing, event intent |
 
-A node with a `key` MUST have a key unique in the tree. The host MAY reject a
+A node with a `key` MUST have a unique key in the tree. The host MUST reject a
 tree with duplicate keys. A node without a key is identified by its position
 under its parent; inserting unkeyed siblings before it may reset its host state,
 which is why focusable and scrolled nodes SHOULD be keyed.
@@ -138,14 +138,19 @@ events then carry the same action.
 Validation rules for composite kinds:
 
 - `table` direct children MUST be `row` nodes. Each row's direct children MUST
-  be `text` nodes with role `cell`, `columnheader` or `rowheader`. A V1 table is
-  a column of flex rows; there is no grid algorithm and no column model.
-- `tablist` direct children MUST be `button` nodes with role `tab`. The selected tab
-  is `state.selected = true` on exactly one child; the host renders the selected
-  state. Tab content is app state, not a child of the tab strip.
+  be `text` nodes with role `cell`, `columnheader` or `rowheader`, and a row MUST
+  have at least one cell. A V1 table is a column of flex rows; there is no grid
+  algorithm and no column model.
+- `tablist` direct children MUST be `button` nodes with role `tab`. Exactly one
+  child MUST have `state.selected = true`; zero or multiple selected tabs is
+  invalid. The host renders the selected state. Tab content is app state, not a
+  child of the tab strip.
 - `button`, `text`, `heading`, `textbox` and `spacer` MUST have no children.
 - A host MUST reject a tree that violates these rules. It MUST NOT drop the
   offending node and render the rest.
+
+To align columns across rows, give the same cells the same `basis` or `grow`;
+V1 has no column model.
 
 A host that does not implement a kind rejects the tree explicitly. There is no
 silent fallback for an unknown kind.
@@ -170,7 +175,7 @@ silent fallback for an unknown kind.
 The role is semantic. The host maps it to its accessibility tree and to its
 focus/status presentation. A kind's default role applies only when the app leaves
 `role = none`; an explicit role wins. Roles that require a parent (`row`, `cell`,
-`tab`) are validated by the host's accessibility pass, not by the tree decoder.
+`tab`) are validated by the host's accessibility pass, not by the tree validator.
 
 ### State
 
@@ -231,7 +236,7 @@ in flexbox.
 | --- | --- | --- |
 | `text` | `text`, `heading`, `button` | leaf content; empty is allowed |
 | `value` | `textbox` | current value; empty is allowed |
-| `label` | any | accessible name when `text` is not enough |
+| `label` | any | accessible name; if `text` is also present, `label` wins |
 | `action` | any | echoed by `activate`, `change`, `submit` |
 | `grow` | any flex child | `>= 0`; `0` means no grow |
 | `shrink` | any flex child | `>= 0`; `1` is the normal shrink factor |
@@ -400,11 +405,11 @@ pub enum ScrollAlign { Start, Center, End, Nearest }
 | --- | --- | --- | --- |
 | `call` | yes | embedder broker | `op` is brokered by the embedder; `params` is opaque bytes |
 | `focus` | no | — | target MUST exist in the new tree and be focusable and enabled |
-| `scroll_to` | no | — | host scrolls the nearest scroll container to reveal the node |
+| `scroll_to` | no | — | host scrolls the nearest scroll container to reveal the node; a missing node is a diagnostic |
 | `notify` | no | — | transient message; host MAY drop it under pressure |
 | `clipboard` | no | `clipboard` | writes plain text; payloads above 1 MiB are rejected with a diagnostic |
 | `dialog` | yes | `dialogs` | host-owned modal; typed request |
-| `schedule` | yes | — | host delivers a `result` after `after_ms` |
+| `schedule` | yes | — | host delivers a `result` after `after_ms` with an empty `Ok` payload |
 
 ### Requests and outcomes
 
@@ -420,13 +425,15 @@ pub enum ErrorCode {
 ```
 
 - `request` is app-assigned, `u32`, and MUST be unique among in-flight requests.
-  The host echoes it in the `result` event and delivers at most one result per
-  request.
+  A duplicate id in one update or against an in-flight request is invalid; the
+  host rejects the update. The host echoes it in the `result` event and delivers
+  at most one result per request.
 - The app MUST tolerate results arriving out of order and after later events.
 - A correlated effect that is denied, unsupported or timed out returns
   `Err { code, .. }`. An uncorrelated effect (`notify`, `clipboard`, `focus`,
-  `scroll_to`) cannot report failure; the app SHOULD check
-  `Context.host_features` first and the host records a diagnostic.
+  `scroll_to`) cannot report failure; feature-gated effects such as `clipboard`
+  require the app to check `Context.host_features`, and the host records a
+  diagnostic.
 - A host MUST NOT deliver a result after the app is unloaded.
 
 ### Dialogs
@@ -442,15 +449,19 @@ pub enum DialogRequest {
 
 V1 dialog results use a UTF-8 payload:
 
-| Dialog | `Ok.payload` | Cancelled |
+| Dialog | `Ok.payload` | Cancel/dismiss |
 | --- | --- | --- |
-| `Confirm` | `"true"` or `"false"` | `Ok` with `"false"` |
-| `Message` | empty | empty |
-| `OpenFile` | chosen path | `Ok` with empty payload |
-| `SaveFile` | chosen path | `Ok` with empty payload |
+| `Confirm` | `"true"` or `"false"` for Yes/No | `Err(Cancelled)` |
+| `Message` | empty | `Ok` with empty payload |
+| `OpenFile` | chosen path | `Err(Cancelled)` |
+| `SaveFile` | chosen path | `Err(Cancelled)` |
 
-An empty path is the only cancel representation in V1; a host that cannot
-implement a dialog returns `Err(NotSupported)`.
+Cancel and dismissal return `Err(Cancelled)`; closing a `Message` returns `Ok`
+with an empty payload. A host that cannot implement a dialog returns
+`Err(NotSupported)`.
+
+`filters` is a list of glob patterns such as `*.rs`; a host that cannot interpret
+a pattern ignores it.
 
 ### Calls
 
@@ -502,13 +513,16 @@ pub struct HostFeatures {
 | --- | --- | --- | --- | --- |
 | `hover` | yes | yes | no | enter/leave transitions |
 | `pointer` | yes | yes | no | position and movement |
-| `clipboard` | yes | yes | maybe (OSC 52) | read/write clipboard |
+| `clipboard` | yes | yes | maybe (OSC 52) | write text; paste is host-owned |
 | `dialogs` | yes | yes | no | host-owned modal dialogs |
 | `screen_reader` | yes | yes | no | an accessibility tree is exposed |
 
 A host feature is a promise. A host that sets one MUST implement it or fail its
 conformance suite. The app checks `Context.host_features` and adapts; effects are
 still enforced independently.
+
+`clipboard` means the app can write text and the host can paste into a textbox;
+there is no app-level clipboard read in V1.
 
 `images` and `animation` are not V1 flags: there is no image kind or animation
 primitive yet. They return as additive features when the primitive exists.
@@ -525,7 +539,7 @@ raise it without a new ABI version.
 | nodes per tree | 4096 |
 | depth | 64 |
 | children per node | 4096 |
-| string | 64 KiB |
+| string length | 64 KiB per string |
 | effects per update | 256 |
 | concurrent calls per app | host-configured |
 | wasm memory / fuel | host-configured |
@@ -551,7 +565,9 @@ not the live boundary; the host receives typed WIT values directly.
 - Kinds, roles, event kinds, effect kinds, alignments and error codes are closed
   sets in `taracea:app/guest@1`. A new value is a new minor with host support;
   a host that does not know it rejects the update or the tree.
-- New optional props use new mask bits. A `1.0` decoder rejects unknown bits, so
-  an app that uses a new prop requires a host that advertises the newer minor.
-- Tags are never reused, renumbered or reinterpreted.
+- New optional props are new `option<T>` fields; the builder supplies the
+  default. A typed host that does not know a field rejects the component at the
+  type boundary, so an app that uses a new field requires a host that supports the
+  newer minor.
+- Variant cases and enum values are never reused, renumbered or reinterpreted.
 - Removing or renaming a field is a new major.

@@ -5,7 +5,7 @@ tour: it verifies what changed between `8518ab5` and `f0f5ff0`, closes the
 Rust/API names left open by TN.1–TN.9, and reviews every pending item with its
 trigger.
 
-**Status:** closed · 2026-12-14 · baseline `f0f5ff0` · audit annex open
+**Status:** closed · 2026-12-14 · baseline `f0f5ff0` · audit closed (A1 + B–H applied)
 
 ## Scope
 
@@ -23,7 +23,7 @@ related contract section; it does not silently edit an accepted decision.
 | --- | --- | --- | --- | --- | --- |
 | R2.1 | Host features and layers | `HostFeatures` with five flags; framework, host and platform separated. | Is the three-layer model reflected in every contract and host doc? | OI-46, OI-51 | A · 2026-12-14 |
 | R2.2 | Host behavior | Reserved chords, undo as a chord, keyboard scrolling, key warning, 16 ms budget. | Are the new host rules consistent with the input table and `data.md`? | OI-15, OI-19, OI-20 | A · 2026-12-14: input table fixed |
-| R2.3 | Roadmap and versioning | Tree limits in Phase 1, `cargo component` in Phase 1, versioned DoD, `0.1.0`–`0.5.0`. | Do the phases, the README and the release plan agree? | OI-32, OI-41, OI-57 | A · 2026-12-14 |
+| R2.3 | Roadmap and versioning | Tree limits in Phase 1, `cargo component` in Phase 1, versioned DoD, `0.1.0`–`0.5.0`. | Do the phases, the README and the release plan agree? | OI-32, OI-41, OI-57 | A · 2026-12-14: audit extends to `0.7.0` |
 | R2.4 | Risks and triggers | Measurable pivot triggers; stale decisions removed. | Is every trigger testable, and did any accepted decision get lost? | OI-30 | A · 2026-12-14 |
 | R2.5 | Operations and scaffold | Scaffold rewrite, `taracea-abi` as bindings, CI gate, governance, apps. | Is the execution plan consistent across roadmap, README and register? | OI-34, OI-35, OI-37, OI-40 | A · 2026-12-14 |
 | R2.6 | ABI spelling | `@1` as the major family; `1.0.0` as the concrete package. | Is the shorthand defined once and used without ambiguity? | OI-55, OI-57 | A · 2026-12-14: glossary added |
@@ -78,18 +78,31 @@ its stop.
 No naming issues remain. The pending items are product, security and platform
 decisions with triggers.
 
-## Annex — audit findings (2026-12-14)
+## Annex — audit findings (resolved 2026-12-14)
 
-The tour is closed; this annex records the audit findings that still need a fix
-or a decision. Severity: **high** (contradiction or sequencing error), **medium**
-(gap that changes behavior), **low** (wording or cleanup).
+**Resolution.** A1 and B–H were accepted and applied on 2026-12-14. The findings
+below are kept as the audit record.
+
+- **A1:** broker in Phase 3, hardening in Phase 6, V1 at `0.7.0`.
+- **B:** typed fields and variants, “validator”, namespace/world/major.
+- **C:** target resolution defined in `host.md`.
+- **D:** the app's `value` is authoritative after each update.
+- **E:** focus reveals the node; TUI reserves one status row.
+- **F:** cancel is `Err(Cancelled)`; filters are globs; `schedule` returns empty
+  `Ok`.
+- **G:** duplicate keys, tabs, rows and request ids are rejected.
+- **H:** SHOULD + warning, `label` precedence, clipboard is write + host paste.
+
+The tour is closed; this annex records the audit findings that needed a fix or a
+decision. Severity: **high** (contradiction or sequencing error), **medium** (gap
+that changes behavior), **low** (wording or cleanup).
 
 ### A. Roadmap sequencing — high
 
-- Phase 3's file browser needs `call` and a broker, but the broker is Phase 6.
-  Phase 4's dashboard has the same dependency.
-- `0.1.0`–`0.5.0` covers Phases 1–5, but Phases 6–7 sit before “After V1”; the
-  version plan omits `0.6.0` and `0.7.0`.
+- Phase 3's file browser needed `call` and a broker, but the broker was Phase 6.
+  Phase 4's dashboard had the same dependency.
+- `0.1.0`–`0.5.0` covered Phases 1–5, but Phases 6–7 sat before “After V1”; the
+  version plan omitted `0.6.0` and `0.7.0`.
 
 **Proposal.** Put a scripted broker in Phase 1 for effect goldens and a minimal
 real broker in Phase 3; keep denial/fuel/epoch/memory hardening in Phase 6.
@@ -98,11 +111,11 @@ both. Alternatively, fold Phases 6–7 into earlier phases and keep V1 at `0.5.0
 
 ### B. Byte-wire leftovers — high
 
-- `data.md` “Compatibility” still says new optional props use “mask bits” and that
-  “tags” are never reused. There are no masks or tags in typed WIT.
-- `data.md` says the accessibility pass is validated by the “tree decoder”; the
+- `data.md` “Compatibility” said new optional props use “mask bits” and that
+  “tags” were never reused. There are no masks or tags in typed WIT.
+- `data.md` said the accessibility pass was validated by the “tree decoder”; the
   host validates a typed value.
-- `abi.md` lifecycle says the host validates “the component world
+- `abi.md` lifecycle said the host validates “the component world
   `taracea:app/guest@1`”; the concrete type is `taracea:app/guest@1.0.0`.
 
 **Proposal.** Replace mask/tag rules with typed fields and variant cases; use

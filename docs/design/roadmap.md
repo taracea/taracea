@@ -34,6 +34,7 @@ The smallest end-to-end slice: a tree crosses a boundary and is validated.
 - WIT package and generated bindings; tree validation and validator fuzzing.
 - Tree limits enforced here: 4096 nodes, depth 64, 64 KiB strings, 256 effects.
 - `taracea-conformance`: scripted app, golden trees and effects, no TTY.
+- A scripted broker for effect goldens; it executes no real operation yet.
 - A demo app that compiles to a wasm component with `cargo component build`;
   the full `cargo taracea` tool arrives in Phase 7.
 
@@ -58,6 +59,10 @@ The first real renderer.
   otherwise panels use spacing and headings.
 - Focus ring, Tab order, portable key chords.
 - Table and tablist primitives.
+- A minimal real broker in the demo embedder (file system) so `call` works end
+  to end.
+- Host-feature matrix and degradation, including TUI clipboard only when OSC 52
+  is verified.
 - Truecolor / 256 / 16 / mono profiles.
 - ANSI snapshots and the shared command trace.
 
@@ -70,6 +75,7 @@ The same artifact, a different medium.
 
 - DOM mirror with absolute positioning from shared geometry.
 - ARIA, keyboard navigation, hidden input for IME and composition.
+- Host features: hover, pointer, clipboard, dialogs and screen reader.
 - Playwright DOM snapshots and axe checks.
 - Worker isolation mode.
 
@@ -80,16 +86,17 @@ and effects on web and TUI; parity suite green.
 
 - `winit` + `wry` shell around the web renderer.
 - Native menus, dialogs, tray, drag and drop, deep links, single instance.
+- Desktop shell features stay in the embedder; the app does not receive their
+  events in V1.
 - wasmtime (sandboxed) and native-link (embedded) modes.
 
 **Exit:** the same app runs on all three hosts from the same artifact; shell
 integration tests pass.
 
-## Phase 6 — Effects, host features and limits
+## Phase 6 — Effects hardening and runtime limits
 
-- Effects reach an operation through the embedder's broker.
-- Async results, timeouts and cancellation as events.
-- Host-feature negotiation and degradation; no grant manifest in the core.
+- Denial semantics, cancellation and audit logs for the broker.
+- Async results and timeouts hardened against fuzzing.
 - Fuel, memory, epoch and call-payload limits under fuzzing; tree limits are
   already enforced in Phase 1.
 
@@ -105,7 +112,7 @@ fuel-exhausted instance fails closed.
 
 **Exit:** a new project is created, built and run on three targets from one
 command; the versioned artifact loads in all hosts. Signing belongs to the
-platform profile.
+platform profile. This is `0.7.0`, the V1 release.
 
 ## Phase 8 — After V1
 
@@ -125,7 +132,8 @@ platform profile.
 | Naming and namespaces | done |
 | Design of record | accepted 2026-12-14 |
 | Contracts (ABI, data, goldens, layout, host) | accepted 2026-12-14 |
-| Review tour and open-items register | closed 2026-12-14; TN.10 for Rust names |
+| Review tour and open-items register | closed 2026-12-14; TN.10 closed |
+| Versions | 0.1 core · 0.2 layout · 0.3 TUI · 0.4 web · 0.5 desktop · 0.6 effects/limits · 0.7 tooling = V1 |
 | `scaffold` branch (tree, layout, byte codec) | rewrite against the contracts (2026-12-14) |
 | crates.io / npm / GitHub / Pages | done |
 | Hosts, conformance, tooling | planned |
@@ -133,6 +141,6 @@ platform profile.
 ## Definition of done for V1
 
 One view, authored once, runs from the same versioned artifact on the terminal,
-the web and the desktop, navigates and mutates through an operation, and passes
-the conformance, geometry and host suites. Signing belongs to the V2 platform
-profile.
+the web and the desktop, navigates and mutates through an operation, passes the
+conformance, geometry and host suites, and is created, built and run on the three
+targets by one command. Signing belongs to the V2 platform profile.

@@ -1,6 +1,6 @@
 # The contract
 
-The app and the host meet on one immutable interface:
+The app and the host meet on one immutable ABI family:
 `taracea:app/guest@1`. The app is data; the host is the interpreter.
 
 This page is the overview. The normative definitions live in
@@ -19,8 +19,9 @@ app/
   app.wasm        # built artifact
 ```
 
-The host validates the component world, then calls `init(context)` for the first
-tree and `dispatch(context, event)` for every normalized input. Each call returns
+The host validates the component's namespace, world and major, then calls
+`init(context)` for the first tree and `dispatch(context, event)` for every
+normalized input. Each call returns
 a `tree` plus `effects`. There is no manifest in the UI core: identity, grants and
 signatures belong to the embedder.
 
@@ -90,7 +91,8 @@ When this page and a contract disagree, the contract wins.
 
 - Unknown kinds, roles, tags or masks fail closed; no partial tree is rendered.
 - The host owns focus, scrolling, selection, IME, theme and accessibility.
-- The app never blocks: time, I/O and randomness are effects.
+- The app never blocks: time, randomness and I/O go through effects (`schedule`
+  and `call`).
 - `taracea:app/guest@1` is immutable; additive changes are a new minor,
   breaking changes a new major.
 - Drift is a failing test: one scripted app, one command trace, three hosts.

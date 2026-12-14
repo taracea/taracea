@@ -64,7 +64,7 @@ embedder's broker, not to the UI framework.
 
 ```text
 load artifact
-  → validate the component world and version
+  → validate the component namespace, world and version
   → instantiate
   → init(context) → mount tree, execute effects
   → dispatch(context, event) → patch tree, execute effects
@@ -79,8 +79,10 @@ Rules:
 - A host MAY run several instances, each serialized. V1 composes one instance per
   screen; split panes or multiple apps in one screen are a host feature, not a
   core contract.
-- The host MUST validate the component world `taracea:app/guest@1` before
-  `init`. A different world, a different major or a malformed component is fatal.
+- The host MUST validate the component's namespace (`taracea:app`), world
+  (`guest`) and major (`1`) before `init`. A different world or major, or a
+  malformed component, is fatal. The concrete type is
+  `taracea:app/guest@1.0.0`.
 - The host MUST mount a tree only after validating it completely. A tree that
   fails validation is never partially rendered.
 - The host MAY drop an instance at any time. App state is not durable; durable
@@ -153,8 +155,8 @@ The app MUST NOT:
 - depend on allocation addresses or hash-map iteration order;
 - call the host directly.
 
-Time, randomness and I/O are effects. A host MAY replay a script and compare the
-generated JSON goldens.
+Time, randomness and I/O go through effects (`schedule` and `call`). A host MAY
+replay a script and compare the generated JSON goldens.
 
 ## Ownership
 
@@ -173,7 +175,7 @@ The host enforces, after the typed value arrives and before mounting:
 | nodes per tree | 4096 | host validator |
 | depth | 64 | host validator |
 | children per node | 4096 | host validator |
-| string length | 64 KiB | host validator |
+| string length | 64 KiB per string | host validator |
 | effects per update | 256 | host validator |
 | wasm memory | host-configured | runtime |
 | fuel / epoch | host-configured | runtime |
@@ -231,8 +233,9 @@ The trait is an ergonomic face, not a weaker contract.
 
 ## Conformance checklist
 
-- [ ] The component world is `taracea:app/guest@1`; a different world or
-      major is rejected before `init`.
+- [ ] The component is in the `taracea:app` namespace, world `guest`, major `1`
+      (concrete type `taracea:app/guest@1.0.0`); a different world or major is
+      rejected before `init`.
 - [ ] `init` is called exactly once; `dispatch` before `init` is a host bug.
 - [ ] The same scripted sequence produces equal updates twice.
 - [ ] A tree with an unknown kind, role, cycle, orphan or duplicate key is

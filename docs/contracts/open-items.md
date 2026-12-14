@@ -99,7 +99,7 @@ Silence is not acceptance. A changed decision that is not recorded is drift.
 | OI-38 | Namespace | Buy `taracea.rs` and `taracea.dev`? | Deferred 2026-12-14; trigger: before announcing `0.1.0` or the first public app. | deferred |
 | OI-39 | Namespace | npm root packument? | Verified 2026-12-14: packument, `/latest` and `npm view` return `0.0.1`; scoped name stays. | done |
 | OI-40 | CI | Conformance matrix and fuzzing? | Gate `fmt`, `clippy`, `test` and WIT validation now; conformance and fuzz in Phase 1. | accepted 2026-12-14 |
-| OI-41 | Release | Cadence and versioning after `0.0.1`? | `0.1.0` after Phase 1; minor per phase; no breaking within a major. | accepted 2026-12-14 |
+| OI-41 | Release | Cadence and versioning after `0.0.1`? | `0.1.0` after Phase 1; one minor per phase; `0.7.0` is V1; no breaking within a major. | accepted 2026-12-14 |
 | OI-42 | Security | Audit cadence? | Revisit at each phase exit; external audit before a platform launch. | accepted 2026-12-14 |
 | OI-43 | Docs | ABI changelog and migration notes? | One changelog per accepted contract change. | accepted 2026-12-14 |
 | OI-49 | ABI | Manifest integrity and signatures? | V2 platform profile; the UI core has no manifest. | deferred |
@@ -455,8 +455,9 @@ and every host must verify both the component type and the manifest.
 - **OI-40 — CI.** Every PR gates `fmt --check`, `clippy -D warnings`, `test` and
   `wasm-tools component wit`. Phase 1 adds the conformance matrix, replay
   equality and validator fuzzing; no host is trusted before that.
-- **OI-41 — Releases.** `0.1.0` after Phase 1; one minor per phase; no breaking
-  changes inside a major. The ABI major and the crate version are separate.
+- **OI-41 — Releases.** `0.1.0` after Phase 1; one minor per phase; `0.7.0` is
+  V1; no breaking changes inside a major. The ABI major and the crate version are
+  separate.
 - **OI-42 — Security.** Revisit at every phase exit; an external audit belongs
   before a platform that hosts third-party apps.
 - **OI-43 — Changelog.** Every accepted contract change gets an entry with the

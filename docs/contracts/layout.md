@@ -220,8 +220,9 @@ w  = max(0, x1 - x0)        h  = max(0, y1 - y0)
 - Snap edges, not sizes, so adjacent boxes share a pixel boundary.
 - The result is integer physical pixels.
 - Text line boxes snap the same way; the baseline is rounded.
-- Interactive targets have no special minimum; a zero-size target is a layout
-  bug the conformance suite reports.
+- Interactive targets have no special minimum in the engine; a zero-size target
+  is a layout bug the conformance suite reports. The terminal host grows the
+  snapped rect to one cell.
 
 ### Terminal
 

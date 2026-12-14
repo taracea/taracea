@@ -10,7 +10,7 @@ interface rendered as terminal cells, desktop windows and browser documents.
 
 > Status: `0.0.1` — name-holding release. It publishes the ABI identifier and
 > the version. The framework starts landing in `0.1.0`; the three hosts arrive
-> through `0.5.0`.
+> through `0.5.0` and V1 follows at `0.7.0` after effects/limits and tooling.
 >
 > The published `0.0.1` still reports the historical `taracea:ui@1`; the next
 > release moves to `taracea:app/guest@1`.
@@ -39,9 +39,11 @@ No runtime yet; the packages exist to pin the name and the ABI.
 
 - `0.1.0` — semantic tree, `App` contract, headless host, golden tests.
 - `0.2.0` — shared layout engine and snapping.
-- `0.3.0` — terminal host.
+- `0.3.0` — terminal host and a minimal operation broker.
 - `0.4.0` — web host (DOM + ARIA).
 - `0.5.0` — desktop host (native shell + webview).
+- `0.6.0` — effects hardening, runtime limits and fuzzing.
+- `0.7.0` — `cargo taracea`, inspector and packaging; V1.
 
 ## Documentation
 

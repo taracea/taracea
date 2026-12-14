@@ -34,8 +34,8 @@ The first host, and the one that keeps the abstraction honest.
   mono as a profile.
 - **Focus**: visible focus ring in cells; Tab order derived from the tree;
   the status line carries the active role and label.
-- **Clipboard**: OSC 52 where supported; otherwise an explicit unsupported
-  host feature.
+- **Clipboard**: OSC 52 where supported; otherwise an explicit unsupported host
+  feature. The app writes; paste is host-owned inside a textbox.
 - **Screens**: alternate screen, raw mode and panic hook restore the terminal.
 - **Tests**: ANSI cell snapshots plus the shared trace.
 

@@ -159,6 +159,23 @@ Pointer:
 - Drag, wheel and multi-touch are not app events in V1; the host owns wheel
   scrolling.
 
+Target resolution:
+
+- Hit testing uses the latest committed tree, the snapped rects, the current
+  scroll offsets and the clip of each ancestor.
+- The topmost node in paint order (pre-order, later siblings on top) whose border
+  box contains the point wins. A node outside an ancestor's `clip` or `scroll`
+  clip is not a target.
+- Host dialogs and scrollbars capture input first; a click on one is not an app
+  event. The focus ring is decorative and never a target.
+- `pointer` events target the topmost visible node, including disabled nodes.
+- `activate` targets the node under the pointer when it is enabled and has an
+  `action`; otherwise it walks up to the nearest enabled ancestor with an
+  `action`. If none exists, the host consumes the click with no event.
+- A disabled node and its descendants are not activation targets.
+- When the tree or a scroll offset changes under a stationary pointer, the host
+  recomputes the target and emits `leave`/`enter` as needed.
+
 Context:
 
 - A viewport, scale, theme, host-feature, color, cell or reduced-motion change
@@ -188,6 +205,9 @@ The host owns focus; the app declares intent.
 - A `focus` effect focuses its target after the new tree is mounted. A target
   that is missing, disabled or not focusable is a diagnostic, not an event.
 - Moving focus emits `blur` for the old node (if any) and `focus` for the new one.
+- When focus moves by `Tab`, `autofocus` or a `focus` effect, the host reveals the
+  focused node in its nearest scroll container with `nearest` alignment. If the
+  offset changes, it emits `scroll`.
 - If the focused node disappears, focus moves to the next focusable node after
   its old position, then the previous one, then none; the host emits the
   corresponding events.
@@ -196,7 +216,8 @@ The host owns focus; the app declares intent.
 - The focus ring is host-drawn and uses the host's focus token. The app cannot
   color or size it.
 - TUI: the focus ring is a cell style (reverse/underline) and the status line
-  carries the focused role and label.
+  carries the focused role and label. TUI reserves one row for the status line;
+  `Context.viewport` is the content area above it.
 
 ## Scrolling
 
@@ -228,7 +249,10 @@ The app owns the value; the host owns the editing session.
   value. Composition updates do not.
 - `Enter` emits `submit` with the current value. `Shift+Enter` is a `key` event;
   V1 inputs are single-line.
-- The host clamps the caret when the app returns a shorter value.
+- The app's `value` is authoritative after each update. If it differs from the
+  host's edit buffer, the host replaces the buffer, clamps caret and selection,
+  and emits no extra `change`. If the app returns the old value, the edit is
+  discarded.
 - The host implements select-all, copy, cut and paste with the platform
   clipboard, subject to the `clipboard` feature. These four are the only host
   editing shortcuts.
@@ -240,8 +264,9 @@ The app owns the value; the host owns the editing session.
 - Web/desktop use a hidden input or textarea for IME and composition; the DOM
   mirror receives only committed text. TUI terminals commit text before the host
   sees it; the host inserts the characters it receives.
-- A text input with no `action` still edits, but the app cannot correlate the
-  change; this is a design bug the conformance suite warns about.
+- A text input with no `action` still edits; the app must correlate `change` by
+  node or key. The conformance suite warns because `action` is the intended
+  correlation.
 
 ## Theme
 
@@ -318,8 +343,8 @@ The semantic tree is the only accessibility source. There is no parallel model.
 
 Rules:
 
-- Every actionable node MUST have a `label` or `text`; an unnamed button is a
-  conformance warning.
+- Every actionable node SHOULD have a `label` or `text`; an unnamed button is a
+  conformance warning in V1.
 - Every action reachable by pointer MUST be reachable by keyboard.
 - Headings are level 2 in V1; heading levels are an open item.
 - TUI has no screen-reader tree; it exposes role/label/state in the status line
