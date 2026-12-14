@@ -107,8 +107,13 @@ jobs:
           curl -fsS http://127.0.0.1:5180/generated/host/host.core.wasm > /dev/null
           curl -fsS -X POST http://127.0.0.1:5180/api/call \
             -H 'content-type: application/json' \
-            -d '{"op":"fs.list","params":[123,34,112,97,116,104,34,58,34,46,34,125]}' \
+            -d '{"request":7,"op":"fs.list","params":[123,34,112,97,116,104,34,58,34,46,34,125]}' \
             > /dev/null
+          curl -fsS -X POST http://127.0.0.1:5180/api/call \
+            -H 'content-type: application/json' \
+            -d '{"request":8,"op":"fs.list","params":[123,34,112,97,116,104,34,58,34,46,46,34,125]}' \
+            | grep -q '"code":"denied"'
+          curl -fsS http://127.0.0.1:5180/api/audit | grep -q '"request":8'
 
       - name: Install browser tests
         run: cd apps/demo-host/web/e2e && bun install --frozen-lockfile

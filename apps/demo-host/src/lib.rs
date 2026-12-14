@@ -12,5 +12,5 @@
 pub mod broker;
 pub mod drive;
 
-pub use broker::FilesBroker;
+pub use broker::{AuditEntry, FilesBroker};
 pub use drive::{DriveError, drive_wasm};

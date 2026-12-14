@@ -99,6 +99,29 @@ first update with no pending calls. `WasmApp` in `taracea-wasm` wraps that
 instance as a host `App`, so `TuiHost::dispatch_with` can drive the component
 without a separate call loop.
 
+## Audit
+
+The demo broker records every call in a bounded trail (`MAX_AUDIT`, 256 entries):
+correlation id, operation, parameter bytes, result bytes and the stable error
+code (`None` on success). Denials are auditable without reading logs: an escape
+from the root, an unknown operation, invalid parameters or an oversized payload
+each leave an entry with `denied`, `not-found` or `invalid`.
+
+```rust
+let broker = FilesBroker::new(".")?;
+let _ = broker.call(&request);
+for entry in broker.audit() {
+    println!("{} {} -> {:?}", entry.request, entry.op, entry.code);
+}
+```
+
+The preview server accepts `request` in `POST /api/call` (so the app's
+correlation id reaches the trail) and exposes `GET /api/audit`. CI denies a
+traversal call and checks that the entry is recorded.
+
+This is demo code: a product broker can persist the trail, aggregate it, add
+grants or reject an operation before it reaches the filesystem.
+
 ## Running it
 
 Native app with the real broker:
@@ -132,8 +155,8 @@ component and sets it.
 
 - asynchronous calls, cancellation and timeouts;
 - concurrent-call budgets and queueing;
-- denial audit logs and operator policy;
-- more operations, such as `fs.read` or navigation into a directory;
+- grants, signatures and operation catalogs (V2 platform profile);
+- more operations, such as `fs.read`;
 - non-JSON encodings.
 
 Those are Phase 6 hardening or later embedder work. The seam and the demo
