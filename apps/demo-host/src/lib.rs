@@ -10,6 +10,7 @@
 #![warn(rustdoc::broken_intra_doc_links)]
 
 pub mod broker;
+pub mod desktop;
 pub mod drive;
 pub mod web;
 

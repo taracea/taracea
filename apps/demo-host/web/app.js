@@ -294,8 +294,29 @@ function createWorkerTransport(worker) {
   };
 }
 
+// The desktop host runs the app and the host state itself (wasmtime) and only
+// asks the page to render. Commands go to the embedder over the loopback server.
+function createRemoteTransport() {
+  return {
+    mode: "remote",
+    async command(cmd, payload) {
+      const reply = await fetch("/api/command", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ cmd, payload }),
+      });
+      if (!reply.ok) throw new Error(await reply.text());
+      return reply.json();
+    },
+  };
+}
+
 async function createTransport() {
-  const inline = new URLSearchParams(location.search).has("inline");
+  const query = new URLSearchParams(location.search);
+  if (query.has("remote")) {
+    return createRemoteTransport();
+  }
+  const inline = query.has("inline");
   if (!inline && typeof Worker === "function") {
     return createWorkerTransport(new Worker("/worker.js", { type: "module" }));
   }

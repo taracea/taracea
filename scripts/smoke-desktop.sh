@@ -14,7 +14,7 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
 
-if [[ ! -d apps/demo-host/web/generated/app ]]; then
+if [[ ! -d apps/demo-host/web/generated/app || ! -f target/taracea-files.component.wasm ]]; then
   ./scripts/build-web.sh
 fi
 

@@ -1690,6 +1690,7 @@ pub struct SizeState {
 
 /// The resolved CSS colors.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct PaletteState {
     /// Page background.
     pub surface: String,

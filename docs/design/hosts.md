@@ -101,27 +101,38 @@ A native GPU host is a later, additive target:
   accessibility tree, and the same `taracea-layout` geometry.
 - It must pass the same primitive and geometry suites before it ships.
 
-**Status:** the shell and the Linux native chrome are implemented; the wasmtime
-runtime and the dedicated CI job are pending. `taracea-host-desktop` opens a
-WebView over the shared renderer, and `taracea-files-desktop` serves the same
-page and broker on an ephemeral loopback port. On Linux the shell is a GTK
-window with a native menu bar (File → Open Folder…, Reload, Quit; Help → About),
-a native folder chooser, drag and drop of a directory, and `--open PATH` as the
-deep link. A loopback control port makes the instance single: a second process
-forwards its `--open` path and exits, and the running one calls the embedder's
-`on_open` hook and reloads the page. The embedder points the broker at the new
-directory (`FilesBroker::set_root`); shell actions never reach the app.
+**Status:** the shell, the Linux native chrome and the sandboxed wasmtime runtime
+are implemented; the tray and the dedicated CI job are pending.
+`taracea-host-desktop` opens a WebView over the shared renderer, and
+`taracea-files-desktop` serves the same page and broker on an ephemeral loopback
+port. On Linux the shell is a GTK window with a native menu bar (File → Open
+Folder…, Reload, Quit; Help → About), a native folder chooser, drag and drop of
+a directory, and `--open PATH` as the deep link. A loopback control port makes
+the instance single: a second process forwards its `--open` path and exits, and
+the running one calls the embedder's `on_open` hook and reloads the page. The
+embedder points the broker at the new directory (`FilesBroker::set_root`); shell
+actions never reach the app.
+
+The desktop demo runs in **sandboxed mode**: `DesktopEngine` loads the same app
+component the browser uses into wasmtime (`taracea-wasm`), drives the shared
+`taracea-host-web` state and routes `call` effects to the broker (`fs.list`).
+The page is only the renderer (`?remote`): it posts commands to `/api/command`
+and draws the frame JSON the host returns, so the browser's host-wasm component
+is replaced by the native `WebHost`. The native folder dialog is shell-level;
+exposing an `open` operation through the broker is embedder policy.
 
 `scripts/smoke-desktop.sh` boots the shell headless (Xvfb plus a session bus) and
-passes only when the app has rendered a non-empty frame. The crate's `desktop`
-feature keeps `wry`/GTK out of the portable CI jobs; the browser-facing docs
-remain the source of truth for the renderer.
+passes only when the app has rendered a non-empty frame; the
+`desktop_engine` test runs the same component against the broker and asserts the
+listing and key dispatch. The crate's `desktop` feature keeps `wry`/GTK out of
+the portable CI jobs; the browser-facing docs remain the source of truth for the
+renderer.
 
 Environment notes: on musl the final binary needs dynamic linking
 (`-C target-feature=-crt-static -L/usr/lib -L/lib`, applied by the smoke script
-to the bin only). Remaining work: tray, the wasmtime/native-link runtime and the
-dedicated CI job. macOS/Windows keep the `winit` + `wry` shell and their native
-menus are the next platform step.
+to the bin only). Remaining work: tray, the native-link runtime and the dedicated
+CI job. macOS/Windows keep the `winit` + `wry` shell and their native menus are
+the next platform step.
 
 ## Headless (`headless`)
 

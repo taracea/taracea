@@ -20,11 +20,12 @@ use std::error::Error;
 use std::io::{BufRead, BufReader, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, mpsc};
+use std::sync::{Arc, Mutex, mpsc};
 use std::thread;
 use std::time::Duration;
 
 use taracea_demo_host::FilesBroker;
+use taracea_demo_host::desktop::DesktopEngine;
 use taracea_demo_host::web::WebServer;
 use taracea_host_desktop::{DesktopOptions, OpenRoot, run};
 
@@ -37,6 +38,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut open = None;
     let mut smoke = false;
     let mut generated = None;
+    let mut app = None;
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         match arg.as_str() {
@@ -44,6 +46,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             "--root" => root = args.next(),
             "--open" => open = args.next().map(PathBuf::from),
             "--generated" => generated = args.next(),
+            "--app" => app = args.next(),
             other => root = Some(other.to_owned()),
         }
     }
@@ -97,9 +100,29 @@ fn main() -> Result<(), Box<dyn Error>> {
         );
     }
 
-    let server = WebServer::bind("127.0.0.1:0", Arc::clone(&broker), generated)?;
-    let url = server.url()?;
+    let app = app
+        .or_else(|| std::env::var("TARACEA_DESKTOP_APP").ok())
+        .unwrap_or_else(|| "target/taracea-files.component.wasm".to_owned());
+    if !Path::new(&app).is_file() {
+        return Err(format!(
+            "app component not found at {app}; run scripts/build-web.sh or pass --app"
+        )
+        .into());
+    }
+    let engine = Arc::new(Mutex::new(DesktopEngine::new(&app, Arc::clone(&broker))?));
+    let server = WebServer::bind("127.0.0.1:0", Arc::clone(&broker), generated)?.with_commands(
+        Arc::new(move |cmd, payload| {
+            let mut engine = engine
+                .lock()
+                .map_err(|_| "desktop engine lock poisoned".to_owned())?;
+            engine
+                .command(cmd, payload)
+                .map_err(|error| error.to_string())
+        }),
+    );
+    let url = format!("{}?remote", server.url()?);
     println!("Taracea Desktop on {url}");
+    println!("app component: {app}");
     println!("broker root: {}", broker.root().display());
     let _server = server.spawn();
 

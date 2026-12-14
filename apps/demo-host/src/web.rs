@@ -23,15 +23,20 @@ const APP: &str = include_str!("../web/app.js");
 const ENGINE: &str = include_str!("../web/engine.js");
 const WORKER: &str = include_str!("../web/worker.js");
 
+/// Handles one renderer command (`/api/command`) and returns a frame JSON value.
+pub type CommandHandler =
+    Arc<dyn Fn(&str, &serde_json::Value) -> Result<serde_json::Value, String> + Send + Sync>;
+
 /// A bound server, ready to serve in this thread or in the background.
 pub struct WebServer {
     listener: TcpListener,
-    state: Arc<State>,
+    state: State,
 }
 
 struct State {
     broker: Arc<FilesBroker>,
     generated: PathBuf,
+    commands: Option<CommandHandler>,
 }
 
 impl WebServer {
@@ -44,8 +49,19 @@ impl WebServer {
         let listener = TcpListener::bind(address)?;
         Ok(Self {
             listener,
-            state: Arc::new(State { broker, generated }),
+            state: State {
+                broker,
+                generated,
+                commands: None,
+            },
         })
+    }
+
+    /// Attaches the renderer command bridge used by the desktop runtime.
+    #[must_use]
+    pub fn with_commands(mut self, handler: CommandHandler) -> Self {
+        self.state.commands = Some(handler);
+        self
     }
 
     /// The bound address. Useful with port `0` in tests and the desktop host.
@@ -78,10 +94,11 @@ impl WebServer {
 
     /// Serves until the process exits.
     pub fn serve(self) {
+        let state = Arc::new(self.state);
         for stream in self.listener.incoming() {
             match stream {
                 Ok(stream) => {
-                    let state = Arc::clone(&self.state);
+                    let state = Arc::clone(&state);
                     thread::spawn(move || {
                         if let Err(error) = handle(stream, &state) {
                             eprintln!("request failed: {error}");
@@ -97,6 +114,13 @@ impl WebServer {
     pub fn spawn(self) -> JoinHandle<()> {
         thread::spawn(move || self.serve())
     }
+}
+
+#[derive(Deserialize)]
+struct CommandBody {
+    cmd: String,
+    #[serde(default)]
+    payload: serde_json::Value,
 }
 
 #[derive(Deserialize)]
@@ -180,6 +204,19 @@ fn route(state: &Arc<State>, request: &Request) -> Result<(u16, &'static str, Ve
                 200,
                 "application/json",
                 serde_json::to_vec(&value).map_err(|error| error.to_string())?,
+            ))
+        }
+        ("POST", "/api/command") => {
+            let Some(handler) = state.commands.as_ref() else {
+                return Ok(not_found());
+            };
+            let body: CommandBody = serde_json::from_slice(&request.body)
+                .map_err(|error| format!("command json: {error}"))?;
+            let frame = handler(&body.cmd, &body.payload)?;
+            Ok((
+                200,
+                "application/json",
+                serde_json::to_vec(&frame).map_err(|error| error.to_string())?,
             ))
         }
         ("GET", "/api/audit") => {
