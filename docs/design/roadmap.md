@@ -111,7 +111,9 @@ scroll, hit testing and pixel geometry. The `taracea-files-web` preview serves t
 bindings on `0.0.0.0:5180` and exposes only a demo `/api/call` broker for
 `fs.list`; an embedder such as Anthracite replaces that transport. Canvas metrics,
 native IME input, worker isolation, Playwright/axe and the cross-host parity suite
-are still pending. See [web.md](web.md).
+are still pending. Known tech debt: the DOM mirror uses `div` + ARIA for every
+node; native semantic elements wait for focus/IME/ARIA coverage. See
+[web.md](web.md).
 
 ## Phase 5 — Desktop host
 

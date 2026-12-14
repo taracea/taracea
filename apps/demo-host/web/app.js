@@ -83,6 +83,9 @@ function render(next) {
   }
 
   for (const node of next.nodes) {
+    // Tech debt: every node is a div with an ARIA role. The host owns focus and
+    // input, so native elements stay out until they cannot steal either. See
+    // docs/design/web.md#tech-debt.
     const element = document.createElement("div");
     element.className = `node kind-${node.kind} role-${node.role}`;
     element.id = `node-${node.id}`;

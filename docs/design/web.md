@@ -171,6 +171,24 @@ wasm-tools validate target/taracea-web-host.component.wasm
 interfaces and `validate` checks the binary. The generated `.d.ts` files in
 `web/generated` document the JavaScript shape of every WIT type.
 
+## Tech debt
+
+- **Every DOM node is a `div` with an ARIA role.** This is deliberate in the
+  parity slice: the host owns focus, key routing, hit testing, clipping and
+  scrolling, and a uniform `div` tree cannot steal focus or add browser
+  activation behavior that the TUI does not have. The semantic role, label,
+  state and `aria-activedescendant` still expose the tree to assistive
+  technology.
+  - What it gives up: native button/form behavior, native text selection and
+    copy, `input` composition semantics, and some screen-reader affordances that
+    come from real elements.
+  - When to revisit: after Playwright/axe cover parity, and when the host can
+    prove that role-preserving elements (`button`, `h2`, `table`/`tr`/`td`,
+    `input`) do not steal focus or diverge from the terminal. Keep the semantic
+    tree as the source of truth either way.
+  - Not a V1 blocker. The app and the host contracts do not depend on the tag
+    name.
+
 ## Not in this slice
 
 - canvas text metrics instead of the deterministic monospace metrics;
