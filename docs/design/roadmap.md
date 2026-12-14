@@ -155,7 +155,10 @@ calls with explicit `timeout`/`cancelled` results; wasmtime runs with
 host-configured fuel, memory and an epoch execution deadline, poisoning the
 instance on exhaustion, a timeout or a fatal guest error; and a fixed-seed fuzz
 pass covers the validator, events, broker payloads and mutated components.
-Coverage-guided fuzzing remains optional rather than blocking.
+Coverage-guided fuzzing remains optional: it needs a glibc runner with a nightly
+toolchain and `cargo-fuzz`, while the reference environment is stable musl.
+Resources are configured per instance (`WasmHost::with_resources`, therefore per
+app); the wasmtime upgrade waits for the workspace MSRV to rise above `1.88`.
 
 ## Phase 7 — Tooling and packaging
 
