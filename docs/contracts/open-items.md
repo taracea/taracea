@@ -76,7 +76,7 @@ Silence is not acceptance. A changed decision that is not recorded is drift.
 | OI-29 | Security | Paste limits and clipboard sandboxing? | Plain text, 1 MiB cap; no HTML. | open |
 | OI-30 | Desktop | Native GPU host trigger? | Latency, GPU-heavy views or missing OS integration; new ADR. | deferred |
 | OI-31 | Desktop | Native menu/tray/DnD/deep-link events? | Host-side in V1; event schema later. | deferred |
-| OI-32 | ABI | Exact minor or range? | Host accepts major `1` and the minors it supports. | proposed |
+| OI-32 | ABI | Exact minor or range? | Host accepts major `1` and the minors it supports. | accepted 2026-12-14 |
 | OI-33 | ABI | Manifest caching and re-describe? | No manifest in the core; V2 platform profile only. | deferred |
 | OI-44 | ABI | Component only, or a plain wasm module fallback? | Component only in V1; `jco` for web; a plain module is a separate profile. | accepted 2026-12-14 |
 | OI-45 | ABI/Host | One instance per screen, and what on a fatal error? | One instance per screen; a host may run several; fatal error unloads, no auto-restart. | accepted 2026-12-14 |

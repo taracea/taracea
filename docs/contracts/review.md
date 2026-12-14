@@ -158,13 +158,13 @@ goldens are unambiguous.
 
 | # | Stop | What the plan says | Question to answer | OI | Decision |
 | --- | --- | --- | --- | --- | --- |
-| T5.1 | Envelope | `abi`, `kind`, `value`; no frame and no wire version. | Is the envelope enough to identify a golden and reject a mismatch? | OI-53 | A / C / D |
-| T5.2 | Projection rules | Records, enums, variants, flags, options, bytes, finite floats. | Are the JSON rules unambiguous for independent tools? | — | A / C / D |
-| T5.3 | Context and event | Field names and variant payloads mirror the WIT schema. | Can a reviewer read a context/event golden without the code? | — | A / C / D |
-| T5.4 | Update, tree and state | Full records, pre-order nodes, explicit options. | Is a full-value golden better than a sparse/diff golden? | — | A / C / D |
-| T5.5 | Props and effects | One full props record; effect variants in order. | Is one full record the right trade-off versus optional fields? | OI-10 | A / C / D |
-| T5.6 | Validation | The host validates the typed value; a golden is test input, not host input. | Does this keep JSON out of the hot path? | — | A / C / D |
-| T5.7 | Versioning and vectors | The envelope carries the ABI string; the suite owns the vectors. | Do you want a supported-minor range in the envelope, or only the world string? | OI-32 | A / C / D |
+| T5.1 | Envelope | `abi`, `kind`, `value`; no frame and no wire version. | Is the envelope enough to identify a golden and reject a mismatch? | OI-53 | A · 2026-12-14 |
+| T5.2 | Projection rules | Records, enums, variants, flags, options, bytes, finite floats. | Are the JSON rules unambiguous for independent tools? | — | A · 2026-12-14 |
+| T5.3 | Context and event | Field names and variant payloads mirror the WIT schema. | Can a reviewer read a context/event golden without the code? | — | A · 2026-12-14 |
+| T5.4 | Update, tree and state | Full records, pre-order nodes, explicit options. | Is a full-value golden better than a sparse/diff golden? | — | A · 2026-12-14 |
+| T5.5 | Props and effects | One full props record; effect variants in order. | Is one full record the right trade-off versus optional fields? | OI-10 | A · 2026-12-14 |
+| T5.6 | Validation | The host validates the typed value; a golden is test input, not host input. | Does this keep JSON out of the hot path? | — | A · 2026-12-14 |
+| T5.7 | Versioning and vectors | The envelope carries the ABI string; the suite owns the vectors. | Do you want a supported-minor range in the envelope, or only the world string? | OI-32 | A · 2026-12-14 |
 
 ---
 
