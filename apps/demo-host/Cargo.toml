@@ -30,11 +30,11 @@ taracea-core = { workspace = true }
 taracea-host-core = { workspace = true }
 taracea-host-desktop = { workspace = true, optional = true }
 taracea-host-tui = { workspace = true }
+taracea-host-web = { workspace = true }
 taracea-wasm = { workspace = true }
 
 [dev-dependencies]
 taracea-headless = { workspace = true }
-taracea-host-web = { workspace = true }
 
 [[bin]]
 name = "taracea-files-tui"
