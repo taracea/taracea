@@ -140,6 +140,18 @@ impl WebHost {
         &self.context
     }
 
+    /// The effects of the last update.
+    #[must_use]
+    pub const fn effects(&self) -> &Effects {
+        &self.effects
+    }
+
+    /// The focused node in the current tree.
+    #[must_use]
+    pub const fn focused(&self) -> Option<NodeId> {
+        self.focus
+    }
+
     /// The last committed tree.
     #[must_use]
     pub const fn tree(&self) -> Option<&Tree> {
@@ -156,12 +168,6 @@ impl WebHost {
     #[must_use]
     pub const fn snapped(&self) -> Option<&SnappedLayout> {
         self.snapped.as_ref()
-    }
-
-    /// The focused node in the current tree.
-    #[must_use]
-    pub const fn focused(&self) -> Option<NodeId> {
-        self.focus
     }
 
     /// The node currently under the pointer.

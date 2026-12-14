@@ -77,6 +77,11 @@ jobs:
           TARACEA_FILES_WASM=$PWD/files.wasm \
             cargo test -p taracea-demo-host --test broker_call
 
+      - name: Test cross-host parity
+        run: |
+          TARACEA_FILES_WASM=$PWD/files.wasm \
+            cargo test -p taracea-demo-host --test parity
+
       - name: Build web bindings
         run: ./scripts/build-web.sh
 

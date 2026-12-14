@@ -116,6 +116,28 @@ The stage keeps DOM focus and maps keys and pointer input to host calls. Hover i
 applied locally from the DOM target so it does not wait for a frame. Renders are
 coalesced with `requestAnimationFrame`.
 
+## Parity
+
+Phase 4 exits when the same app produces the same semantics on both hosts.
+`apps/demo-host/tests/parity.rs` mounts `FilesApp` on `TuiHost` and on
+`WebHost`, sends the same script of normalized events and portable chords, and
+compares the projection from `taracea-conformance::semantic` after every step:
+the golden tree (roles, labels, props, state, keys and order), the host-owned
+focus and the effect list. Geometry is excluded because the cell and pixel
+snaps legitimately differ.
+
+The script covers refresh through a chord, tab order, typing into the filter,
+opening a directory through `fs.list`, going back, refreshing from the button
+and clearing the filter. Key routing is compared too: both hosts must return the
+same events for the same chord. The native app always runs; setting
+`TARACEA_FILES_WASM` also runs the sandboxed component twice (one instance per
+host), which is what CI does after building `files.wasm`.
+
+```sh
+cargo test -p taracea-demo-host --test parity
+TARACEA_FILES_WASM=$PWD/files.wasm cargo test -p taracea-demo-host --test parity
+```
+
 ## Performance
 
 - No UI event crosses the network. The busiest path is a wasm call plus a DOM

@@ -869,6 +869,7 @@ dependencies = [
  "taracea-core",
  "taracea-host-core",
  "taracea-host-tui",
+ "taracea-host-web",
  "taracea-wasm",
 ]
 

@@ -236,6 +236,7 @@ impl App for FilesApp {
                 Element::new(Kind::TextBox)
                     .label("Filter")
                     .value(self.filter.clone())
+                    .focusable(true)
                     .action(FILES_FILTER),
             )
             .child(

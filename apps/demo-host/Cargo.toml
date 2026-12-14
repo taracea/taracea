@@ -27,6 +27,9 @@ taracea-host-core = { workspace = true }
 taracea-host-tui = { workspace = true }
 taracea-wasm = { workspace = true }
 
+[dev-dependencies]
+taracea-host-web = { workspace = true }
+
 [[bin]]
 name = "taracea-files-tui"
 path = "src/bin/files-tui.rs"
