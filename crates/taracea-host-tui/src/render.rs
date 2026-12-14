@@ -36,6 +36,7 @@ pub(crate) fn paint(
             continue;
         };
         let offset = scroll.offset(node.id);
+        let offset_x = scroll.offset_x(node.id);
         let clip = scroll.clip(node.id);
         let selected = if Some(node.id) == focus {
             selection
@@ -54,6 +55,7 @@ pub(crate) fn paint(
                     node_x: rect.x,
                     node_width: rect.width,
                     offset,
+                    offset_x,
                     clip,
                 },
             );
@@ -117,7 +119,8 @@ fn paint_caret(
         .chars()
         .map(|ch| UnicodeWidthChar::width(ch).unwrap_or(0))
         .sum();
-    let x = line.rect.x.max(0) as usize + advance;
+    let offset_x = scroll.offset_x(id);
+    let x = (line.rect.x - offset_x).max(0) as usize + advance;
     let offset = scroll.offset(id);
     let y = line.rect.y - offset;
     let Some(rect) = snapped.rects.get(id.index()) else {
@@ -189,6 +192,7 @@ struct LineContext {
     node_x: i32,
     node_width: i32,
     offset: i32,
+    offset_x: i32,
     clip: Option<Clip>,
 }
 
@@ -205,6 +209,7 @@ fn paint_line(
         node_x,
         node_width,
         offset,
+        offset_x,
         clip,
     } = ctx;
     let y = line.rect.y - offset;
@@ -214,7 +219,7 @@ fn paint_line(
     if clip.is_some_and(|clip| !clip.contains_row(y)) {
         return;
     }
-    let x = line.rect.x.max(0) as usize;
+    let x = (line.rect.x - offset_x).max(0) as usize;
     let node_right = node_x.max(0) as usize + node_width.max(0) as usize;
     let clip_right = clip.map_or(i32::MAX, |clip| clip.x1.max(0)) as usize;
     let limit = node_right.min(screen.width()).min(clip_right);

@@ -409,6 +409,13 @@ stage.addEventListener(
   (event) => {
     event.preventDefault();
     const { x, y } = point(event);
+    if (event.shiftKey) {
+      const columns = event.deltaY > 0 ? 1 : -1;
+      enqueue(async () => {
+        render(await command("wheel-h", { x, y, columns }));
+      });
+      return;
+    }
     const lines = event.deltaY > 0 ? 1 : -1;
     enqueue(async () => {
       render(await command("wheel", { x, y, lines }));

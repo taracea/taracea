@@ -188,6 +188,13 @@ impl web::Guest for Component {
         })
     }
 
+    fn wheel_h(x: f32, y: f32, columns: i32) -> web::Step {
+        with_host(|host| {
+            let events = host.wheel_h(x, y, columns);
+            action_step(host, events)
+        })
+    }
+
     fn resize(viewport: types::Size) -> Result<web::Step, String> {
         HOST.with(|slot| {
             let mut slot = slot.borrow_mut();

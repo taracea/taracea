@@ -137,6 +137,7 @@ interface host {
     pointer: func(x: f32, y: f32) -> step;
     click: func(x: f32, y: f32) -> step;
     wheel: func(x: f32, y: f32, lines: s32) -> step;
+    wheel-h: func(x: f32, y: f32, columns: s32) -> step;
     resize: func(viewport: size) -> result<step, string>;
     current: func() -> frame;
     context-event: func() -> event;

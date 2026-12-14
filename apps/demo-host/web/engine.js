@@ -199,6 +199,8 @@ export function createEngine({ onFrame } = {}) {
         return settle(host.click(payload.x, payload.y));
       case "wheel":
         return settle(host.wheel(payload.x, payload.y, payload.lines));
+      case "wheel-h":
+        return settle(host.wheelH(payload.x, payload.y, payload.columns));
       case "resize":
         return resize(payload.viewport);
       case "metrics":

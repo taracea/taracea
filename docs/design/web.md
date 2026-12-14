@@ -130,6 +130,10 @@ as CSS variables, the focus ring uses the `focus` token, and a focused textbox
 gets a caret at the host-provided position. ARIA comes from role, label and
 state, and the stage exposes `aria-activedescendant`.
 
+Scroll offsets arrive in the frame already applied to rectangles, lines, caret and
+selection; `Shift`+wheel sends `wheel-h`, which the host resolves like any other
+wheel against the nearest scroll container.
+
 The stage keeps DOM focus and maps keys and pointer input to host calls. Hover is
 applied locally from the DOM target so it does not wait for a frame. Renders are
 coalesced with `requestAnimationFrame`.

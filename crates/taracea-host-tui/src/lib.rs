@@ -831,6 +831,18 @@ impl TuiHost {
     /// `lines` is positive to reveal content further down. Returns the hover
     /// events caused by content moving under a stationary pointer.
     pub fn wheel(&mut self, x: f32, y: f32, lines: i32) -> Vec<Event> {
+        self.scroll_at(x, y, 0, lines.saturating_mul(WHEEL_LINES))
+    }
+
+    /// Scrolls the nearest scroll container horizontally.
+    ///
+    /// `columns` is positive to reveal content further right. Returns the hover
+    /// events caused by content moving under a stationary pointer.
+    pub fn wheel_h(&mut self, x: f32, y: f32, columns: i32) -> Vec<Event> {
+        self.scroll_at(x, y, columns.saturating_mul(WHEEL_COLUMNS), 0)
+    }
+
+    fn scroll_at(&mut self, x: f32, y: f32, dx: i32, dy: i32) -> Vec<Event> {
         self.pointer = Some((x, y));
         let Some(target) = self.hit_test(x, y) else {
             return Vec::new();
@@ -847,21 +859,12 @@ impl TuiHost {
         let Some(container) = container else {
             return Vec::new();
         };
-        let max = scroll::max_offset(tree, snapped, container);
-        let current = scroll::window_y(tree, &self.scroll, container).unwrap_or(0);
-        let next = (current + lines * WHEEL_LINES).clamp(0, max);
-        if next == current {
-            return Vec::new();
-        }
-        let Some(index) = self
-            .scroll
-            .iter()
-            .position(|window| focus::resolve(tree, &window.anchor) == Some(container))
+        let Some((container, next_x, next_y)) =
+            scroll::scroll_by(tree, snapped, &mut self.scroll, container, dx, dy)
         else {
             return Vec::new();
         };
-        self.scroll[index].y = next;
-        self.repaint(false, &[(container, next)]);
+        self.repaint(false, &[(container, next_x, next_y)]);
         self.hover_events(x, y)
     }
 
@@ -1108,7 +1111,7 @@ impl TuiHost {
                     node: next_focus.map(|id| id.0),
                 });
             }
-            push_scroll(&scroll_changes, self.cell.height, &mut trace);
+            push_scroll(&scroll_changes, self.cell, &mut trace);
             push_theme(
                 self.context.theme,
                 self.context.color,
@@ -1181,7 +1184,7 @@ impl TuiHost {
                 node: next_focus.map(|id| id.0),
             });
         }
-        push_scroll(&scroll_changes, self.cell.height, &mut trace);
+        push_scroll(&scroll_changes, self.cell, &mut trace);
         push_theme(
             self.context.theme,
             self.context.color,
@@ -1264,7 +1267,7 @@ impl TuiHost {
         events
     }
 
-    fn repaint(&mut self, focus_changed: bool, scroll_changes: &[(NodeId, i32)]) {
+    fn repaint(&mut self, focus_changed: bool, scroll_changes: &[(NodeId, i32, i32)]) {
         let (Some(tree), Some(layout), Some(snapped)) = (
             self.tree.as_ref(),
             self.layout.as_ref(),
@@ -1299,7 +1302,7 @@ impl TuiHost {
                 node: self.focus.map(|id| id.0),
             });
         }
-        push_scroll(scroll_changes, self.cell.height, &mut trace);
+        push_scroll(scroll_changes, self.cell, &mut trace);
         push_theme(
             self.context.theme,
             self.context.color,
@@ -1340,7 +1343,8 @@ impl TuiHost {
                 continue;
             };
             let offset = view.offset(node.id);
-            let x0 = rect.x;
+            let offset_x = view.offset_x(node.id);
+            let x0 = rect.x - offset_x;
             let y0 = rect.y - offset;
             if cx < x0 || cx >= x0 + rect.width || cy < y0 || cy >= y0 + rect.height {
                 continue;
@@ -1394,7 +1398,7 @@ impl TuiHost {
         }
     }
 
-    fn reveal_focused(&mut self) -> Option<(NodeId, i32)> {
+    fn reveal_focused(&mut self) -> Option<(NodeId, i32, i32)> {
         let focus = self.focus?;
         let tree = self.tree.as_ref()?;
         let snapped = self.snapped.as_ref()?;
@@ -1434,7 +1438,8 @@ impl TuiHost {
             return true;
         };
         self.scroll[index].y = target;
-        self.repaint(false, &[(container, target)]);
+        let x = self.scroll[index].x;
+        self.repaint(false, &[(container, x, target)]);
         self.queue_hover();
         true
     }
@@ -1548,6 +1553,7 @@ fn actionable(node: &Node) -> bool {
 
 /// Lines moved by one wheel notch.
 const WHEEL_LINES: i32 = 3;
+const WHEEL_COLUMNS: i32 = 4;
 
 /// The nearest enabled focusable node at or above `target`.
 fn focus_target(tree: &Tree, target: NodeId, disabled: &[bool]) -> Option<NodeId> {
@@ -1589,19 +1595,19 @@ fn targeted(tree: &Tree, kind: EventKind, id: NodeId) -> Event {
     event
 }
 
-fn record_change(changes: &mut Vec<(NodeId, i32)>, change: Option<(NodeId, i32)>) {
-    if let Some((id, y)) = change {
-        changes.retain(|(node, _)| *node != id);
-        changes.push((id, y));
+fn record_change(changes: &mut Vec<(NodeId, i32, i32)>, change: Option<(NodeId, i32, i32)>) {
+    if let Some((id, x, y)) = change {
+        changes.retain(|(node, _, _)| *node != id);
+        changes.push((id, x, y));
     }
 }
 
-fn push_scroll(changes: &[(NodeId, i32)], cell_height: f32, trace: &mut Vec<Command>) {
-    for (node, y) in changes {
+fn push_scroll(changes: &[(NodeId, i32, i32)], cell: CellMetrics, trace: &mut Vec<Command>) {
+    for (node, x, y) in changes {
         trace.push(Command::Scroll {
             node: node.0,
-            x: 0.0,
-            y: *y as f32 * cell_height,
+            x: *x as f32 * cell.width,
+            y: *y as f32 * cell.height,
         });
     }
 }
@@ -1613,7 +1619,7 @@ fn prepare_scroll(
     old_focus: Option<NodeId>,
     next_focus: Option<NodeId>,
     effects: &Effects,
-) -> Vec<(NodeId, i32)> {
+) -> Vec<(NodeId, i32, i32)> {
     let mut changes = scroll::reconcile(tree, snapped, windows);
     if old_focus != next_focus
         && let Some(focus) = next_focus
@@ -2484,6 +2490,59 @@ mod tests {
         host.dispatch_key(&mut app, ctrl('x')).unwrap();
         assert_eq!(app.value, "");
         assert_eq!(host.take_clipboard().as_deref(), Some("a b"));
+    }
+
+    #[test]
+    fn a_wide_row_scrolls_horizontally() {
+        struct WideApp;
+
+        impl App for WideApp {
+            fn init(_context: &Context) -> Self {
+                Self
+            }
+
+            fn view(&self, _context: &Context) -> Element {
+                Element::new(Kind::Column).child(
+                    Element::new(Kind::Table).label("wide").child(
+                        Element::new(Kind::Row).child(
+                            Element::new(Kind::Text)
+                                .role(Role::Cell)
+                                .text("x".repeat(200)),
+                        ),
+                    ),
+                )
+            }
+
+            fn update(&mut self, _event: Event, _context: &Context) -> Effects {
+                Effects::none()
+            }
+        }
+
+        let context = context(20, 6);
+        let mut app = WideApp;
+        let mut host = TuiHost::new(context).unwrap();
+        host.mount(&mut app).unwrap();
+        let table = host
+            .tree()
+            .unwrap()
+            .nodes
+            .iter()
+            .find(|node| node.kind == Kind::Table)
+            .unwrap()
+            .id;
+        let rect = host.snapped().unwrap().rects[table.index()];
+        let x = rect.x as f32 + rect.width as f32 / 2.0;
+        let y = rect.y as f32 + rect.height as f32 / 2.0;
+
+        let _ = host.wheel_h(x, y, 1);
+        assert!(
+            host.trace().iter().any(|command| matches!(
+                command,
+                Command::Scroll { x, .. } if *x > 0.0
+            )),
+            "trace: {:?}",
+            host.trace()
+        );
     }
 
     #[test]
