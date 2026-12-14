@@ -124,7 +124,7 @@ events then carry the same action.
 
 | Kind | Content | Children | Default role |
 | --- | --- | --- | --- |
-| `view` | none | any | `none` |
+| `container` | none | any | `none` |
 | `row` | none | any | `none` |
 | `column` | none | any | `none` |
 | `spacer` | none | none | `none` |
@@ -231,12 +231,12 @@ pub enum Overflow { Visible, Clip, Scroll }
 | `grow` | any flex child | `>= 0`; `0` means no grow |
 | `shrink` | any flex child | `>= 0`; `1` is the normal shrink factor |
 | `basis` | any flex child | `Auto` or `>= 0` logical units |
-| `padding` | `view`, `row`, `column`, `table`, `tabs` | `>= 0` per edge |
-| `gap` | `view`, `row`, `column`, `table`, `tabs` | `>= 0` |
-| `align` | `view`, `row`, `column`, `table`, `tabs` | cross-axis alignment of children |
+| `padding` | `container`, `row`, `column`, `table`, `tabs` | `>= 0` per edge |
+| `gap` | `container`, `row`, `column`, `table`, `tabs` | `>= 0` |
+| `align` | `container`, `row`, `column`, `table`, `tabs` | cross-axis alignment of children |
 | `justify` | `row`, `column`, `table` | main-axis distribution |
 | `wrap` | `text`, `heading`, `row`, `column` | text wrap or flex wrap |
-| `overflow` | `view`, `row`, `column`, `table`, `tabs` | `visible`, clip or host-owned scroll |
+| `overflow` | `container`, `row`, `column`, `table`, `tabs` | `visible`, clip or host-owned scroll |
 | `min_*` / `max_*` | any | `>= 0`; `min <= max` when both are present |
 | `disabled` | any | disables the node and its descendants |
 | `focusable` | interactive nodes | participates in Tab order |

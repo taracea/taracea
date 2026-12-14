@@ -106,7 +106,7 @@ them.
 
 | Kind | Flex direction | Intrinsic size | Defaults |
 | --- | --- | --- | --- |
-| `view` | column | none | align stretch, justify start |
+| `container` | column | none | align stretch, justify start |
 | `row` | row | none | align stretch, justify start |
 | `column` | column | none | align stretch, justify start |
 | `table` | column | none | align stretch, justify start |

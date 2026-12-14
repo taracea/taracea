@@ -71,7 +71,7 @@ interface types {
     }
 
     enum kind {
-        view,
+        container,
         row,
         column,
         spacer,

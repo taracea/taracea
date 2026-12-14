@@ -35,7 +35,7 @@ Every host emits the same logical command sequence for the same tree and input.
 The trace is the cross-host conformance surface; screenshots are host-specific.
 
 ```json
-{"seq": 0, "op": "create", "node": 0, "parent": null, "index": 0, "kind": "view"}
+{"seq": 0, "op": "create", "node": 0, "parent": null, "index": 0, "kind": "container"}
 ```
 
 | Op | Fields | Meaning |

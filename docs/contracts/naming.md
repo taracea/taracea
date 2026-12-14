@@ -99,13 +99,13 @@ registry history; it is not reused.
 | Role | `Role` | `A11yRole` | open | closed set |
 | Host features | `Capabilities` | `Features`, `HostFeatures` | open | avoid confusion with platform authority (V2) |
 | Builder | `Element` | `El`, `Builder`, `Ui` | open | `Element::new` |
-| App method | `view` | `render`, `build` | open | **conflicts with kind `view`** |
+| App method | `view` | `render`, `build` | accepted 2026-12-14 | kind is `container`; no conflict |
 | App method | `update` | `event`, `reduce` | open | ABI export is `event` |
 
-The `view` conflict is load-bearing: `App::view()` returns an `Element`, and
-`Kind::View` is a container. One of the two should change before code. Options:
-rename the kind to `box`/`panel`/`container`, or rename the method to
-`render`/`build`.
+The `view` conflict was load-bearing: `App::view()` returns an `Element`, and
+`Kind::View` was a container. Resolved on 2026-12-14: the kind is `container`,
+the method stays `view` (TN.4). `box` was rejected because it is a rectangle in
+the Designer gist and in Rust.
 
 ## Open: events
 
@@ -137,7 +137,7 @@ rename the kind to `box`/`panel`/`container`, or rename the method to
 
 | Group | Current | Alternatives | Status | Note |
 | --- | --- | --- | --- | --- |
-| Container | `view` | `box`, `panel`, `container` | open | conflicts with `App::view` |
+| Container | `container` | `box`, `panel`, `view` | accepted 2026-12-14 | `view` stays as the app method |
 | Horizontal | `row` | `hstack` | open | flex row |
 | Vertical | `column` | `vstack` | open | flex column |
 | Space | `spacer` | `flex-space` | open | grow 1 |
@@ -179,7 +179,7 @@ rename the kind to `box`/`panel`/`container`, or rename the method to
 1. **TN.1** — ABI package and world.
 2. **TN.2** — the three exports.
 3. **TN.3** — artifact, source directory and WIT filename.
-4. **TN.4** — core types, especially the `view` conflict.
+4. **TN.4** — core types; the `view` conflict is resolved with `container`.
 5. **TN.5** — events and effects.
 6. **TN.6** — kinds, roles and props.
 7. **TN.7** — crates, hosts and CLI.

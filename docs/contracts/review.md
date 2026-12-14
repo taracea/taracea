@@ -83,7 +83,7 @@ registry is [naming.md](naming.md).
 
 This pass exists because the first draft used names as if they were settled. They
 are not. The `view` conflict — the app method `App::view()` vs the container kind
-`view` — is the first one that will hurt if it reaches code.
+— is resolved: the kind is `container` (TN.4).
 
 | # | Stop | What it names | Question to answer | OI | Decision |
 | --- | --- | --- | --- | --- | --- |
@@ -92,7 +92,7 @@ are not. The `view` conflict — the app method `App::view()` vs the container k
 | TN.1c | ABI identifier | `taracea:app/component@1` | Is the component world the canonical identifier, or a manifest string? | OI-55, OI-57 | A · 2026-12-14: component type authoritative |
 | TN.2 | Exports | `init`, `dispatch` | Are these the two verbs, or `start`/`handle`? | OI-55 | A · 2026-12-14: `init`/`dispatch` |
 | TN.3 | Artifact and files | `app.wasm`, `app/`, `taracea-app.wit` | Do the build artifact and source layout have the right names? | OI-55 | A · 2026-12-14 |
-| TN.4 | Core types | `App`, `Context`, `Update`, `Tree`, `Node`, `Props`, `Kind`, `Role`, `Element`; gist `Box` is geometry | Is the `view` method vs `view` kind conflict fixed, and are the types named for what they are? | OI-55, OI-59 | A / C / D |
+| TN.4 | Core types | `App`, `Context`, `Update`, `Tree`, `Node`, `Props`, `Kind`, `Role`, `Element`; kind `container`, method `view` | Are the types named for what they are, now that the kind/method conflict is fixed? | OI-55, OI-59 | A · 2026-12-14: `container` + `view` |
 | TN.5 | Events and effects | `press`, `change`, `submit`, `key`, `context`, `result`; `call`, `focus`, `scroll_to`, `notify`, `clipboard`, `dialog`, `schedule` | Do the verbs describe the semantic action, not the platform? | OI-55 | A / C / D |
 | TN.6 | Kinds, roles, props | `text-input` vs `textbox`, `tabs` vs `tablist`, `action`, `label`, `value`, `overflow` | Do kind and role names agree, and is `action` the right word for intent? | OI-55 | A / C / D |
 | TN.6b | Gist names | `Thickness` vs `Edges`; `AxisAlignment`/`ContentAlignment` vs `Align`/`Justify`; `SpaceEvenly` | Borrow the gist's names, keep Taracea's, or mix? | OI-59 | A / C / D |
@@ -138,7 +138,7 @@ written against these types.
 | T4.3 | Manifest | Removed from the core; the component world is the contract. | Should identity/version/signatures live only in the embedder? | OI-11, OI-49 | A · 2026-12-14: removed |
 | T4.4 | Tree structure | Flat, pre-order, one root, ordered children, validated whole. | Is a flat table the right shape, or do you want a recursive builder at the ABI? | — | A / C / D |
 | T4.5 | Identity | `key` for host state; `action` for app intent; ids are tree-local. | Accept the two-identity model? It is the cost of stable focus and event intent. | OI-05 | A / C / D |
-| T4.6 | Kinds | view, row, column, spacer, text, heading, button, text-input, table, tabs. | Is this the right V1 primitive set, or is a `panel`/`scroll` kind needed first? | — | A / C / D |
+| T4.6 | Kinds | container, row, column, spacer, text, heading, button, text-input, table, tabs. | Is this the right V1 primitive set, or is a `panel`/`scroll` kind needed first? | — | A / C / D |
 | T4.7 | Roles and state | Twelve roles; `checked`, `expanded`, `selected`; heading level 2. | Is the role set enough for tables, tabs and forms, and is fixed level 2 acceptable? | OI-17 | A / C / D |
 | T4.8 | Props | Text/value/label/action; grow/shrink/basis; padding/gap; align/justify/wrap; min/max; disabled/focusable/autofocus; overflow. | Is this the full V1 prop set, and is one struct the right schema? | OI-09, OI-10 | A / C / D |
 | T4.9 | Events | press, change, submit, focus, blur, key, pointer, context, result; typed payload. | Does the event set cover real tools (selection, scroll, dialog, command palette)? | OI-07, OI-47 | A / C / D |

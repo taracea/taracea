@@ -320,12 +320,12 @@ registry; the tour reviews it in TN.1–TN.9. The component form is accepted
 (T3.1), the package is `taracea:app@1` and the world is `component` (TN.1/TN.1b,
 2026-12-14). The ABI identifier is the component world
 `taracea:app/component@1`; `describe` and the manifest are removed by T3.0.
-`init`/`dispatch`, `app.wasm`, the `view` kind and the event/effect names are still
-open.
+`init`/`dispatch`, `app.wasm`, the `container` kind and the event/effect names are
+still open.
 
 **Why it matters.** Names that cross the ABI are expensive to rename; names that
-only exist in Rust are cheaper. The `view` conflict (method vs kind) is the first
-one that will hurt if it reaches code.
+only exist in Rust are cheaper. The `view`/`container` conflict is resolved; the
+remaining names are cheaper to change before code.
 
 **Close by.** Accept, change or defer each naming stop in [review.md](review.md);
 mark the name in [naming.md](naming.md).

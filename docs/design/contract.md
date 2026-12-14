@@ -52,7 +52,7 @@ tree {
 - A tree has exactly one root and every node is reachable from it.
 - Children are ordered.
 
-The portable core for V1 is `view`, `row`, `column`, `spacer`, `text`, `heading`,
+The portable core for V1 is `container`, `row`, `column`, `spacer`, `text`, `heading`,
 `button`, `text-input`, `table` and `tabs`. Props are semantic: layout intent,
 text, labels, state and actions. There are no colors, fonts, pixels, borders,
 margins or platform handles.

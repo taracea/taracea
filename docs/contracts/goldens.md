@@ -67,7 +67,7 @@ does not matter; array order does.
         {
           "id": 0,
           "key": null,
-          "kind": "view",
+          "kind": "container",
           "role": "none",
           "state": { "checked": null, "expanded": null, "selected": null },
           "props": {
