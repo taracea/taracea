@@ -189,6 +189,10 @@ export function createEngine({ onFrame } = {}) {
         return settle(host.compositionUpdate(payload));
       case "composition-end":
         return settle(host.compositionEnd(payload));
+      case "paste":
+        return settle(host.paste(payload));
+      case "cut":
+        return settle(host.cut());
       case "pointer":
         return settle(host.pointer(payload.x, payload.y));
       case "click":

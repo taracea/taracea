@@ -265,6 +265,40 @@ test("a text selection is copied to the clipboard", async ({
   await expectMirror(page);
 });
 
+test("cut and paste update the textbox", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await ready(page);
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("hello");
+  await page.keyboard.press("Home");
+  await page.keyboard.press("Shift+ArrowRight");
+  await page.keyboard.press("Shift+ArrowRight");
+  await page.keyboard.press("Control+x");
+  await page.waitForFunction(
+    async () => (await navigator.clipboard.readText()) === "he",
+  );
+  const value = () =>
+    page.evaluate(
+      () =>
+        window.taracea.frame.nodes.find((node) => node.kind === "textbox")
+          ?.text,
+    );
+  await page.waitForFunction(
+    () =>
+      window.taracea.frame.nodes.find((node) => node.kind === "textbox")
+        ?.text === "llo",
+  );
+
+  await page.evaluate(() => navigator.clipboard.writeText("XY"));
+  await page.keyboard.press("Control+v");
+  await page.waitForFunction(
+    () =>
+      window.taracea.frame.nodes.find((node) => node.kind === "textbox")
+        ?.text === "XYllo",
+  );
+  await expectMirror(page);
+});
+
 test("the accessible snapshot stays stable", async ({ page }) => {
   await ready(page);
   await expect(page.locator("#stage")).toMatchAriaSnapshot();

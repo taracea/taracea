@@ -144,11 +144,13 @@ value and `Enter` emits `submit`.
 The caret is drawn as an underline cell and the selection paints with the
 `selection` token, so both stay visible inside the focus ring.
 
-The host keeps no platform dependency: a copy lands in `TuiHost::take_clipboard`
-and the backend writes it with OSC 52. Terminals cannot be probed reliably, so
-the clipboard host feature stays off unless the embedder opts in with
-`TARACEA_OSC52=1`. Cut, paste, IME composition, mouse-driven caret placement and
-multi-line editing are still pending; multi-line needs a new ABI field.
+The host keeps no platform dependency: a copy or cut lands in
+`TuiHost::take_clipboard` and the backend writes it with OSC 52. Terminals
+cannot be probed reliably, so writing (and therefore cut) stays off unless the
+embedder opts in with `TARACEA_OSC52=1`. Paste arrives as a bracketed-paste event
+from the terminal, is normalized to a single line, capped at 1 MiB and inserted
+as one `change`. IME composition, mouse-driven caret placement and multi-line
+editing are still pending; multi-line needs a new ABI field.
 
 ## Theme and color
 
@@ -251,7 +253,7 @@ host bug from the sandbox.
 The following are deliberately deferred and stay visible in the roadmap:
 
 - horizontal scrolling and virtualized tables;
-- cut, paste, IME composition and mouse-driven caret placement;
+- IME composition and mouse-driven caret placement;
 - asynchronous calls, timeouts, cancellation and concurrent-call budgets.
 
 The renderer and focus rules are backend-independent on purpose: they are tested

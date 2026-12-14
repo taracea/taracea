@@ -182,13 +182,19 @@ both wait for the selection slice.
 
 ## Selection and clipboard
 
-The host owns text selection: `Shift`+arrows/`Home`/`End`, `Ctrl+A`, `Ctrl+C` and
-`Escape` are handled in `WebHost::key`. The frame carries
-`selection { node, start, end, text, rects }`; the renderer draws the
+The host owns text selection: `Shift`+arrows/`Home`/`End`, `Ctrl+A`, `Ctrl+C`,
+`Ctrl+X`, `Ctrl+V` and `Escape` are handled in the host or the client. The frame
+carries `selection { node, start, end, text, rects }`; the renderer draws the
 host-provided rectangles under the text, so JavaScript never measures or infers
-the selection. `Ctrl+C` is consumed by the host; the client writes
-`frame.selection.text` with `navigator.clipboard.writeText` and treats a denied
-permission as an embedder concern. Cut and paste land in the next slice.
+the selection.
+
+- Copy: the host consumes `Ctrl+C`; the client writes `frame.selection.text` with
+  `navigator.clipboard.writeText`.
+- Cut: the client reads the current selection text, asks the host to delete it
+  (`cut`) and then writes the saved text.
+- Paste: the client reads `navigator.clipboard.readText()`, and the host inserts
+  it as a single `change` (line breaks become spaces, 1 MiB cap).
+- A denied clipboard permission is logged as an embedder concern.
 
 ## Text metrics
 

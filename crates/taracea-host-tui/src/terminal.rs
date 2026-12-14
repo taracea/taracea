@@ -10,8 +10,9 @@ use std::io::{self, Write};
 
 use crossterm::cursor::{Hide, Show};
 use crossterm::event::{
-    self, DisableMouseCapture, EnableMouseCapture, Event as CrosstermEvent, KeyCode as TuiKeyCode,
-    KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+    self, DisableBracketedPaste, DisableMouseCapture, EnableBracketedPaste, EnableMouseCapture,
+    Event as CrosstermEvent, KeyCode as TuiKeyCode, KeyEvent, KeyEventKind, KeyModifiers,
+    MouseButton, MouseEvent, MouseEventKind,
 };
 use crossterm::terminal::{self, EnterAlternateScreen, LeaveAlternateScreen};
 use crossterm::{execute, queue};
@@ -234,6 +235,11 @@ fn session<A: App, B: Broker>(
             }
             CrosstermEvent::Mouse(mouse) => {
                 handle_mouse(host, app, broker, mouse)?;
+            }
+            CrosstermEvent::Paste(text) => {
+                for event in host.paste(&text) {
+                    host.dispatch_with(app, event, broker)?;
+                }
             }
             _ => {}
         }
@@ -466,7 +472,13 @@ struct Guard {
 impl Guard {
     fn enter(out: &mut impl Write) -> io::Result<Self> {
         terminal::enable_raw_mode()?;
-        if let Err(error) = execute!(out, EnterAlternateScreen, Hide, EnableMouseCapture) {
+        if let Err(error) = execute!(
+            out,
+            EnterAlternateScreen,
+            Hide,
+            EnableMouseCapture,
+            EnableBracketedPaste
+        ) {
             let _ = terminal::disable_raw_mode();
             return Err(error);
         }
@@ -482,7 +494,13 @@ impl Drop for Guard {
         self.active = false;
         let _ = terminal::disable_raw_mode();
         let mut out = io::stdout();
-        let _ = execute!(out, Show, LeaveAlternateScreen, DisableMouseCapture);
+        let _ = execute!(
+            out,
+            Show,
+            LeaveAlternateScreen,
+            DisableMouseCapture,
+            DisableBracketedPaste
+        );
     }
 }
 

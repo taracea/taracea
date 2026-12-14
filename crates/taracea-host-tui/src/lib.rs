@@ -499,6 +499,16 @@ impl TuiHost {
                     self.copy_selection();
                     return Vec::new();
                 }
+                KeyCode::Char('x') => {
+                    if self.context.host_features.clipboard {
+                        let events = self.cut_selection(focused);
+                        if !events.is_empty() {
+                            self.repaint(false, &[]);
+                        }
+                        return events;
+                    }
+                    return Vec::new();
+                }
                 _ => {}
             }
         }
@@ -655,6 +665,55 @@ impl TuiHost {
         if let Some(text) = text {
             self.clipboard = Some(text);
         }
+    }
+
+    fn cut_selection(&mut self, focused: NodeId) -> Vec<Event> {
+        let Some(tree) = self.tree.as_ref() else {
+            return Vec::new();
+        };
+        let Some(edit) = self.edit.as_mut() else {
+            return Vec::new();
+        };
+        let Some(text) = edit.selected_text().map(str::to_owned) else {
+            return Vec::new();
+        };
+        edit.delete_selection();
+        self.clipboard = Some(text);
+        let value = edit.text.clone();
+        vec![targeted(tree, EventKind::Change, focused).with_payload(EventPayload::Text(value))]
+    }
+
+    /// Inserts pasted text at the caret, replacing the selection.
+    ///
+    /// Line breaks become spaces, the payload is capped at the paste limit, and
+    /// the app receives a single `change` event.
+    #[must_use]
+    pub fn paste(&mut self, text: &str) -> Vec<Event> {
+        let Some(focused) = self.focus else {
+            return Vec::new();
+        };
+        let Some(tree) = self.tree.as_ref() else {
+            return Vec::new();
+        };
+        if tree
+            .node(focused)
+            .is_none_or(|node| node.kind != Kind::TextBox)
+        {
+            return Vec::new();
+        }
+        let inserted = taracea_host_core::paste::sanitize(text);
+        if inserted.is_empty() {
+            return Vec::new();
+        }
+        let Some(edit) = self.edit.as_mut() else {
+            return Vec::new();
+        };
+        edit.delete_selection();
+        edit.text.insert_str(edit.caret, &inserted);
+        edit.caret += inserted.len();
+        edit.selection_anchor = edit.caret;
+        let value = edit.text.clone();
+        vec![targeted(tree, EventKind::Change, focused).with_payload(EventPayload::Text(value))]
     }
 
     /// Routes one chord and delivers every resulting event to the app.
@@ -2368,6 +2427,63 @@ mod tests {
         assert_eq!(host.selection(), Some((0, 4)));
         host.dispatch_key(&mut app, ctrl_c).unwrap();
         assert_eq!(host.take_clipboard().as_deref(), Some("xllo"));
+    }
+
+    #[test]
+    fn paste_replaces_the_selection_and_cut_copies_it() {
+        struct FieldApp {
+            value: String,
+        }
+
+        impl App for FieldApp {
+            fn init(_context: &Context) -> Self {
+                Self {
+                    value: String::new(),
+                }
+            }
+
+            fn view(&self, _context: &Context) -> Element {
+                Element::new(Kind::Column).child(
+                    Element::new(Kind::TextBox)
+                        .key(1)
+                        .value(self.value.clone())
+                        .action(9),
+                )
+            }
+
+            fn update(&mut self, event: Event, _context: &Context) -> Effects {
+                if event.kind == EventKind::Change
+                    && let EventPayload::Text(text) = event.payload
+                {
+                    self.value = text;
+                }
+                Effects::none()
+            }
+        }
+
+        let mut context = context(20, 4);
+        context.host_features.clipboard = true;
+        let mut app = FieldApp::init(&context);
+        let mut host = TuiHost::new(context).unwrap();
+        host.mount(&mut app).unwrap();
+        host.focus_node(NodeId(1));
+
+        let ctrl = |ch: char| {
+            KeyChord::new(KeyCode::Char(ch)).with_modifiers(Modifiers {
+                ctrl: true,
+                ..Modifiers::NONE
+            })
+        };
+        host.dispatch_key(&mut app, ctrl('a')).unwrap();
+        for event in host.paste("a\nb") {
+            host.dispatch(&mut app, event).unwrap();
+        }
+        assert_eq!(app.value, "a b", "line breaks become spaces");
+
+        host.dispatch_key(&mut app, ctrl('a')).unwrap();
+        host.dispatch_key(&mut app, ctrl('x')).unwrap();
+        assert_eq!(app.value, "");
+        assert_eq!(host.take_clipboard().as_deref(), Some("a b"));
     }
 
     #[test]

@@ -10,6 +10,7 @@
 #![warn(rustdoc::broken_intra_doc_links)]
 
 pub mod focus;
+pub mod paste;
 pub mod scroll;
 
 use std::collections::HashMap;
