@@ -126,6 +126,51 @@ coalesced with `requestAnimationFrame`.
 - In a Node smoke run on the reference machine, 1000 pointer calls took ~140 ms
   and 200 text edits ~1.7 ms each, with the app and host compiled in release.
 
+## Debugging
+
+The client exposes the running modules for the DevTools console:
+
+```js
+taracea.frame        // current host frame
+taracea.dump()       // pretty-print the frame
+taracea.host         // generated host API
+taracea.init         // app init
+taracea.dispatch     // app dispatch
+taracea.settle       // run host/app events and calls
+taracea.context      // the current app context
+```
+
+Browser tooling:
+
+- **Sources → wasm**: the generated `files.core.wasm` and `host.core.wasm` are
+  loaded by `WebAssembly.instantiate`. DevTools can disassemble them and set
+  instruction breakpoints. Set a JS breakpoint in `host.js` or `files.js` to
+  inspect the values crossing the component boundary.
+- **Network**: filter by `wasm` to confirm both core modules load with
+  `application/wasm`; the only other request during normal use is `/api/call`.
+- **Console**: `taracea.dump()` prints the frame; call `taracea.host.click(...)`
+  or `taracea.dispatch(...)` manually to reproduce a path.
+- **Build with debug info**: `scripts/build-web.sh --debug` builds the two
+  components without `--release`/strip. The core modules keep function names and
+  debug sections where the toolchain preserves them; DevTools then shows more
+  than raw instruction offsets, and the files are much larger.
+- **jco tracing**: run `jco transpile` manually with `--tracing` for entry/exit
+  logs, or `--runtime-profile debug` plus `JCO_DEBUG=1` for runtime diagnostics.
+  `--no-component-error-wrapping` surfaces result errors directly.
+
+Offline inspection:
+
+```sh
+wasm-tools component wit target/taracea-web-host.component.wasm
+wasm-tools print target/taracea-web-host.component.wasm | head
+wasm-tools print apps/demo-host/web/generated/host/host.core.wasm | head
+wasm-tools validate target/taracea-web-host.component.wasm
+```
+
+`wasm-tools print` shows WAT, `component wit` shows the imported/exported
+interfaces and `validate` checks the binary. The generated `.d.ts` files in
+`web/generated` document the JavaScript shape of every WIT type.
+
 ## Not in this slice
 
 - canvas text metrics instead of the deterministic monospace metrics;

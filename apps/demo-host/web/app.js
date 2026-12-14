@@ -386,3 +386,25 @@ enqueue(async () => {
   render(frame);
   stage.focus();
 });
+
+// Debug hook for DevTools:
+//   taracea.frame       current host frame
+//   taracea.host        generated host API
+//   taracea.init        app init
+//   taracea.dispatch    app dispatch
+//   taracea.dump()      pretty-print the frame
+window.taracea = {
+  host,
+  init,
+  dispatch,
+  settle,
+  get context() {
+    return context;
+  },
+  get frame() {
+    return host.current();
+  },
+  dump() {
+    console.log(JSON.stringify(host.current(), null, 2));
+  },
+};
