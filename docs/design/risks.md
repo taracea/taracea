@@ -61,7 +61,8 @@ update.
    may be reused, but Taracea owns widget semantics and snapping.
 7. **Desktop shell.** `wry` webview, or a native toolkit?
    *Recommendation:* `wry` for V1; native GPU renderer later (ADR 0004).
-8. **Package layout.** One crate, or facade plus `core`, `layout`, `abi`, `spec`?
+8. **Package layout.** One crate, or facade plus `core`, `layout`, `abi`,
+   `conformance`?
    *Recommendation:* facade plus the four crates; publish in dependency order.
 9. **Governance.** Single maintainer, or a maintainers group from day one?
    *Recommendation:* single lead, but two owners on every registry and a written

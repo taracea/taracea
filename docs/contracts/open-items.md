@@ -92,7 +92,7 @@ Silence is not acceptance. A changed decision that is not recorded is drift.
 
 | ID | Area | Question | Current proposal | Status |
 | --- | --- | --- | --- | --- |
-| OI-34 | Packaging | One crate or facade plus components? | Facade plus `core`, `layout`, `spec`; WIT/bindings may replace the `abi` codec crate. | proposed |
+| OI-34 | Packaging | One crate or facade plus components? | Facade plus `core`, `layout`, `abi`, `conformance`; WIT/bindings may replace the codec crate. | proposed |
 | OI-35 | Governance | Single lead or group from day one? | Single lead; two owners on every registry; written path to co-maintainers. | open |
 | OI-36 | Product | Which apps prove V1? | A file browser (TUI-first) and a service dashboard (web-first). | proposed |
 | OI-37 | Delivery | Adopt, rewrite or discard `scaffold`? | Decide after P0; keep it as reference until then. | open |
@@ -432,9 +432,9 @@ and every host must verify both the component type and the manifest.
 
 ## P2 notes
 
-- **OI-34 — Packaging.** Facade `taracea` plus `taracea-core`, `taracea-layout`
-  and `taracea-spec`. The WIT package and generated bindings may replace the
-  `taracea-abi` codec crate; decide when the bindings land.
+- **OI-34 — Packaging.** Facade `taracea` plus `taracea-core`, `taracea-layout`,
+  `taracea-abi` and `taracea-conformance`. The WIT package and generated bindings
+  may replace the codec inside `taracea-abi`; decide when the bindings land.
 - **OI-35 — Governance.** Single lead for now, but a second owner on crates.io,
   npm and GitHub, and a written path to co-maintainers. Bus factor is a named
   risk.

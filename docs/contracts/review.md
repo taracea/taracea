@@ -96,7 +96,7 @@ are not. The `view` conflict — the app method `App::view()` vs the container k
 | TN.5 | Events and effects | `activate`, `change`, `submit`, `key`, `context`, `result`; `call`, `focus`, `scroll_to`, `notify`, `clipboard`, `dialog`, `schedule` | Do the verbs describe the semantic action, not the platform? | OI-55 | C · 2026-12-14: `press` → `activate` |
 | TN.6 | Kinds, roles, props | `textbox`, `tablist`, `action`, `label`, `value`, `overflow` | Do kind and role names agree, and is `action` the right word for intent? | OI-55 | C · 2026-12-14: kinds follow roles |
 | TN.6b | Gist names | `Thickness`, `AxisAlignment`, `ContentAlignment`; `SpaceEvenly` | Borrow the gist's names, keep Taracea's, or mix? | OI-59 | C · 2026-12-14: adopt all three + `SpaceEvenly` |
-| TN.7 | Crates, hosts, CLI | `taracea-core`, `-layout`, `-abi`, `-spec`, `-host-*`; `new/dev/check/build/bundle` | Is `-abi` right for the WIT/bindings, and is `-spec` the conformance kit? | OI-55 | A / C / D |
+| TN.7 | Crates, hosts, CLI | `taracea-core`, `-layout`, `-abi`, `-conformance`, `-host-*`; one CLI package with two binaries | Is `-abi` right for the WIT/bindings, and is `-conformance` the kit? | OI-55 | C · 2026-12-14: `-spec` → `-conformance` |
 | TN.8 | Builder methods | `Element::new/role/text/label/grow/padding/gap/child/build` | Is the builder fluent and unambiguous without abbreviations? | OI-55 | A / C / D |
 | TN.9 | WIT and golden vocabulary | `context`, `event`, `update`; JSON names | Do the WIT and JSON names match the Rust names exactly? | OI-55 | A / C / D |
 
@@ -216,7 +216,7 @@ phase. The phases are gated by exit criteria, not dates.
 | # | Stop | What the plan says | Question to answer | OI | Decision |
 | --- | --- | --- | --- | --- | --- |
 | T8.1 | Phase 0 — Decide | Design, contracts, ADRs and namespaces accepted. | Is anything besides the P0 register missing before code starts? | — | A / C / D |
-| T8.2 | Phase 1 — Contract and headless | WIT, core, ABI, spec, demo; golden trees and effects; fail closed. | Is the core/platform boundary part of Phase 1, or a later profile? | OI-58 | A / C / D |
+| T8.2 | Phase 1 — Contract and headless | WIT, core, ABI, conformance, demo; golden trees and effects; fail closed. | Is the core/platform boundary part of Phase 1, or a later profile? | OI-58 | A / C / D |
 | T8.3 | Phase 2 — Shared layout | Taffy, shaped metrics, pixel/cell snap, golden geometry; dirty subtrees optional. | Is full recompute acceptable for V1, with dirty subtrees later? | OI-08, OI-24 | A / C / D |
 | T8.4 | Phase 3 — Terminal host | Cell renderer, focus, tables/tablists, color profiles, ANSI snapshots. | Is the file browser the right first proof, and are borders required here? | OI-22 | A / C / D |
 | T8.5 | Phase 4 — Web host | DOM mirror, ARIA, IME, Playwright, axe, worker mode. | Is the same artifact on web and TUI the right exit, or is a web-first app needed? | — | A / C / D |
@@ -254,7 +254,7 @@ not architecture, but they can block the plan.
 | # | Stop | What the plan says | Question to answer | OI | Decision |
 | --- | --- | --- | --- | --- | --- |
 | T10.1 | `scaffold` branch | Keep as reference until P0; then adopt, rewrite or discard. | Which path do you want after the review? | OI-37 | A / C / D |
-| T10.2 | Package layout | Facade plus core, layout, abi, spec; publish in dependency order. | Is five crates the right shape for the first release? | OI-34 | A / C / D |
+| T10.2 | Package layout | Facade plus core, layout, abi, conformance; publish in dependency order. | Is this the right shape for the first release? | OI-34 | A / C / D |
 | T10.3 | CI and conformance | Workspace CI now; conformance matrix and fuzzing in Phase 1. | Is there a CI gate you want before any framework code lands? | OI-40 | A / C / D |
 | T10.4 | Governance | Single lead, second owner on every registry, path to co-maintainers. | Do you want a second owner named now, or after the first host? | OI-35 | A / C / D |
 | T10.5 | First apps | File browser (TUI-first) and service dashboard (web-first). | Are these the right proof apps, or is there a more urgent internal tool? | OI-36 | A / C / D |

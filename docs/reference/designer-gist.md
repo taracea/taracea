@@ -26,21 +26,19 @@ reference, not a dependency and not a template.
 | --- | --- | --- |
 | `Box` = rectangle | `Rect`/`Size` in layout | **Do not name a UI kind `box`**: `Box` is already geometry, and `std::boxed::Box` is a Rust type. |
 | `Block` = base element | `Element` (builder) + `Node` (flat tree) | Different model: the gist is imperative and mutable; Taracea is declarative data interpreted by the host. Do not adopt `Block` as the base type. |
-| `RowLayout` / `ColumnLayout` | `row` / `column` kinds | The gist is explicit; Taracea is shorter. `row` also names a table row. Decide in TN.6. |
-| `Thickness` | `Edges` | A candidate rename: `Thickness` is standard in XAML/WPF; `Edges` is CSS-ish. |
-| `AxisAlignment` | `Align` | A candidate rename; the gist has no `Stretch`, Taracea does. |
-| `ContentAlignment` | `Justify` | A candidate rename. The gist has `SpaceEvenly`; Taracea does not. |
+| `RowLayout` / `ColumnLayout` | `row` / `column` kinds | Kept shorter names (TN.6b); `row` also names a table row. |
+| `Thickness` | `Thickness` | Adopted (TN.6b). |
+| `AxisAlignment` | `AxisAlignment` | Adopted (TN.6b); includes `Stretch`. |
+| `ContentAlignment` | `ContentAlignment` | Adopted (TN.6b); includes `SpaceEvenly` but not `Stretch`. |
 | `FlowDirection` | none | A feature gap: reverse child order is not in V1. |
 | `Layout(Box)` on every block | host-owned layout engine | Taracea deliberately removes geometry from the app; this is the main architectural difference. |
 
 ## What to borrow
 
-- The four-sided spacing value (`Thickness`) is the right shape; Taracea already
-  has it as `Edges`.
-- The explicit split between a child's cross-axis alignment and the container's
-  main-axis distribution.
-- `SpaceEvenly` as a candidate for `Justify`; confirm that taffy and the terminal
-  can honor it before adding.
+- `Thickness` for four-sided spacing.
+- The explicit split between a child's cross-axis alignment (`AxisAlignment`) and
+  the container's main-axis distribution (`ContentAlignment`).
+- `SpaceEvenly`; taffy supports it and it is part of `ContentAlignment`.
 - The non-negative size invariant.
 
 ## What not to copy

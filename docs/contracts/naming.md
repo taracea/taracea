@@ -167,7 +167,7 @@ the Designer gist and in Rust.
 | Core | `taracea-core` | `taracea-types` | open | types and `App` |
 | Layout | `taracea-layout` | `taracea-geometry` | open | taffy engine |
 | ABI | `taracea-abi` | `taracea-wire`, `taracea-bindings`, none | open | WIT package/bindings; the codec may disappear |
-| Spec | `taracea-spec` | `taracea-conformance`, `taracea-test` | open | golden kit |
+| Conformance | `taracea-conformance` | `taracea-spec`, `taracea-test` | accepted 2026-12-14 | scripted apps, goldens and effects |
 | CLI | `taracea-cli` + `cargo-taracea` | `cargo-taracea` only | open | binary naming |
 | Hosts | `taracea-host-tui`, `-web`, `-desktop` | `taracea-tui`, `-web` | open | one crate per medium |
 | Headless | `taracea-headless` | `taracea-host-headless` | open | test host |

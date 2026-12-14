@@ -118,8 +118,8 @@ resolves them as follows; each item is a proposal for review.
 
 ## Conformance
 
-Every contract ends with a checklist. The shared suite lives in `taracea-spec`
-and covers:
+Every contract ends with a checklist. The shared suite lives in
+`taracea-conformance` and covers:
 
 - scripted apps and golden trees;
 - golden effects and asynchronous result scripts;

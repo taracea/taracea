@@ -28,7 +28,7 @@ The smallest end-to-end slice: a tree crosses a boundary and is validated.
 - WIT world `taracea:app/component@1`: `init` and `dispatch`.
 - `taracea-core`: tree, keys and actions, roles, state, events, effects, `App`.
 - WIT package and generated bindings; tree validation and validator fuzzing.
-- `taracea-spec`: scripted app, golden trees and effects, no TTY.
+- `taracea-conformance`: scripted app, golden trees and effects, no TTY.
 - A demo app that compiles to a wasm component.
 
 **Exit:** the conformance kit loads the demo, sends a scripted event sequence and

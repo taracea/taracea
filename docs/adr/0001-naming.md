@@ -60,7 +60,7 @@ vocabulary as a component system.
 | Existing software | none found; only a furniture brand and a marketing agency, in unrelated classes |
 
 Structure of the namespace: `taracea`, `taracea-core`, `taracea-layout`,
-`taracea-abi`, `taracea-spec`, `taracea-cli`, `taracea-host-{tui,web,desktop}`
+`taracea-abi`, `taracea-conformance`, `taracea-cli`, `taracea-host-{tui,web,desktop}`
 and `cargo-taracea` are all free.
 
 ## Consequences
