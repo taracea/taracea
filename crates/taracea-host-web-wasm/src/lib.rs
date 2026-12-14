@@ -102,6 +102,27 @@ impl web::Guest for Component {
         })
     }
 
+    fn composition_start() -> web::Step {
+        with_host(|host| {
+            let events = host.composition_start();
+            action_step(host, events)
+        })
+    }
+
+    fn composition_update(text: String) -> web::Step {
+        with_host(|host| {
+            let events = host.composition_update(&text);
+            action_step(host, events)
+        })
+    }
+
+    fn composition_end(text: String) -> web::Step {
+        with_host(|host| {
+            let events = host.composition_end(&text);
+            action_step(host, events)
+        })
+    }
+
     fn click(x: f32, y: f32) -> web::Step {
         with_host(|host| {
             let events = host.click(x, y);

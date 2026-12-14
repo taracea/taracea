@@ -140,6 +140,28 @@ cargo test -p taracea-demo-host --test parity
 TARACEA_FILES_WASM=$PWD/files.wasm cargo test -p taracea-demo-host --test parity
 ```
 
+## Text input and IME
+
+The host owns the textbox value and the caret. The browser still needs a real
+editable element to run an input method, so the page has one hidden `input`
+(`#ime`) that takes DOM focus whenever the host focuses a textbox. `render`
+positions it at the host caret, so the IME candidate window opens next to the
+text, and `preventScroll` keeps the page still.
+
+- `compositionstart` snapshots the host edit state.
+- `compositionupdate(data)` replaces the in-progress text with `data` and emits a
+  `change` event, so the frame shows the pre-edit text live.
+- `compositionend(data)` commits `data`, clears the snapshot and keeps the caret
+  after the composed text.
+- Key events with `isComposing` are ignored, so committing with Enter does not
+  also submit.
+
+The host side is `WebHost::composition_start/update/end`, exposed through
+`taracea:web/host@0.1.0` as `composition-start`, `composition-update` and
+`composition-end`. A composition is replaced, never appended: `にほん` followed
+by `日本` leaves `日本`. There is still no selection or multi-line edit model;
+both wait for the selection slice.
+
 ## Browser tests
 
 `apps/demo-host/web/e2e` holds the Playwright and axe suite. The caller starts
@@ -241,7 +263,6 @@ interfaces and `validate` checks the binary. The generated `.d.ts` files in
 ## Not in this slice
 
 - canvas text metrics instead of the deterministic monospace metrics;
-- a native hidden input for IME and composition;
 - worker isolation;
 - selection, clipboard and dialogs;
 - async call timeouts, cancellation and concurrent-call budgets;

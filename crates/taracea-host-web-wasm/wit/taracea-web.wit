@@ -111,6 +111,9 @@ interface host {
     mount: func(update: update, context: context) -> result<step, string>;
     apply: func(update: update) -> result<step, string>;
     key: func(input: key-input) -> step;
+    composition-start: func() -> step;
+    composition-update: func(text: string) -> step;
+    composition-end: func(text: string) -> step;
     pointer: func(x: f32, y: f32) -> step;
     click: func(x: f32, y: f32) -> step;
     wheel: func(x: f32, y: f32, lines: s32) -> step;
