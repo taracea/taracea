@@ -130,16 +130,16 @@ that remaining debt is recorded in [web.md](web.md#tech-debt).
 **Exit:** the same app runs on all three hosts from the same artifact; shell
 integration tests pass.
 
-**Status:** the window shell is done; shell integration and the wasmtime mode
-are pending. `taracea-host-desktop` opens a `winit` + `wry` WebView over the
-shared renderer, and `taracea-files-desktop` serves the same page and broker;
+**Status:** the shell and the Linux native chrome are done; the wasmtime mode
+and the CI job are pending. On Linux `taracea-host-desktop` is a GTK window with
+a native menu bar, folder dialog, drag and drop, `--open` deep links and a
+single-instance control port; on macOS/Windows it is the `winit` + `wry` shell.
+`taracea-files-desktop` serves the same page and broker, and
 `scripts/smoke-desktop.sh` boots it under Xvfb and passes when a non-empty frame
 renders. On the musl toolchain the final binary needs dynamic linking
-(`-C target-feature=-crt-static -L/usr/lib -L/lib`), and the GTK loop must be
-driven from winit's `about_to_wait` or WebKit never loads. Remaining: native
-menus, dialogs, tray, drag and drop, deep links, single instance, the
-wasmtime/native-link modes and the dedicated CI job. It reuses the web renderer,
-the shared geometry and the host contracts as-is.
+(`-C target-feature=-crt-static -L/usr/lib -L/lib`). Remaining: tray, the
+wasmtime/native-link runtime and the dedicated CI job. It reuses the web
+renderer, the shared geometry and the host contracts as-is.
 
 ## Phase 6 — Effects hardening and runtime limits
 

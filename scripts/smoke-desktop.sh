@@ -19,7 +19,10 @@ if [[ ! -d apps/demo-host/web/generated/app ]]; then
 fi
 
 link_flags=()
-if rustc -vV | grep -q 'host: .*musl'; then
+# Capture first: with `pipefail`, `grep -q` closes the pipe and rustc exits on
+# SIGPIPE, which would make the detection falsely fail.
+rustc_host="$(rustc -vV)"
+if [[ "$rustc_host" == *"-linux-musl"* ]]; then
   link_flags=(-C target-feature=-crt-static -C link-arg=-L/usr/lib -C link-arg=-L/lib)
 fi
 

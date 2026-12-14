@@ -14,6 +14,7 @@
 
 use std::error::Error;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use taracea_demo_host::FilesBroker;
 use taracea_demo_host::web::WebServer;
@@ -26,7 +27,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         .ok()
         .and_then(|value| value.parse::<usize>().ok())
         .unwrap_or(taracea_demo_host::DEFAULT_MAX_IN_FLIGHT);
-    let broker = FilesBroker::with_budget(&root, budget)?;
+    let broker = Arc::new(FilesBroker::with_budget(&root, budget)?);
     let generated = std::env::var("TARACEA_WEB_GENERATED")
         .map(PathBuf::from)
         .unwrap_or_else(|_| PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/web/generated")));
