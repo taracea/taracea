@@ -236,13 +236,13 @@ check.
 
 | # | Stop | What the plan says | Question to answer | OI | Decision |
 | --- | --- | --- | --- | --- | --- |
-| T9.1 | Platform divergence | One engine, one primitive contract, shared trace and geometry goldens. | Is the trace + goldens enough to keep three hosts from becoming three products? | — | A / C / D |
-| T9.2 | Web text, selection and IME | Real text elements, hidden input, ARIA; CSS provider only as a fallback. | What real text-editing case would make you switch web to a CSS provider? | OI-08, OI-28 | A / C / D |
-| T9.3 | Desktop is web in a window | Accept for V1; native GPU host when latency or OS integration demands it. | Is the trigger explicit enough to prevent "we will fix it later" drift? | OI-30 | A / C / D |
-| T9.4 | Terminal fidelity | Color profiles, `unicode-width`, golden corpus, documented degradation. | Are CJK/emoji widths and color depth the real TUI risks, or is input the bigger one? | — | A / C / D |
-| T9.5 | Wasm overhead | Native link for first-party; wasm for isolation. | Is native link an acceptable escape hatch, or does wasm need a hard latency budget? | OI-02 | A / C / D |
-| T9.6 | Bus factor and scope | One lead, second registry owner, narrow V1, no registry or editor. | Is a single lead with a second owner realistic for the first year? | OI-35 | A / C / D |
-| T9.7 | Pivot triggers | CSS provider, native-link default, or drop a primitive that cannot fit cells. | Are these the right three triggers, and is there a fourth you would add? | — | A / C / D |
+| T9.1 | Platform divergence | One engine, one primitive contract, shared trace and geometry goldens. | Is the trace + goldens enough to keep three hosts from becoming three products? | — | A · 2026-12-14 |
+| T9.2 | Web text, selection and IME | Real text elements, hidden input, ARIA; CSS provider only as a fallback. | What real text-editing case would make you switch web to a CSS provider? | OI-08, OI-28 | A · 2026-12-14: multiline editable trigger |
+| T9.3 | Desktop is web in a window | Accept for V1; native GPU host when latency or OS integration demands it. | Is the trigger explicit enough to prevent "we will fix it later" drift? | OI-30 | A · 2026-12-14: p95 > 16 ms or >4096 nodes |
+| T9.4 | Terminal fidelity | Color profiles, `unicode-width`, golden corpus, documented degradation. | Are CJK/emoji widths and color depth the real TUI risks, or is input the bigger one? | — | A · 2026-12-14: input ambiguity added |
+| T9.5 | Wasm overhead | Native link for first-party; wasm for isolation. | Is native link an acceptable escape hatch, or does wasm need a hard latency budget? | OI-02 | A · 2026-12-14: p95 > 16 ms flips default |
+| T9.6 | Bus factor and scope | One lead, second registry owner, narrow V1, no registry or editor. | Is a single lead with a second owner realistic for the first year? | OI-35 | A · 2026-12-14 |
+| T9.7 | Pivot triggers | CSS provider, native-link default, or drop a primitive that cannot fit cells. | Are these the right three triggers, and is there a fourth you would add? | — | A · 2026-12-14: add no-suite-no-host |
 
 ---
 

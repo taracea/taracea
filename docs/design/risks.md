@@ -6,15 +6,16 @@
 | --- | --- | --- |
 | Platform divergence | Three hosts slowly become three products; this is MAUI's failure mode. | One layout engine, one primitive contract, conformance kit and a per-host command trace in CI. |
 | Web text, selection and IME | A DOM mirror with absolute geometry loses native text flow. | Real text elements, a hidden input for composition, ARIA; a CSS provider remains an escape hatch with its own parity suite. |
-| Desktop is "web in a window" | A webview may not feel native enough for dense tools. | Accept for V1; define the trigger for the native GPU host (input latency, GPU-heavy views, OS integration). |
-| Terminal fidelity | CJK/emoji widths, color depth, borders and focus differ per terminal. | Explicit color profiles, `unicode-width`, a golden corpus, and documented degradation per primitive. |
+| Desktop is "web in a window" | A webview may not feel native enough for dense tools. | Accept for V1; move to the native GPU host when a [pivot trigger](#what-would-make-us-pivot) fires. |
+| Terminal text fidelity | CJK/emoji widths, color depth, borders and focus differ per terminal. | Explicit color profiles, `unicode-width`, a golden corpus, and documented degradation per primitive. |
+| Terminal input ambiguity | Escape sequences, bracketed paste, focus events and keyboard protocols differ per terminal. | `crossterm`, a documented protocol set, a sequence corpus and the shared trace. |
 | WebAssembly overhead | Input latency and memory on desktop. | Native-link mode with the same contract; wasm by default only where isolation is required. |
 | Bus factor | One maintainer is the norm for young frameworks, and it is fragile. | A second owner on crates.io, npm and GitHub; ADRs; conformance instead of tribal knowledge. |
 | Scope creep | A framework can absorb years before it is useful. | Non-goals, phase gates and a V1 definition of done; no registry, no editor, no native widgets. |
 | ABI lock-in | Early decisions become permanent. | Version from day one, additive changes only, `taracea:app/guest@1` immutable. |
-| Layout performance | Dense panels with hundreds of nodes. | Dirty-subtree layout, virtualization, a per-frame budget. |
+| Layout performance | Dense panels with hundreds of nodes. | A per-frame budget; V1 recomputes the whole tree, and dirty subtrees plus virtualization are later. |
 | Adoption | A framework without users is a hobby. | Dogfood it on the author's systems tools first; publish real apps as proof. |
-| Security | Untrusted apps in a host. | Host features, limits, fuel/epoch, fuzzing the decoder, fail closed; platform authority and grants are a V2 profile. |
+| Security | Untrusted apps in a host. | Host features, limits, fuel/epoch, fuzzing the validator, fail closed; platform authority and grants are a V2 profile. |
 
 ## Decisions already taken
 
@@ -28,55 +29,47 @@
 | Flat tree | Cheap to encode, bound and validate. |
 | Effects are async, results are events | No blocking calls, no second export, no async runtime in the app. |
 | Focus owned by the host | Tab order and focus must not diverge per platform. |
+| Typed WIT, not a byte wire | ADR 0005: one schema, generated bindings, no hand-written codec; JSON is only for goldens and the inspector. |
+| DOM mirror with shared geometry | The web host positions real text elements from engine rects; CSS does not lay out the app. |
+| One props record | A single WIT record with kind defaults; no per-kind schema in V1. |
+| Roles, labels and state | `checked`, `expanded` and `selected` are in V1; richer table semantics later. |
+| `crossterm` plus an owned cell backend | `ratatui`'s buffer may be reused; Taracea owns semantics and snapping. |
 | Desktop = native shell + web renderer | Reuses the web renderer; ships early; native GPU host stays additive. |
-| No dynamic component registry in V1 | Composition happens in Rust at build time. |
+| Facade plus four crates | `taracea`, `taracea-core`, `taracea-layout`, `taracea-abi`, `taracea-conformance`. |
+| First proof apps | File browser (TUI-first) and service dashboard (web-first). |
 | MIT OR Apache-2.0 | Standard Rust dual license. |
 
 ## Open decisions
 
-ADRs 0002–0004 are proposed. The interface details for items 1–6 are now written
-out in [`docs/contracts/`](../contracts/README.md); the authoritative list with
-IDs, alternatives and triggers is the
-[open-items register](../contracts/open-items.md). This list keeps the product,
-scope and governance calls; accepting an item moves it into an ADR or a contract
-update.
+The interface decisions are frozen in [`docs/contracts/`](../contracts/README.md);
+the authoritative list with IDs, alternatives and triggers is the
+[open-items register](../contracts/open-items.md). Only product, governance and
+operations calls remain here:
 
-1. **App artifact.** Wasm always, or native-link as a first-class mode?
-   *Recommendation:* both, behind the same contract (ADR 0003). Sandboxed wasm for
-   platforms and third parties; native link for first-party product builds.
-2. **Web renderer.** DOM mirror with shared geometry, or CSS layout for web?
-   *Recommendation:* DOM mirror. Keep a CSS provider as a possible second
-   profile only if the mirror fails a real text-editing case.
-3. **Wire encoding.** Typed binary, or JSON for debuggability?
-   *Recommendation:* typed binary with explicit tags; JSON only for the inspector
-   and golden files.
-4. **Props schema.** One typed struct for all kinds, or a schema per kind?
-   *Recommendation:* a typed struct for V1 with a versioned schema; split per
-   kind only when a kind needs exclusive fields.
-5. **Accessibility depth.** Roles and labels only, or full state?
-   *Recommendation:* add `checked`, `expanded`, `selected` before freezing V1.
-6. **Terminal stack.** `crossterm` + a cell backend, or a higher-level widget
-   library?
-   *Recommendation:* `crossterm` plus our cell backend; `ratatui`'s buffer/backend
-   may be reused, but Taracea owns widget semantics and snapping.
-7. **Desktop shell.** `wry` webview, or a native toolkit?
-   *Recommendation:* `wry` for V1; native GPU renderer later (ADR 0004).
-8. **Package layout.** One crate, or facade plus `core`, `layout`, `abi`,
-   `conformance`?
-   *Recommendation:* facade plus the four crates; publish in dependency order.
-9. **Governance.** Single maintainer, or a maintainers group from day one?
+1. **Governance.** Single lead, or a maintainers group from day one?
    *Recommendation:* single lead, but two owners on every registry and a written
-   path to co-maintainers.
-10. **First public apps.** Which systems tool proves V1?
-    *Recommendation:* a file browser (terminal-first) and a service dashboard
-    (web-first); both exercise tables, navigation, effects and focus.
+   path to co-maintainers (OI-35).
+2. **`scaffold` branch.** Adopt, rewrite or discard the pre-contract code?
+   *Recommendation:* decide after the review tour (OI-37).
+3. **Domains.** Buy `taracea.rs`/`taracea.dev` now, later, or never?
+   *Recommendation:* defer until the `0.1.0` announcement or the first public app
+   (OI-38).
+4. **Trademark.** Is a search and registration worth it before commercial use?
+   *Recommendation:* search before any paid or commercial distribution (OI-54).
 
 ## What would make us pivot
 
-- If the web DOM mirror cannot support real text editing and accessibility
-  without a parallel native text flow, web becomes a CSS provider and the shared
+- **Web mirror to CSS provider.** If multiline editable text with native
+  selection, spellcheck or composition cannot pass the editing and accessibility
+  suites without duplicating layout, web becomes a CSS provider and the shared
   engine is scoped to terminal and desktop.
-- If wasm latency is unacceptable even after batching, native-link becomes the
-  default and wasm the platform mode.
-- If a primitive cannot be expressed in cells, it leaves the core rather than
-  forcing a special case.
+- **Wasm to native link by default.** If the p95 input-to-paint latency in the
+  desktop WebView exceeds 16 ms on the reference app, native link becomes the
+  default and wasm the platform/isolation mode.
+- **Native GPU host.** Build it when the p95 input-to-paint latency exceeds 16 ms,
+  a view needs more than 4096 nodes at 60 Hz, or an OS integration is not
+  reachable through `wry`.
+- **Primitive leaves the core.** If a primitive cannot be expressed in cells, it
+  leaves the core rather than forcing a special case.
+- **No suite, no host.** A host that cannot run the conformance suite in CI is not
+  published, regardless of how complete it looks.

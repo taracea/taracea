@@ -43,7 +43,7 @@ document uses it; it is final when this registry says so.
 | `taracea:app/guest@1` | ABI identifier | TN.1c / T3.0 · 2026-12-14 |
 | `Element`, `.build()`, `.child()` | Rust builder | TN.8 · 2026-12-14 |
 | typed WIT | ABI form | OI-04 · 2026-12-14 |
-| ~~`resize` event~~ | contract | replaced by `context` (OI-06, proposed) |
+| ~~`resize` event~~ | contract | replaced by `context` (OI-06, accepted) |
 
 ## Open: ABI
 
