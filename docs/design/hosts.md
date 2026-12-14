@@ -116,6 +116,22 @@ The test host, and the reason the other hosts can be trusted:
 - no TTY, no browser, no window system;
 - used by the conformance kit, golden trees, effect scripts and fuzzing.
 
+## Sandboxed runtime limits
+
+`taracea-wasm` configures wasmtime with fuel and a memory limiter
+(`Resources`: 50 million fuel per call and 256 MiB by default; both are
+host-configured). Fuel is reset before every `init` and `dispatch`, so a long
+session cannot drain the budget one call at a time.
+
+A guest `err`, a trap, an out-of-fuel or an out-of-memory condition is fatal and
+poisons the instance: the store and the component are dropped, the last valid
+frame stays on screen and later calls fail with `unloaded`. An invalid update is
+fatal too, so no partial tree is ever rendered. `WasmHost::resources`,
+`is_poisoned` and `unload_reason` expose the configuration and the diagnostic.
+
+Epoch-based execution timeouts and call-concurrency budgets are still pending;
+they belong to the same runtime layer.
+
 ## Host features matrix
 
 | Feature | Web | Desktop | TUI |
