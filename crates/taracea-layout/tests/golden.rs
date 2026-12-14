@@ -2,8 +2,8 @@
 
 use taracea_core::{Basis, CellMetrics, Element, Kind, Platform, Size, Thickness};
 use taracea_layout::{
-    EPSILON, Layout, LayoutRequest, Medium, Metrics, MonospaceMetrics, Rect, compute, snap_cells,
-    snap_pixels,
+    EPSILON, Layout, LayoutRequest, Medium, Metrics, MonospaceMetrics, Rect, compute,
+    compute_validated, snap_cells, snap_pixels,
 };
 
 fn metrics() -> MonospaceMetrics {
@@ -356,6 +356,23 @@ fn layout_is_deterministic() {
     let first = run(&tree, 120.0, 80.0);
     let second = run(&tree, 120.0, 80.0);
     assert_eq!(first, second);
+}
+
+#[test]
+fn validated_and_checked_runs_agree() {
+    let tree = Element::new(Kind::Column)
+        .child(Element::new(Kind::Text).text("same").wrap(true))
+        .build();
+    let metrics = metrics();
+    let request = || LayoutRequest {
+        tree: &tree,
+        viewport: Size::new(100.0, 50.0),
+        metrics: &metrics,
+    };
+    assert_eq!(
+        compute(request()).unwrap(),
+        compute_validated(request()).unwrap()
+    );
 }
 
 #[test]

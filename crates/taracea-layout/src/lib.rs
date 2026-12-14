@@ -177,6 +177,24 @@ impl From<ValidationError> for LayoutError {
 /// Returns an error for an invalid tree, viewport, host metric or a rejected
 /// style. The engine never panics on bad host input.
 pub fn compute(request: LayoutRequest<'_>) -> Result<Layout, LayoutError> {
+    tree_checked(request, true)
+}
+
+/// Computes geometry for a tree the caller already validated.
+///
+/// A host that enforces its own [`Limits`](taracea_core::Limits) should validate
+/// once and call this function; [`compute`] validates again with the V1 default
+/// limits. Passing an unvalidated tree is a host bug and may reach a taffy
+/// error.
+///
+/// # Errors
+///
+/// Returns an error for an invalid viewport, host metric or a rejected style.
+pub fn compute_validated(request: LayoutRequest<'_>) -> Result<Layout, LayoutError> {
+    tree_checked(request, false)
+}
+
+fn tree_checked(request: LayoutRequest<'_>, validate: bool) -> Result<Layout, LayoutError> {
     let LayoutRequest {
         tree,
         viewport,
@@ -193,7 +211,9 @@ pub fn compute(request: LayoutRequest<'_>) -> Result<Layout, LayoutError> {
             height: viewport.height,
         });
     }
-    tree.validate().map_err(LayoutError::Tree)?;
+    if validate {
+        tree.validate().map_err(LayoutError::Tree)?;
+    }
 
     let mut taffy: TaffyTree<measure::Leaf> = TaffyTree::new();
     taffy.disable_rounding();

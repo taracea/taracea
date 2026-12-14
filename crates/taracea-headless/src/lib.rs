@@ -9,7 +9,7 @@ use std::fmt;
 
 use taracea_core::prelude::*;
 use taracea_layout::{
-    Layout, LayoutError, LayoutRequest, MonospaceMetrics, Rect, TextLine, compute,
+    Layout, LayoutError, LayoutRequest, MonospaceMetrics, Rect, TextLine, compute_validated,
 };
 
 /// One logical host command.
@@ -95,6 +95,7 @@ pub struct HeadlessHost {
     layout: Option<Layout>,
     effects: Effects,
     trace: Vec<Command>,
+    scratch: Vec<Command>,
 }
 
 impl HeadlessHost {
@@ -134,6 +135,7 @@ impl HeadlessHost {
             layout: None,
             effects: Effects::none(),
             trace: Vec::new(),
+            scratch: Vec::new(),
         }
     }
 
@@ -195,6 +197,11 @@ impl HeadlessHost {
 
     /// Applies one update, validates it, diffs it and records the trace.
     ///
+    /// When the tree is byte-for-byte equal and the viewport has not changed,
+    /// the host reuses the previous geometry and only rebuilds the per-frame
+    /// bounds, text and paint commands. The metrics are fixed at construction,
+    /// so they cannot invalidate the cached layout.
+    ///
     /// # Errors
     ///
     /// Returns the first invalid tree or effect list.
@@ -208,39 +215,63 @@ impl HeadlessHost {
             .validate_with(&self.limits)
             .map_err(HostError::Effects)?;
 
-        let mut trace = Vec::new();
-        match &self.tree {
-            Some(previous) => diff(previous, &update.tree, &mut trace),
-            None => create_all(&update.tree, &mut trace),
+        let same_tree = self.tree.as_ref() == Some(&update.tree);
+        let reusable = same_tree
+            && self
+                .layout
+                .as_ref()
+                .is_some_and(|layout| layout.viewport == self.context.viewport);
+
+        if reusable {
+            let layout = self.layout.as_ref().expect("checked above");
+            let mut trace = std::mem::take(&mut self.scratch);
+            trace.clear();
+            push_geometry(&update.tree, layout, &mut trace);
+            trace.push(Command::Paint);
+
+            self.scratch = std::mem::replace(&mut self.trace, trace);
+            self.tree = Some(update.tree);
+            self.effects = update.effects;
+            return Ok(&self.trace);
         }
 
-        let layout = compute(LayoutRequest {
+        let layout = compute_validated(LayoutRequest {
             tree: &update.tree,
             viewport: self.context.viewport,
             metrics: &self.metrics,
         })
         .map_err(HostError::Layout)?;
 
-        for (node, rect) in update.tree.nodes.iter().zip(&layout.rects) {
-            trace.push(Command::Bounds {
-                node: node.id.0,
-                rect: *rect,
-            });
+        let mut trace = std::mem::take(&mut self.scratch);
+        trace.clear();
+        match &self.tree {
+            Some(previous) => diff(previous, &update.tree, &mut trace),
+            None => create_all(&update.tree, &mut trace),
         }
-        for block in &layout.text {
-            trace.push(Command::Text {
-                node: block.node.0,
-                lines: block.lines.clone(),
-                overflow: block.overflow,
-            });
-        }
+        push_geometry(&update.tree, &layout, &mut trace);
         trace.push(Command::Paint);
 
         self.tree = Some(update.tree);
         self.layout = Some(layout);
         self.effects = update.effects;
-        self.trace = trace;
+        self.scratch = std::mem::replace(&mut self.trace, trace);
         Ok(&self.trace)
+    }
+}
+
+fn push_geometry(tree: &Tree, layout: &Layout, trace: &mut Vec<Command>) {
+    for (node, rect) in tree.nodes.iter().zip(&layout.rects) {
+        trace.push(Command::Bounds {
+            node: node.id.0,
+            rect: *rect,
+        });
+    }
+    for block in &layout.text {
+        trace.push(Command::Text {
+            node: block.node.0,
+            lines: block.lines.clone(),
+            overflow: block.overflow,
+        });
     }
 }
 
@@ -263,12 +294,7 @@ struct IdentityTree {
 }
 
 fn identities(tree: &Tree) -> IdentityTree {
-    let mut parent: ParentMap = vec![None; tree.nodes.len()];
-    for node in &tree.nodes {
-        for (index, child) in node.children.iter().enumerate() {
-            parent[child.index()] = Some((node.id, index));
-        }
-    }
+    let parent = parent_map(tree);
 
     let mut ids: Vec<Identity> = Vec::with_capacity(tree.nodes.len());
     for node in &tree.nodes {
@@ -298,9 +324,9 @@ fn identities(tree: &Tree) -> IdentityTree {
 }
 
 fn create_all(tree: &Tree, trace: &mut Vec<Command>) {
-    let identities = identities(tree);
+    let parent = parent_map(tree);
     for node in &tree.nodes {
-        let (parent, index) = match identities.parent[node.id.index()] {
+        let (parent, index) = match parent[node.id.index()] {
             Some((parent, index)) => (Some(parent.0), index),
             None => (None, 0),
         };
@@ -311,6 +337,16 @@ fn create_all(tree: &Tree, trace: &mut Vec<Command>) {
             kind: node.kind,
         });
     }
+}
+
+fn parent_map(tree: &Tree) -> ParentMap {
+    let mut parent: ParentMap = vec![None; tree.nodes.len()];
+    for node in &tree.nodes {
+        for (index, child) in node.children.iter().enumerate() {
+            parent[child.index()] = Some((node.id, index));
+        }
+    }
+    parent
 }
 
 fn diff(previous: &Tree, next: &Tree, trace: &mut Vec<Command>) {
@@ -501,6 +537,55 @@ mod tests {
                 .any(|command| matches!(command, Command::Create { .. } | Command::Remove { .. }))
         );
         assert_eq!(trace.last(), Some(&Command::Paint));
+    }
+
+    #[test]
+    fn an_effects_only_update_reuses_geometry() {
+        struct EffectsOnly {
+            element: Element,
+        }
+
+        impl App for EffectsOnly {
+            fn init(_context: &Context) -> Self {
+                Self {
+                    element: Element::new(Kind::Column)
+                        .child(Element::new(Kind::Text).text("stable")),
+                }
+            }
+
+            fn view(&self, _context: &Context) -> Element {
+                self.element.clone()
+            }
+
+            fn update(&mut self, _event: Event, _context: &Context) -> Effects {
+                Effects::none().with(Effect::notify("tick"))
+            }
+        }
+
+        let context = context();
+        let mut app = EffectsOnly::init(&context);
+        let mut host = HeadlessHost::new(context);
+        host.mount(&app).unwrap();
+        let rects = host.layout().unwrap().rects.clone();
+
+        let trace = host.dispatch(&mut app, Event::activate(NodeId(0))).unwrap();
+        assert!(!trace.iter().any(|command| matches!(
+            command,
+            Command::Create { .. } | Command::Remove { .. } | Command::Update { .. }
+        )));
+        assert!(
+            trace
+                .iter()
+                .any(|command| matches!(command, Command::Bounds { .. }))
+        );
+        assert!(
+            trace
+                .iter()
+                .any(|command| matches!(command, Command::Text { .. }))
+        );
+        assert_eq!(trace.last(), Some(&Command::Paint));
+        assert_eq!(host.layout().unwrap().rects, rects);
+        assert_eq!(host.effects().len(), 1);
     }
 
     #[test]
