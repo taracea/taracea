@@ -104,20 +104,19 @@ preview binds `0.0.0.0:5180`.
 **Exit:** the same wasm and the same event script produce the same semantic tree
 and effects on web and TUI; parity suite green.
 
-**Status:** in progress. The app and `taracea-host-web-wasm` run in the browser as
-WebAssembly components transpiled with `jco`; the DOM renderer consumes the
-host frame, and input never crosses HTTP. `taracea-host-web` owns focus, editing,
-scroll, hit testing and pixel geometry. The `taracea-files-web` preview serves the
-bindings on `0.0.0.0:5180` and exposes only a demo `/api/call` broker for
-`fs.list`; an embedder such as Anthracite replaces that transport. Semantic
-parity between the terminal and the browser is covered by
-`apps/demo-host/tests/parity.rs` for both the native and the sandboxed app, and
-the browser mirror, aria snapshot and axe checks run in Playwright. Text input
-uses a hidden element for native IME composition with the host-owned caret, and
-layout uses canvas-measured advances and font box with a deterministic fallback.
-Worker isolation is still pending. Known tech debt: the DOM mirror uses `div` +
-ARIA for every node; native semantic elements wait for focus/IME/ARIA coverage.
-See [web.md](web.md).
+**Status:** exit criterion met in `0.4`. The app and `taracea-host-web-wasm` run in
+the browser as WebAssembly components transpiled with `jco` inside a module
+worker; the DOM renderer consumes the host frame, and input never crosses HTTP.
+`taracea-host-web` owns focus, editing, scroll, hit testing and pixel geometry.
+The `taracea-files-web` preview serves the bindings on `0.0.0.0:5180` and exposes
+only a demo `/api/call` broker for `fs.list`; an embedder such as Anthracite
+replaces that transport. Semantic parity between the terminal and the browser is
+covered by `apps/demo-host/tests/parity.rs` for both the native and the sandboxed
+app, and the browser mirror, aria snapshot and axe checks run in Playwright.
+Text input uses a hidden element for native IME composition with the host-owned
+caret, and layout uses canvas-measured advances and font box with a deterministic
+fallback. Known tech debt: the DOM mirror uses `div` + ARIA for every node;
+native semantic elements wait for focus/IME/ARIA coverage. See [web.md](web.md).
 
 ## Phase 5 — Desktop host
 
@@ -175,7 +174,7 @@ platform profile. This is `0.7.0`, the V1 release.
 | Phase 1 | core, conformance, ABI bindings, headless tree host, demo component and the `taracea-wasm` loader landed |
 | Phase 3 (terminal host) | exit criterion met: native and sandboxed files browser with themed truecolor/256/16/mono output, mouse clicks and wheel scrolling |
 | crates.io / npm / GitHub / Pages | done |
-| Hosts, conformance, tooling | Phase 3 exit met; web preview landed; desktop and tooling pending |
+| Hosts, conformance, tooling | Phase 3 and Phase 4 exits met; desktop and tooling pending |
 
 ## Definition of done for V1
 

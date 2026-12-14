@@ -76,6 +76,7 @@ lines. `Kind` and `Role` stay typed; the JavaScript renderer sees strings such a
 
 ```text
 host.makeContext(viewport, theme, color) -> context
+host.setMetrics(metrics)                  -> measured text
 app.init(context)                         -> update
 host.mount(update, context)               -> step
 
@@ -95,6 +96,22 @@ That is the only bridge that may cross the network. The framework does not know
 whether the embedder uses HTTP, the File System Access API, IPC or a domain API;
 the demo server's `/api/call` is a placeholder for Anthracite's operation
 transport.
+
+## Threading
+
+By default both wasm components and the whole `dispatch` → `apply` loop run in a
+module worker (`web/worker.js` and `web/engine.js`). The main thread only measures
+text, renders frames, forwards input and runs the broker `fetch`.
+
+- One command at a time: the engine serializes commands, so frames arrive in
+  order and `window.taracea.frame` is always the last committed one.
+- `worker.js` imports the engine with a dynamic `import()`; Chromium does not
+  finish evaluating a worker whose static import graph contains the top-level
+  await that the generated bindings use to instantiate wasm.
+- `?inline` runs the same engine on the main thread for debugging; it is covered
+  by the browser tests too, so both paths stay equal.
+- Frames are plain structured-cloned objects; nothing DOM-related crosses the
+  boundary.
 
 ## DOM renderer
 
@@ -221,17 +238,21 @@ Locally `TARACEA_BROWSER` points at a system browser.
 
 ## Debugging
 
-The client exposes the running modules for the DevTools console:
+The main thread exposes the live frame and the transport for the DevTools
+console:
 
 ```js
-taracea.frame        // current host frame
-taracea.dump()       // pretty-print the frame
-taracea.host         // generated host API
-taracea.init         // app init
-taracea.dispatch     // app dispatch
-taracea.settle       // run host/app events and calls
-taracea.context      // the current app context
+taracea.frame        // last committed frame
+taracea.dump()       // pretty-print it
+taracea.command      // send {cmd, payload} to the worker (or inline engine)
+taracea.transport    // worker or inline engine
+taracea.metrics      // text metrics measured on the main thread
+taracea.mode         // "worker" or "inline"
 ```
+
+The worker console (Sources → worker) has the app, host and context. For inline
+debugging open `/?inline` and use `taracea.transport.engine.host` and
+`taracea.transport.engine.context`.
 
 Browser tooling:
 
@@ -284,7 +305,6 @@ interfaces and `validate` checks the binary. The generated `.d.ts` files in
 
 ## Not in this slice
 
-- worker isolation;
 - selection, clipboard and dialogs;
 - async call timeouts, cancellation and concurrent-call budgets;
 - component composition of app + host into one artifact (the current build wires
