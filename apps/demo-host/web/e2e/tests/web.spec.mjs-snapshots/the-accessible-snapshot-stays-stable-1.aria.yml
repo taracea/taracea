@@ -1,0 +1,10 @@
+- application "Taracea files":
+  - heading "Files · ." [level=2]
+  - textbox "Filter"
+  - button "Refresh"
+  - button "Up"
+  - tablist "Scope":
+    - tab "Local" [selected]
+    - tab "Remote"
+  - table "Files"
+  - status "0 entries"

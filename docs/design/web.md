@@ -140,6 +140,31 @@ cargo test -p taracea-demo-host --test parity
 TARACEA_FILES_WASM=$PWD/files.wasm cargo test -p taracea-demo-host --test parity
 ```
 
+## Browser tests
+
+`apps/demo-host/web/e2e` holds the Playwright and axe suite. The caller starts
+the preview server, so the broker root is under its control; CI serves an empty
+directory to keep the snapshot deterministic.
+
+- **Mirror**: every `[data-id]` element under `#stage` is compared with the host
+  frame: order, kind, role, accessible name, selected/checked/expanded state and
+  the text lines. `aria-activedescendant` and the focus class must point at the
+  focused node. The same check runs after a Tab and after typing.
+- **Snapshot**: `toMatchAriaSnapshot` records the role/name tree, not pixels.
+  Boxes and fonts differ per platform; the semantics must not.
+- **axe**: `@axe-core/playwright` scans `#stage` and fails on any violation.
+
+```sh
+# system browser, no download
+cd apps/demo-host/web/e2e && bun install
+TARACEA_BROWSER=/usr/bin/chromium-browser bun run test
+# update the committed aria snapshot
+TARACEA_BROWSER=/usr/bin/chromium-browser bun run update
+```
+
+CI uses the Chrome that the runner already ships (`TARACEA_CHANNEL=chrome`).
+Locally `TARACEA_BROWSER` points at a system browser.
+
 ## Performance
 
 - No UI event crosses the network. The busiest path is a wasm call plus a DOM
@@ -219,7 +244,6 @@ interfaces and `validate` checks the binary. The generated `.d.ts` files in
 - a native hidden input for IME and composition;
 - worker isolation;
 - selection, clipboard and dialogs;
-- Playwright DOM snapshots and axe checks;
 - async call timeouts, cancellation and concurrent-call budgets;
 - component composition of app + host into one artifact (the current build wires
   the two components in JavaScript to keep the app artifact unchanged).
