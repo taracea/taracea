@@ -335,6 +335,11 @@ impl TuiHost {
     /// layout and snapped geometry are reused; only the focus ring and the
     /// frame are rebuilt.
     ///
+    /// Focus events caused by a target disappearing are queued, not delivered;
+    /// call [`TuiHost::take_events`] or use [`TuiHost::dispatch`], which
+    /// delivers them. Apply does not destroy the previous frame when validation
+    /// or layout fails.
+    ///
     /// # Errors
     ///
     /// Returns the first invalid tree, effect list or layout failure.
@@ -527,7 +532,9 @@ fn is_shift_only(chord: KeyChord, code: KeyCode) -> bool {
 }
 
 fn actionable(node: &Node) -> bool {
-    node.props.action.is_some() || matches!(node.kind, Kind::Button | Kind::TextBox)
+    node.props.action.is_some()
+        || matches!(node.kind, Kind::Button | Kind::TextBox)
+        || matches!(node.role, Role::Tab)
 }
 
 fn targeted(tree: &Tree, kind: EventKind, id: NodeId) -> Event {
