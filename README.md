@@ -13,7 +13,7 @@ interface rendered as terminal cells, desktop windows and browser documents.
 > through `0.4.0`.
 >
 > The published `0.0.1` still reports the historical `taracea:ui@1`; the next
-> release moves to `taracea:app/component@1`.
+> release moves to `taracea:app/guest@1`.
 
 ## Why
 

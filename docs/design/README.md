@@ -27,7 +27,7 @@ app (Rust)                        host (trusted)
   view(state) -> Tree      ──►     layout (shared)  ──►  cells  (TUI)
   update(event) -> Effects         theme · focus         pixels (desktop)
         │                          a11y · effects        DOM    (web)
-        └── taracea:app/component@1 (typed WIT)
+        └── taracea:app/guest@1 (typed WIT)
 ```
 
 ## Four principles

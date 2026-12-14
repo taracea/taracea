@@ -378,4 +378,4 @@ Silent degradation is a conformance failure.
 - A native menu/tray event schema; V1 keeps them host-side.
 - Paste size limits and clipboard sandboxing.
 - Platform authority, operation grants and signatures: V2 platform profile,
-  outside `taracea:app/component@1`.
+  outside `taracea:app/guest@1`.

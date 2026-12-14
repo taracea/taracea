@@ -335,7 +335,7 @@ interface types {
     }
 }
 
-world component {
+world guest {
     use types.{
         context,
         event,

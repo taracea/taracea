@@ -1,7 +1,7 @@
 # The contract
 
 The app and the host meet on one immutable interface:
-`taracea:app/component@1`. The app is data; the host is the interpreter.
+`taracea:app/guest@1`. The app is data; the host is the interpreter.
 
 This page is the overview. The normative definitions live in
 [`docs/contracts/`](../contracts/README.md): [ABI](../contracts/abi.md),
@@ -91,6 +91,6 @@ When this page and a contract disagree, the contract wins.
 - Unknown kinds, roles, tags or masks fail closed; no partial tree is rendered.
 - The host owns focus, scrolling, selection, IME, theme and accessibility.
 - The app never blocks: time, I/O and randomness are effects.
-- `taracea:app/component@1` is immutable; additive changes are a new minor,
+- `taracea:app/guest@1` is immutable; additive changes are a new minor,
   breaking changes a new major.
 - Drift is a failing test: one scripted app, one command trace, three hosts.

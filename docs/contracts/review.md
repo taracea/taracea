@@ -4,7 +4,7 @@ A guided pass over the whole plan: the design, the ADRs, the five contracts, the
 roadmap, the risks and the operations. Read it in order; each stop has one
 question and one decision.
 
-**Status:** draft for review · 2026-12-14 · target: `taracea:app/component@1`
+**Status:** draft for review · 2026-12-14 · target: `taracea:app/guest@1`
 
 ## How to use this tour
 
@@ -88,8 +88,8 @@ are not. The `view` conflict — the app method `App::view()` vs the container k
 | # | Stop | What it names | Question to answer | OI | Decision |
 | --- | --- | --- | --- | --- | --- |
 | TN.1 | ABI package | `taracea:app@1` | Is `app` the right package, or should it be `ui`/`runtime`? | OI-55, OI-56 | C · 2026-12-14: package `taracea:app@1` |
-| TN.1b | ABI world | `component` | If the package is `app`, is the world `app`, `guest`, `component` or `ui`? | OI-55, OI-57 | C · 2026-12-14: world `component` |
-| TN.1c | ABI identifier | `taracea:app/component@1` | Is the component world the canonical identifier, or a manifest string? | OI-55, OI-57 | A · 2026-12-14: component type authoritative |
+| TN.1b | ABI world | `guest` | If the package is `app`, is the world `app`, `guest`, `component` or `ui`? | OI-55, OI-57 | C · 2026-12-14: world `guest` |
+| TN.1c | ABI identifier | `taracea:app/guest@1` | Is the component world the canonical identifier, or a manifest string? | OI-55, OI-57 | A · 2026-12-14: component type authoritative |
 | TN.2 | Exports | `init`, `dispatch` | Are these the two verbs, or `start`/`handle`? | OI-55 | A · 2026-12-14: `init`/`dispatch` |
 | TN.3 | Artifact and files | `app.wasm`, `app/`, `taracea-app.wit` | Do the build artifact and source layout have the right names? | OI-55 | A · 2026-12-14 |
 | TN.4 | Core types | `App`, `Context`, `Update`, `Tree`, `Node`, `Props`, `Kind`, `Role`, `Element`; kind `container`, method `view` | Are the types named for what they are, now that the kind/method conflict is fixed? | OI-55, OI-59 | A · 2026-12-14: `container` + `view` |
@@ -112,9 +112,9 @@ every host and every app changes.
 | # | Stop | What the plan says | Question to answer | OI | Decision |
 | --- | --- | --- | --- | --- | --- |
 | T3.0 | Core vs platform | UI core: world validation, tree, events, effects, limits. Embedder: identity, grants, signatures, routing. | Is the manifest/describe/grants/signatures part of Taracea or the embedder? | OI-58 | A · 2026-12-14: core minimum; platform V2 |
-| T3.1 | Artifact | A component world `taracea:app/component@1`; `app.wasm` built by the tool. | Is a component the artifact, or do you want a plain wasm module fallback? | OI-44 | A · 2026-12-14 · names → TN.1–TN.3 |
+| T3.1 | Artifact | A component world `taracea:app/guest@1`; `app.wasm` built by the tool. | Is a component the artifact, or do you want a plain wasm module fallback? | OI-44 | A · 2026-12-14 · names → TN.1–TN.3 |
 | T3.2 | WIT surface | `init(context)`, `dispatch(context, event)`; typed records; `list<u8>` only for opaque call payloads. | Are two calls enough for the UI contract? | OI-55 | A / C / D |
-| T3.3 | Typed WIT vs bytes | Typed `taracea:app/component@1`; generated bindings; no hand-written codec. | Accept the typed schema, or keep a byte codec? | OI-04 | A · 2026-12-14: typed WIT |
+| T3.3 | Typed WIT vs bytes | Typed `taracea:app/guest@1`; generated bindings; no hand-written codec. | Accept the typed schema, or keep a byte codec? | OI-04 | A · 2026-12-14: typed WIT |
 | T3.4 | Lifecycle | Validate component world → instantiate → init → dispatch…; one call at a time. | Is a single app instance per screen enough, or do you need concurrent instances per host? | OI-45 | A · 2026-12-14 |
 | T3.5 | Trust modes | Sandboxed wasm and embedded native link; same validation and effect broker. | Does embedded mode need the typed boundary, or is the Rust trait enough if it validates identically? | OI-02 | A / C / D |
 | T3.6 | Errors | `err`, trap, fuel, memory and timeout are fatal; effect failures are results. | Is unloading on the first app error too strict, or the right fail-closed policy? | OI-45 | A / C / D |

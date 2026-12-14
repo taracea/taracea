@@ -17,7 +17,7 @@ sandbox tax on desktop even when isolation is not needed.
 ## Decision
 
 The app artifact is a WebAssembly component implementing
-`taracea:app/component@1`. Hosts may also link the same Rust crate natively
+`taracea:app/guest@1`. Hosts may also link the same Rust crate natively
 through the same contract.
 
 | Mode | Runtime | Trust |
@@ -37,7 +37,7 @@ The tree, events, effects and limits are identical. Only the runtime differs.
 
 ## Consequences
 
-- The ABI is versioned from day one; `taracea:app/component@1` is immutable.
+- The ABI is versioned from day one; `taracea:app/guest@1` is immutable.
 - Hosts need a wasm runtime (wasmtime or `jco`) and an optional native path.
 - Limits, host features and fuzzing are core work, not a later hardening pass.
   Platform authority and grants are a V2 profile, outside this contract.

@@ -25,7 +25,7 @@ expensive to reverse.
 
 The smallest end-to-end slice: a tree crosses a boundary and is validated.
 
-- WIT world `taracea:app/component@1`: `init` and `dispatch`.
+- WIT world `taracea:app/guest@1`: `init` and `dispatch`.
 - `taracea-core`: tree, keys and actions, roles, state, events, effects, `App`.
 - WIT package and generated bindings; tree validation and validator fuzzing.
 - `taracea-conformance`: scripted app, golden trees and effects, no TTY.
@@ -109,7 +109,7 @@ platform profile.
 - Dynamic component loading, if the need is proven.
 - Hot reload with state preservation.
 - Platform authority/capability profile (V2): manifest, grants, signatures and
-  routing, separate from `taracea:app/component@1`.
+  routing, separate from `taracea:app/guest@1`.
 
 ## Status
 

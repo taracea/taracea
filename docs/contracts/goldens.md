@@ -10,7 +10,7 @@ A golden file wraps one typed value with the contract it belongs to:
 
 ```json
 {
-  "abi": "taracea:app/component@1",
+  "abi": "taracea:app/guest@1",
   "kind": "update",
   "value": { "tree": { "root": 0, "nodes": [] }, "effects": [] }
 }
@@ -58,7 +58,7 @@ does not matter; array order does.
 
 ```json
 {
-  "abi": "taracea:app/component@1",
+  "abi": "taracea:app/guest@1",
   "kind": "update",
   "value": {
     "tree": {

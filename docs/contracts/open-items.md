@@ -4,7 +4,7 @@ Everything that is not closed yet, with an owner-facing decision. The [review
 tour](review.md) walks the whole plan in order; this register is the
 authoritative list behind it.
 
-**Status:** 2026-12-14 · target: `taracea:app/component@1`
+**Status:** 2026-12-14 · target: `taracea:app/guest@1`
 
 ## How to read this
 
@@ -41,7 +41,7 @@ Silence is not acceptance. A changed decision that is not recorded is drift.
 | OI-01 | ADR 0002 | Does the host own all geometry? | Yes: taffy in the host, host metrics, host snap. | accepted 2026-12-14 |
 | OI-02 | ADR 0003 | Wasm only, or wasm plus native link? | Both, same contract; wasm for sandboxing, native link for first-party. | accepted 2026-12-14 |
 | OI-03 | ADR 0004 | Desktop V1: native renderer or webview shell? | `winit` + `wry` shell around the web renderer; native GPU later. | accepted 2026-12-14 |
-| OI-04 | ABI | Is the live boundary typed WIT or versioned bytes? | Typed `taracea:app/component@1`; `list<u8>` only for opaque call payloads. | accepted 2026-12-14 |
+| OI-04 | ABI | Is the live boundary typed WIT or versioned bytes? | Typed `taracea:app/guest@1`; `list<u8>` only for opaque call payloads. | accepted 2026-12-14 |
 | OI-05 | Data | Positional ids, keys, or action ids? | `key` for identity, `action` for intent; ids stay tree-local. | proposed |
 | OI-06 | Data | When does the app see context? | On every call; a `context` event replaces `resize`. | proposed |
 | OI-07 | Data | Opaque string payloads or typed payloads? | Typed: text, key chord, pointer, result. | proposed |
@@ -85,7 +85,7 @@ Silence is not acceptance. A changed decision that is not recorded is drift.
 | OI-48 | Effects | Opaque call params or a typed operation schema? | Opaque bytes with a JSON convention for V1. | proposed |
 | OI-50 | Host | Tab order overrides beyond tree order? | Tree order only in V1; explicit tab order in 1.1. | deferred |
 | OI-51 | Host | Does TUI claim clipboard? | Only when OSC 52 is verified; otherwise false. | open |
-| OI-57 | Release | Migrate the published `0.0.1` ABI string to `taracea:app/component@1`? | Bump `0.0.2` or fold into `0.1.0`; `0.0.1` stays historical. | open |
+| OI-57 | Release | Migrate the published `0.0.1` ABI string to `taracea:app/guest@1`? | Bump `0.0.2` or fold into `0.1.0`; `0.0.1` stays historical. | open |
 | OI-59 | Naming | Adopt gist names: `Thickness`, `AxisAlignment`/`ContentAlignment`, `SpaceEvenly`? | Adopted 2026-12-14, including `SpaceEvenly`. | accepted |
 
 ### P2 — product, operations, governance
@@ -165,7 +165,7 @@ release) or native toolkit wrappers (three widget sets, three behaviors).
 **Question.** Is the live ABI a typed WIT world or a versioned byte frame behind a
 minimal WIT shim?
 
-**Decision (2026-12-14).** Typed WIT. The world is `taracea:app/component@1`;
+**Decision (2026-12-14).** Typed WIT. The world is `taracea:app/guest@1`;
 `context`, `tree`, `event`, `effect` and `update` are records, variants and
 flags. `wit-bindgen`/`jco` generate the bindings. `list<u8>` remains only in
 `call-request.params` and `outcome.ok`, where the payload is intentionally
@@ -282,7 +282,7 @@ optional fields.
 **Question.** Does an app declare what it needs, and does the host grant it?
 
 **Decision (T3.0).** No. `describe`, the manifest, operation grants and signatures
-are not part of `taracea:app/component@1`. The embedder owns identity,
+are not part of `taracea:app/guest@1`. The embedder owns identity,
 installation, authorization and signatures. A V2 platform profile may define a
 manifest and an authority model, but it is a separate layer.
 
@@ -317,9 +317,9 @@ final, or are we still assuming them?
 
 **Proposal.** Treat every public name as a decision. [naming.md](naming.md) is the
 registry; the tour reviews it in TN.1–TN.9. The component form is accepted
-(T3.1), the package is `taracea:app@1` and the world is `component` (TN.1/TN.1b,
+(T3.1), the package is `taracea:app@1` and the world is `guest` (TN.1/TN.1b,
 2026-12-14). The ABI identifier is the component world
-`taracea:app/component@1`; `describe` and the manifest are removed by T3.0.
+`taracea:app/guest@1`; `describe` and the manifest are removed by T3.0.
 `init`/`dispatch`, `app.wasm`, the `container` kind and the event/effect names are
 still open.
 
@@ -339,7 +339,7 @@ bundles part of the UI contract, or the embedder's platform?
 events, effects, context and limits. The embedder owns app identity, version
 display, installation, grants, signatures and routing. If a manifest is useful,
 it is a separate optional platform profile, not part of
-`taracea:app/component@1`.
+`taracea:app/guest@1`.
 
 **Why.** The component model already identifies the implemented world; an `abi`
 string in the manifest duplicates it. Grants and signatures are policy, not UI
@@ -426,7 +426,7 @@ and every host must verify both the component type and the manifest.
   `ContentAlignment` and `SpaceEvenly` were adopted on 2026-12-14 (TN.6b). See
   [the reference](../reference/designer-gist.md).
 - **OI-57 — ABI migration.** `taracea 0.0.1` and `@taracea/core 0.0.1` expose
-  `taracea:ui@1`. The new component world is `taracea:app/component@1`; the
+  `taracea:ui@1`. The new component world is `taracea:app/guest@1`; the
   constants in Rust and npm change and a new version is required. `0.0.1` remains
   in registry history; do not reuse it.
 
@@ -464,7 +464,7 @@ and every host must verify both the component type and the manifest.
 - **OI-52 — Theme influence.** The app names semantics; the host owns density,
   contrast and colors. A high-contrast theme is a host token, not an app prop.
 - **OI-53 — Golden envelope.** There is no frame. A golden carries
-  `"abi": "taracea:app/component@1"`; a checksum is a tooling concern, not part
+  `"abi": "taracea:app/guest@1"`; a checksum is a tooling concern, not part
   of the contract.
 - **OI-54 — Trademark.** Existing *Taracea* marks are furniture (class 20) and
   marketing (class 35); software is classes 9 and 42. Low risk, but confirm with a

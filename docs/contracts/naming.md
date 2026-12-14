@@ -4,7 +4,7 @@ Names are decisions. This registry lists every name that appears in the ABI, the
 Rust API, the WIT and the crates, with its status. A name is not final because a
 document uses it; it is final when this registry says so.
 
-**Status:** draft · 2026-12-14 · target: `taracea:app/component@1`
+**Status:** draft · 2026-12-14 · target: `taracea:app/guest@1`
 
 ## Status
 
@@ -39,8 +39,8 @@ document uses it; it is final when this registry says so.
 | `taracea` org | GitHub | T1.2 · 2026-12-14 |
 | component wasm | artifact form | T3.1 · 2026-12-14 |
 | `taracea:app@1` | WIT package | TN.1 · 2026-12-14 |
-| `component` | WIT world | TN.1b · 2026-12-14 |
-| `taracea:app/component@1` | ABI identifier | TN.1c / T3.0 · 2026-12-14 |
+| `guest` | WIT world | TN.1b · 2026-12-14 |
+| `taracea:app/guest@1` | ABI identifier | TN.1c / T3.0 · 2026-12-14 |
 | `Element`, `.build()`, `.child()` | Rust builder | TN.8 · 2026-12-14 |
 | typed WIT | ABI form | OI-04 · 2026-12-14 |
 | ~~`resize` event~~ | contract | replaced by `context` (OI-06, proposed) |
@@ -50,8 +50,8 @@ document uses it; it is final when this registry says so.
 | Name | Current | Alternatives | Status | Note |
 | --- | --- | --- | --- | --- |
 | Package | `taracea:app@1` | `taracea:ui@1`, `taracea:runtime@1`, `taracea:framework@1` | accepted 2026-12-14 | framework of apps, not only UI |
-| World | `component` | `app`, `guest`, `ui` | accepted 2026-12-14 | full name `taracea:app/component@1` |
-| ABI identifier | `taracea:app/component@1` | `taracea:app@1` | accepted 2026-12-14 | the component world is authoritative; the Rust `ABI` constant is diagnostic |
+| World | `guest` | `app`, `component`, `ui` | accepted 2026-12-14 | full name `taracea:app/guest@1` |
+| ABI identifier | `taracea:app/guest@1` | `taracea:app@1` | accepted 2026-12-14 | the guest world is authoritative; the Rust `ABI` constant is diagnostic |
 | Export 1 | ~~`describe`~~ | — | rejected by T3.0 | removed with the manifest |
 | Export 1 | `init` | `start`, `create`, `open` | accepted 2026-12-14 | returns the first update |
 | Export 2 | `dispatch` | `event`, `update`, `handle` | accepted 2026-12-14 | takes context + event, returns update |
@@ -79,7 +79,7 @@ The UI core has no manifest, no grants and no signatures. `Manifest`, `describe`
 and authorization live in the V2 platform profile, not in the core type table.
 
 **Migration.** `taracea 0.0.1` and `@taracea/core 0.0.1` expose the string
-`taracea:ui@1`. The new component world is `taracea:app/component@1`; the Rust
+`taracea:ui@1`. The new guest world is `taracea:app/guest@1`; the Rust
 `ABI` constant may carry that string for diagnostics, but it is not a manifest.
 A new version must be published (OI-57). The old version remains in
 registry history; it is not reused.

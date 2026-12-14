@@ -3,7 +3,7 @@
 Normative interfaces between the pieces of Taracea. The [design](../design/README.md)
 explains why; these documents state what must be true.
 
-**Status:** draft for review · 2026-12-14 · target: `taracea:app/component@1`
+**Status:** draft for review · 2026-12-14 · target: `taracea:app/guest@1`
 
 The key words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are used as in RFC 2119.
 A MUST without a conformance test is a TODO, not a contract.
@@ -53,7 +53,7 @@ These hold across every contract:
 4. **Drift is a test failure.** The same scripted app, tree and input MUST produce
    the same logical command trace on every host. Hosts differ in resolution, not
    in structure.
-5. **The major is immutable.** `taracea:app/component@1` does not change.
+5. **The major is immutable.** `taracea:app/guest@1` does not change.
    Additive changes ship as a new minor; breaking changes are a new major.
 
 ## Precedence
@@ -77,7 +77,7 @@ resolves them as follows; each item is a proposal for review.
 1. **Core minimum.** The UI core has `init` and `dispatch`, no `describe`, no
    manifest and no grants. The component world is the contract; identity,
    installation, grants, signatures and routing belong to the embedder. Platform
-   authority is a V2 profile, outside `taracea:app/component@1`.
+   authority is a V2 profile, outside `taracea:app/guest@1`.
 2. **Context on every call.** `init` and `dispatch` both receive the current
    `Context`. A single `context` event replaces the standalone `resize` event;
    the app reads viewport, scale, theme and host features from the argument.
@@ -99,7 +99,7 @@ resolves them as follows; each item is a proposal for review.
 8. **State and roles for tables and tabs.** `checked`, `expanded` and `selected`
    are node state; `row`, `columnheader`, `rowheader`, `cell`, `tablist` and
    `tab` complete the roles needed by the V1 primitives.
-9. **Typed WIT.** The live ABI is the typed `taracea:app/component@1` world;
+9. **Typed WIT.** The live ABI is the typed `taracea:app/guest@1` world;
    `wit-bindgen`/`jco` generate the bindings. `list<u8>` remains only for opaque
    operation parameters and results. There is no hand-written codec and no
    separate wire version.
@@ -109,8 +109,8 @@ resolves them as follows; each item is a proposal for review.
 
 ## Versioning
 
-- **ABI major** (`taracea:app/component@1`): the semantic contract. Immutable.
-  Breaking changes create `taracea:app/component@2`.
+- **ABI major** (`taracea:app/guest@1`): the semantic contract. Immutable.
+  Breaking changes create `taracea:app/guest@2`.
 - **ABI minor** (`1.x`): additive features that a host may or may not support.
   An app that needs a minor can check `Context` or fail at the first use.
 - **Engine version**: part of the host profile; a host with a different layout

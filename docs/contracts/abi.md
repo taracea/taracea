@@ -6,7 +6,7 @@ two calls, two trust modes and one typed schema.
 ## Artifact
 
 A Taracea app is a WebAssembly component whose world is
-`taracea:app/component@1`, or the same Rust crate linked natively in embedded
+`taracea:app/guest@1`, or the same Rust crate linked natively in embedded
 mode.
 
 ```text
@@ -79,7 +79,7 @@ Rules:
 - A host MAY run several instances, each serialized. V1 composes one instance per
   screen; split panes or multiple apps in one screen are a host feature, not a
   core contract.
-- The host MUST validate the component world `taracea:app/component@1` before
+- The host MUST validate the component world `taracea:app/guest@1` before
   `init`. A different world, a different major or a malformed component is fatal.
 - The host MUST mount a tree only after validating it completely. A tree that
   fails validation is never partially rendered.
@@ -113,7 +113,7 @@ context and the limits. It does **not** own:
 Those belong to the **embedder** — the platform or product that loads the app.
 The app is still untrusted: the host enforces limits and the embedder enforces
 its own policy. A platform profile with a manifest, grants and signed bundles is
-a V2 layer, separate from `taracea:app/component@1`; it is not part of this
+a V2 layer, separate from `taracea:app/guest@1`; it is not part of this
 contract.
 
 An operation is reached through the embedder's broker. The core does not declare
@@ -187,14 +187,14 @@ partially rendered.
 
 The host checks, in order:
 
-1. the component world is `taracea:app/component@1`;
+1. the component world is `taracea:app/guest@1`;
 2. the package version is a supported minor of major `1`.
 
 Any mismatch is fatal before `init`. The host MUST NOT guess, coerce or partially
 support an unknown version. The component type is authoritative; there is no
 manifest string and no wire version.
 
-`taracea:app/component@1` is immutable. Additive schema changes are a new minor;
+`taracea:app/guest@1` is immutable. Additive schema changes are a new minor;
 a host advertises the minors it supports. Removing or renaming a type or field,
 or changing a variant case, is a new major.
 
@@ -224,7 +224,7 @@ The trait is an ergonomic face, not a weaker contract.
 
 ## Conformance checklist
 
-- [ ] The component world is `taracea:app/component@1`; a different world or
+- [ ] The component world is `taracea:app/guest@1`; a different world or
       major is rejected before `init`.
 - [ ] `init` is called exactly once; `dispatch` before `init` is a host bug.
 - [ ] The same scripted sequence produces equal updates twice.

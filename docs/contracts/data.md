@@ -551,7 +551,7 @@ not the live boundary; the host receives typed WIT values directly.
 ## Compatibility
 
 - Kinds, roles, event kinds, effect kinds, alignments and error codes are closed
-  sets in `taracea:app/component@1`. A new value is a new minor with host support;
+  sets in `taracea:app/guest@1`. A new value is a new minor with host support;
   a host that does not know it rejects the update or the tree.
 - New optional props use new mask bits. A `1.0` decoder rejects unknown bits, so
   an app that uses a new prop requires a host that advertises the newer minor.

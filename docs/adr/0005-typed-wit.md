@@ -23,7 +23,7 @@ keep in sync with the component world.
 
 ## Decision
 
-The live ABI is the **typed** world `taracea:app/component@1`:
+The live ABI is the **typed** world `taracea:app/guest@1`:
 
 - `context`, `tree`, `event`, `effect` and `update` are WIT records, variants and
   flags;
@@ -52,7 +52,7 @@ embedder.
   value arrives; it no longer inspects a compact frame first.
 - Goldens are a JSON projection for tests and the inspector, not a wire.
 - The published `0.0.1` still reports the historical `taracea:ui@1`; a new
-  version carries `taracea:app/component@1` (OI-57).
+  version carries `taracea:app/guest@1` (OI-57).
 - The byte codec in the `scaffold` branch is superseded; it is not a commitment.
 - Opaque operation payloads stay `list<u8>`; their schema belongs to the
   embedder's broker, not to the UI framework.

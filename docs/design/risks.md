@@ -11,7 +11,7 @@
 | WebAssembly overhead | Input latency and memory on desktop. | Native-link mode with the same contract; wasm by default only where isolation is required. |
 | Bus factor | One maintainer is the norm for young frameworks, and it is fragile. | A second owner on crates.io, npm and GitHub; ADRs; conformance instead of tribal knowledge. |
 | Scope creep | A framework can absorb years before it is useful. | Non-goals, phase gates and a V1 definition of done; no registry, no editor, no native widgets. |
-| ABI lock-in | Early decisions become permanent. | Version from day one, additive changes only, `taracea:app/component@1` immutable. |
+| ABI lock-in | Early decisions become permanent. | Version from day one, additive changes only, `taracea:app/guest@1` immutable. |
 | Layout performance | Dense panels with hundreds of nodes. | Dirty-subtree layout, virtualization, a per-frame budget. |
 | Adoption | A framework without users is a hobby. | Dogfood it on the author's systems tools first; publish real apps as proof. |
 | Security | Untrusted apps in a host. | Host features, limits, fuel/epoch, fuzzing the decoder, fail closed; platform authority and grants are a V2 profile. |
