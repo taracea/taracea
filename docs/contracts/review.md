@@ -92,9 +92,10 @@ are not. The `view` conflict — the app method `App::view()` vs the container k
 | TN.1c | ABI identifier | `taracea:app/component@1` | Is the component world the canonical identifier, or a manifest string? | OI-55, OI-57 | A · 2026-12-14: component type authoritative |
 | TN.2 | Exports | `init`, `dispatch` | Are these the two verbs, or `start`/`handle`? | OI-55 | A · 2026-12-14: `init`/`dispatch` |
 | TN.3 | Artifact and files | `app.wasm`, `app/`, `taracea-app.wit` | Do the build artifact and source layout have the right names? | OI-55 | A · 2026-12-14 |
-| TN.4 | Core types | `App`, `Context`, `Manifest`, `Update`, `Tree`, `Node`, `Props`, `Kind`, `Role`, `Element` | Is the `view` method vs `view` kind conflict fixed, and are the types named for what they are? | OI-55 | A / C / D |
+| TN.4 | Core types | `App`, `Context`, `Update`, `Tree`, `Node`, `Props`, `Kind`, `Role`, `Element`; gist `Box` is geometry | Is the `view` method vs `view` kind conflict fixed, and are the types named for what they are? | OI-55, OI-59 | A / C / D |
 | TN.5 | Events and effects | `press`, `change`, `submit`, `key`, `context`, `result`; `call`, `focus`, `scroll_to`, `notify`, `clipboard`, `dialog`, `schedule` | Do the verbs describe the semantic action, not the platform? | OI-55 | A / C / D |
 | TN.6 | Kinds, roles, props | `text-input` vs `textbox`, `tabs` vs `tablist`, `action`, `label`, `value`, `overflow` | Do kind and role names agree, and is `action` the right word for intent? | OI-55 | A / C / D |
+| TN.6b | Gist names | `Thickness` vs `Edges`; `AxisAlignment`/`ContentAlignment` vs `Align`/`Justify`; `SpaceEvenly` | Borrow the gist's names, keep Taracea's, or mix? | OI-59 | A / C / D |
 | TN.7 | Crates, hosts, CLI | `taracea-core`, `-layout`, `-abi`, `-spec`, `-host-*`; `new/dev/check/build/bundle` | Is `-abi` right for the WIT/bindings, and is `-spec` the conformance kit? | OI-55 | A / C / D |
 | TN.8 | Builder methods | `Element::new/role/text/label/grow/padding/gap/child/build` | Is the builder fluent and unambiguous without abbreviations? | OI-55 | A / C / D |
 | TN.9 | WIT and golden vocabulary | `context`, `event`, `update`; JSON names | Do the WIT and JSON names match the Rust names exactly? | OI-55 | A / C / D |

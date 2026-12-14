@@ -17,3 +17,5 @@
   - [0005 — Typed WIT ABI](adr/0005-typed-wit.md) (accepted)
 - [reference/telar.md](reference/telar.md) — prior art, what we borrow and where
   we differ.
+- [reference/designer-gist.md](reference/designer-gist.md) — a C# layout gist
+  compared with the core type names.

@@ -153,6 +153,11 @@ rename the kind to `box`/`panel`/`container`, or rename the method to
 | Label prop | `label` | `name`, `aria-label` | open | accessible name |
 | Value prop | `value` | `text` | open | text input value |
 | Overflow prop | `overflow` | `scroll` | open | visible/clip/scroll |
+| Spacing type | `Edges` | `Thickness` | open | gist and XAML use `Thickness` (OI-59) |
+| Cross align | `Align` | `AxisAlignment` | open | gist name is explicit (OI-59) |
+| Main justify | `Justify` | `ContentAlignment` | open | gist name includes `SpaceEvenly` (OI-59) |
+| Base type | `Element` + `Node` | `Block` | rejected | gist's `Block` is imperative; Taracea is declarative |
+| Flex kind | `row` / `column` | `RowLayout` / `ColumnLayout` | open | `row` also names a table row |
 
 ## Open: crates, hosts, CLI
 
@@ -179,7 +184,9 @@ rename the kind to `box`/`panel`/`container`, or rename the method to
 6. **TN.6** — kinds, roles and props.
 7. **TN.7** — crates, hosts and CLI.
 8. **TN.8** — builder methods.
-9. **TN.9** — WIT and JSON golden vocabulary.
+9. **TN.6b** — names from the [Designer gist](../reference/designer-gist.md):
+   `Thickness`, `AxisAlignment`/`ContentAlignment`, `SpaceEvenly`.
+10. **TN.9** — WIT and JSON golden vocabulary.
 
 A change to a name that crosses the ABI reopens the related contract section and
 bumps the ABI version. A change to a Rust-only name is cheaper but still updates

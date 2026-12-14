@@ -50,6 +50,7 @@ No runtime yet; the packages exist to pin the name and the ABI.
 - [review tour](https://github.com/taracea/taracea/blob/main/docs/contracts/review.md) and [open items](https://github.com/taracea/taracea/blob/main/docs/contracts/open-items.md) — the plan stop by stop, and every pending decision with an ID.
 - [docs/adr](https://github.com/taracea/taracea/tree/main/docs/adr) — architecture decisions: naming, shared layout, app artifact, desktop strategy, typed WIT ABI.
 - [docs/reference/telar.md](https://github.com/taracea/taracea/blob/main/docs/reference/telar.md) — prior art and what we borrow.
+- [docs/reference/designer-gist.md](https://github.com/taracea/taracea/blob/main/docs/reference/designer-gist.md) — a C# layout gist compared with the core names.
 - [SECURITY.md](https://github.com/taracea/taracea/blob/main/SECURITY.md) — reporting a vulnerability.
 - [CONTRIBUTING.md](https://github.com/taracea/taracea/blob/main/CONTRIBUTING.md) — build, test and review rules.
 
