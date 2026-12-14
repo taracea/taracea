@@ -4,9 +4,9 @@
 //! documents. The app builds a semantic tree; the host interprets it with one
 //! shared geometry.
 //!
-//! This is the `0.1.0` line. The published `0.0.1` remains a name-holding
-//! release with the historical `taracea:ui@1` string; this crate targets
-//! `taracea:app/guest@1`.
+//! This is the `0.1.0` release: the first framework release, targeting
+//! `taracea:app/guest@1`. The published `0.0.1` remains a name-holding release
+//! with the historical `taracea:ui@1` string.
 //!
 //! ```
 //! use taracea::prelude::*;

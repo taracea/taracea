@@ -8,16 +8,15 @@
 **A cross-platform UI framework for systems tools.** One Rust core; the same
 interface rendered as terminal cells, desktop windows and browser documents.
 
-> Status: `0.0.1` — name-holding release. It publishes the ABI identifier and
-> the version. The framework starts landing in `0.1.0`; the three hosts arrive
-> through `0.5.0` and V1 follows at `0.7.0` after effects/limits and tooling.
+> Status: `0.1.0` — first framework release. It publishes the core, layout,
+> ABI, conformance kit, sandboxed loader and the terminal, browser and desktop
+> hosts, and moves the ABI family to `taracea:app/guest@1`. The `0.0.1`
+> name-holding release remains in registry history with the historical
+> `taracea:ui@1` string.
 >
-> The `0.1.0` line is in progress on `main`: the workspace, `taracea-core`,
-> `taracea-conformance`, `taracea-abi` and the demo component exist. The
-> published packages remain `0.0.1`.
->
-> The published `0.0.1` still reports the historical `taracea:ui@1`; the next
-> release moves to `taracea:app/guest@1`.
+> The semantic tree, shared layout, terminal/browser/desktop hosts and the
+> sandboxed runtime are in place; tooling and packaging follow toward `0.7.0`
+> (V1).
 
 ## Why
 
@@ -37,7 +36,8 @@ cargo add taracea
 npm install @taracea/core
 ```
 
-No runtime yet; the packages exist to pin the name and the ABI.
+The Rust crates implement the framework; the npm package exposes the ABI string
+and version.
 
 ## Previews
 
@@ -51,6 +51,10 @@ cargo run -p taracea-demo-host --bin taracea-files-wasm-tui -- files.wasm .
 # web preview on 0.0.0.0:5180
 scripts/build-web.sh
 cargo run -p taracea-demo-host --bin taracea-files-web -- .
+# desktop window (Linux: webkit2gtk-4.1 and GTK 3)
+cargo run -p taracea-demo-host --bin taracea-files-desktop --features desktop -- .
+# headless desktop smoke under Xvfb
+scripts/smoke-desktop.sh
 ```
 
 The browser preview runs the app and the DOM host as wasm components; only the
@@ -59,13 +63,11 @@ command if you want the host process optimized as well.
 
 ## Roadmap
 
-- `0.1.0` — semantic tree, `App` contract, headless host, golden tests.
-- `0.2.0` — shared layout engine and snapping.
-- `0.3.0` — terminal host and a minimal operation broker.
-- `0.4.0` — web host (DOM + ARIA).
-- `0.5.0` — desktop host (native shell + webview).
-- `0.6.0` — effects hardening, runtime limits and fuzzing.
-- `0.7.0` — `cargo taracea`, inspector and packaging; V1.
+- `0.1.0` — semantic tree, `App` contract, shared layout, safe geometry,
+  wasm loader, terminal/browser/desktop hosts, effects hardening and tests
+  (released).
+- `0.2.0` onward — `cargo taracea`, inspector, hot reload and packaging; V1 at
+  `0.7.0`.
 
 ## Documentation
 
