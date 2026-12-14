@@ -97,7 +97,7 @@ are not. The `view` conflict — the app method `App::view()` vs the container k
 | TN.6 | Kinds, roles, props | `textbox`, `tablist`, `action`, `label`, `value`, `overflow` | Do kind and role names agree, and is `action` the right word for intent? | OI-55 | C · 2026-12-14: kinds follow roles |
 | TN.6b | Gist names | `Thickness`, `AxisAlignment`, `ContentAlignment`; `SpaceEvenly` | Borrow the gist's names, keep Taracea's, or mix? | OI-59 | C · 2026-12-14: adopt all three + `SpaceEvenly` |
 | TN.7 | Crates, hosts, CLI | `taracea-core`, `-layout`, `-abi`, `-conformance`, `-host-*`; one CLI package with two binaries | Is `-abi` right for the WIT/bindings, and is `-conformance` the kit? | OI-55 | C · 2026-12-14: `-spec` → `-conformance` |
-| TN.8 | Builder methods | `Element::new/role/text/label/grow/padding/gap/child/build` | Is the builder fluent and unambiguous without abbreviations? | OI-55 | A / C / D |
+| TN.8 | Builder methods | `Element::new/role/text/label/grow/padding/gap/child/build` | Is the builder fluent and unambiguous without abbreviations? | OI-55 | A · 2026-12-14 |
 | TN.9 | WIT and golden vocabulary | `context`, `event`, `update`; JSON names | Do the WIT and JSON names match the Rust names exactly? | OI-55 | A / C / D |
 
 ---
