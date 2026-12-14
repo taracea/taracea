@@ -86,6 +86,7 @@ Silence is not acceptance. A changed decision that is not recorded is drift.
 | OI-50 | Host | Tab order overrides beyond tree order? | Tree order only in V1; explicit tab order in 1.1. | deferred |
 | OI-51 | Host | Does TUI claim clipboard? | Only when OSC 52 is verified; otherwise false. | deferred 2026-12-14 · Phase 3 |
 | OI-57 | Release | Migrate the published `0.0.1` ABI string to `taracea:app/guest@1`? | Fold into `0.1.0`; `0.0.1` stays historical. | accepted 2026-12-14 |
+| OI-60 | ABI | Does the produced component preserve the `guest` world name? | `wit-bindgen` + `wasm-tools` produce `root:component` with an import of `taracea:app/types@1.0.0`; decide what the host validates. | open |
 | OI-59 | Naming | Adopt gist names: `Thickness`, `AxisAlignment`/`ContentAlignment`, `SpaceEvenly`? | Adopted 2026-12-14, including `SpaceEvenly`. | accepted |
 
 ### P2 — product, operations, governance
@@ -352,6 +353,28 @@ accept two sources of truth and a larger surface.
 and every host must verify both the component type and the manifest.
 
 **Close by.** Accepted T3.0 · 2026-12-14.
+
+### OI-60 — World name in the produced component
+
+**Question.** Does the component artifact preserve the `taracea:app/guest@1`
+world name that the host is supposed to validate?
+
+**Finding.** The Phase 1 demo builds with `wit-bindgen` and
+`wasm-tools component new`. The produced component type is `root:component`; it
+imports `taracea:app/types@1.0.0` and exports `init`/`dispatch`. The `guest`
+world name is present in the custom section
+(`component-type:...:taracea:app@1.0.0:guest`) but not in the component type
+exposed by `wasm-tools component wit`.
+
+**Options.** (a) The host validates the imported `taracea:app/types@1.0.0`
+interface and the exported signatures; the world name remains a tooling label.
+(b) Export the `types` interface from the world so the component type carries a
+named interface. (c) Change the WIT layout so the world name is preserved, if the
+toolchain supports it.
+
+**Recommendation.** (a) for V1: validate the concrete interface package, major and
+exported signatures; keep `taracea:app/guest@1` as the ABI family in docs and
+goldens. Decide before the first wasm host.
 
 ## P1 notes
 

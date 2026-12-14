@@ -202,15 +202,15 @@ fn check_string(
     value: &Option<String>,
     limits: &Limits,
 ) -> Result<(), ValidationError> {
-    if let Some(value) = value {
-        if value.len() > limits.max_string {
-            return Err(ValidationError::StringTooLong {
-                node: node.id.0,
-                field,
-                len: value.len(),
-                max: limits.max_string,
-            });
-        }
+    if let Some(value) = value
+        && value.len() > limits.max_string
+    {
+        return Err(ValidationError::StringTooLong {
+            node: node.id.0,
+            field,
+            len: value.len(),
+            max: limits.max_string,
+        });
     }
     Ok(())
 }
@@ -309,21 +309,21 @@ fn validate_props(node: &Node, limits: &Limits) -> Result<(), ValidationError> {
             check_finite(id, prop, value)?;
         }
     }
-    if let (Some(min), Some(max)) = (props.min_width, props.max_width) {
-        if min > max {
-            return Err(ValidationError::MinGreaterThanMax {
-                node: id,
-                axis: "width",
-            });
-        }
+    if let (Some(min), Some(max)) = (props.min_width, props.max_width)
+        && min > max
+    {
+        return Err(ValidationError::MinGreaterThanMax {
+            node: id,
+            axis: "width",
+        });
     }
-    if let (Some(min), Some(max)) = (props.min_height, props.max_height) {
-        if min > max {
-            return Err(ValidationError::MinGreaterThanMax {
-                node: id,
-                axis: "height",
-            });
-        }
+    if let (Some(min), Some(max)) = (props.min_height, props.max_height)
+        && min > max
+    {
+        return Err(ValidationError::MinGreaterThanMax {
+            node: id,
+            axis: "height",
+        });
     }
 
     if props.autofocus && !props.focusable {
@@ -461,10 +461,10 @@ pub fn validate_tree(tree: &Tree, limits: &Limits) -> Result<(), ValidationError
             }
         }
 
-        if let Some(key) = node.key {
-            if !keys.insert(key) {
-                return Err(ValidationError::DuplicateKey { key });
-            }
+        if let Some(key) = node.key
+            && !keys.insert(key)
+        {
+            return Err(ValidationError::DuplicateKey { key });
         }
 
         validate_props(node, limits)?;
@@ -512,17 +512,17 @@ pub fn validate_effects(effects: &[Effect], limits: &Limits) -> Result<(), Valid
 
     let mut requests = HashSet::new();
     for effect in effects {
-        if let Effect::Call(call) = effect {
-            if call.op.trim().is_empty() {
-                return Err(ValidationError::EmptyOperation {
-                    request: call.request,
-                });
-            }
+        if let Effect::Call(call) = effect
+            && call.op.trim().is_empty()
+        {
+            return Err(ValidationError::EmptyOperation {
+                request: call.request,
+            });
         }
-        if let Some(request) = effect.request() {
-            if !requests.insert(request) {
-                return Err(ValidationError::DuplicateRequest { request });
-            }
+        if let Some(request) = effect.request()
+            && !requests.insert(request)
+        {
+            return Err(ValidationError::DuplicateRequest { request });
         }
     }
 

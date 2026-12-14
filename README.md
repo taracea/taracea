@@ -12,6 +12,10 @@ interface rendered as terminal cells, desktop windows and browser documents.
 > the version. The framework starts landing in `0.1.0`; the three hosts arrive
 > through `0.5.0` and V1 follows at `0.7.0` after effects/limits and tooling.
 >
+> The `0.1.0` line is in progress on `main`: the workspace, `taracea-core`,
+> `taracea-conformance`, `taracea-abi` and the demo component exist. The
+> published packages remain `0.0.1`.
+>
 > The published `0.0.1` still reports the historical `taracea:ui@1`; the next
 > release moves to `taracea:app/guest@1`.
 

@@ -150,10 +150,11 @@ impl App for DemoApp {
                 Effects::none()
             }
             EventKind::Key => {
-                if let EventPayload::Key(chord) = event.payload {
-                    if chord.modifiers.ctrl && chord.code == KeyCode::Char('r') {
-                        return self.refresh();
-                    }
+                if let EventPayload::Key(chord) = event.payload
+                    && chord.modifiers.ctrl
+                    && chord.code == KeyCode::Char('r')
+                {
+                    return self.refresh();
                 }
                 Effects::none()
             }

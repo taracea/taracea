@@ -17,6 +17,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
+          targets: wasm32-unknown-unknown
 
       - uses: Swatinem/rust-cache@v2
 
@@ -26,7 +27,9 @@ jobs:
           tool: wasm-tools
 
       - name: Validate WIT
-        run: wasm-tools component wit docs/contracts/taracea-app.wit > /dev/null
+        run: |
+          wasm-tools component wit docs/contracts/taracea-app.wit > /dev/null
+          cmp docs/contracts/taracea-app.wit crates/taracea-abi/wit/taracea-app.wit
 
       - name: Format
         run: cargo fmt --all -- --check
@@ -41,3 +44,11 @@ jobs:
         run: cargo doc --workspace --no-deps
         env:
           RUSTDOCFLAGS: -D warnings
+
+      - name: Build demo component
+        run: |
+          cargo build -p taracea-demo --target wasm32-unknown-unknown --release
+          wasm-tools component new \
+            target/wasm32-unknown-unknown/release/taracea_demo.wasm \
+            -o app.wasm
+          wasm-tools component wit app.wasm > /dev/null

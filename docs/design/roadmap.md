@@ -136,7 +136,7 @@ platform profile. This is `0.7.0`, the V1 release.
 | Versions | 0.1 core · 0.2 layout · 0.3 TUI · 0.4 web · 0.5 desktop · 0.6 effects/limits · 0.7 tooling = V1 |
 | `scaffold` branch (tree, layout, byte codec) | rewrite against the contracts (2026-12-14) |
 | crates.io / npm / GitHub / Pages | done |
-| Hosts, conformance, tooling | planned |
+| Hosts, conformance, tooling | in progress (core, conformance and ABI bindings landed) |
 
 ## Definition of done for V1
 

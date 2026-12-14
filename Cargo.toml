@@ -1,15 +1,17 @@
 [workspace]
 resolver = "3"
 members = [
+    "apps/demo",
     "crates/taracea",
     "crates/taracea-core",
+    "crates/taracea-abi",
     "crates/taracea-conformance",
 ]
 
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.85"
+rust-version = "1.88"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/taracea/taracea"
 homepage = "https://taracea.rs"
@@ -18,6 +20,8 @@ authors = ["Juan Chávez <53982463+janitochvvll2311@users.noreply.github.com>"]
 [workspace.dependencies]
 taracea = { version = "0.1.0", path = "crates/taracea" }
 taracea-core = { version = "0.1.0", path = "crates/taracea-core" }
+taracea-abi = { version = "0.1.0", path = "crates/taracea-abi" }
+taracea-conformance = { version = "0.1.0", path = "crates/taracea-conformance" }
 
 [profile.release]
 lto = "thin"

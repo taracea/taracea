@@ -1,0 +1,20 @@
+[package]
+name = "taracea-demo"
+description = "A deterministic demo app for the Taracea conformance kit."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+path = "src/lib.rs"
+
+[dependencies]
+taracea-core = { workspace = true }
+taracea-abi = { workspace = true }
+taracea-conformance = { workspace = true }
