@@ -5,7 +5,7 @@ tour: it verifies what changed between `8518ab5` and `f0f5ff0`, closes the
 Rust/API names left open by TN.1–TN.9, and reviews every pending item with its
 trigger.
 
-**Status:** open · 2026-12-14 · baseline `f0f5ff0`
+**Status:** closed · 2026-12-14 · baseline `f0f5ff0` · audit annex open
 
 ## Scope
 
@@ -42,18 +42,18 @@ related contract section; it does not silently edit an accepted decision.
 
 | # | Stop | What remains | Question to answer | OI | Decision |
 | --- | --- | --- | --- | --- | --- |
-| R2.12 | Text and input | IME edge cases; paste limits. | Close paste now with a plain-text 1 MiB cap, and keep IME for the hosts? | OI-28, OI-29 | A / C / D |
-| R2.13 | Context, events, clipboard | `Context` 1.1 fields; future events; TUI clipboard. | Are the 1.1 triggers still right, and does TUI clipboard stay conditional on OSC 52? | OI-46, OI-47, OI-51 | A / C / D |
-| R2.14 | Namespace and legal | Domains; trademark; derived names. | Defer domains, search the mark before commercial use, and stop reserving names we do not ship? | OI-38, OI-54, OI-56 | A / C / D |
-| R2.15 | Deferred list | 13 deferred items and their triggers. | Is any trigger now wrong, or should any item be closed or dropped? | OI-13, 17, 21, 22, 23, 27, 30, 31, 33, 49, 50, 52 | A / C / D |
-| R2.16 | Migration and release | `0.0.1` → `0.1.0`; scaffold execution; published ABI string. | Is folding the migration into `0.1.0` the right plan, and what lands before it? | OI-57 | A / C / D |
+| R2.12 | Text and input | IME edge cases; paste limits. | Close paste now with a plain-text 1 MiB cap, and keep IME for the hosts? | OI-28, OI-29 | A · 2026-12-14: paste accepted; IME deferred |
+| R2.13 | Context, events, clipboard | `Context` 1.1 fields; future events; TUI clipboard. | Are the 1.1 triggers still right, and does TUI clipboard stay conditional on OSC 52? | OI-46, OI-47, OI-51 | A · 2026-12-14: deferred with triggers |
+| R2.14 | Namespace and legal | Domains; trademark; derived names. | Defer domains, search the mark before commercial use, and stop reserving names we do not ship? | OI-38, OI-54, OI-56 | A · 2026-12-14: no reservation |
+| R2.15 | Deferred list | 13 deferred items and their triggers. | Is any trigger now wrong, or should any item be closed or dropped? | OI-13, 17, 21, 22, 23, 27, 30, 31, 33, 49, 50, 52 | A · 2026-12-14: triggers stand |
+| R2.16 | Migration and release | `0.0.1` → `0.1.0`; scaffold execution; published ABI string. | Is folding the migration into `0.1.0` the right plan, and what lands before it? | OI-57 | A · 2026-12-14: fold into `0.1.0` |
 
 ## Part D — Closing
 
 | # | Stop | What the plan says | Question to answer | OI | Decision |
 | --- | --- | --- | --- | --- | --- |
-| R2.17 | Final consistency | Links, WIT, statuses, register and naming registry agree. | Is the repository green and internally consistent? | — | A / C / D |
-| R2.18 | Acceptance | Closing this tour accepts TN.10 and the pending plans. | Do you accept the block, or stop at a specific item? | OI-55 | A / C / D |
+| R2.17 | Final consistency | Links, WIT, statuses, register and naming registry agree. | Is the repository green and internally consistent? | — | A · 2026-12-14: links, WIT and register green |
+| R2.18 | Acceptance | Closing this tour accepts TN.10 and the pending plans. | Do you accept the block, or stop at a specific item? | OI-55 | A · 2026-12-14: closed |
 
 ## Current findings
 
@@ -77,3 +77,92 @@ its stop.
 
 No naming issues remain. The pending items are product, security and platform
 decisions with triggers.
+
+## Annex — audit findings (2026-12-14)
+
+The tour is closed; this annex records the audit findings that still need a fix
+or a decision. Severity: **high** (contradiction or sequencing error), **medium**
+(gap that changes behavior), **low** (wording or cleanup).
+
+### A. Roadmap sequencing — high
+
+- Phase 3's file browser needs `call` and a broker, but the broker is Phase 6.
+  Phase 4's dashboard has the same dependency.
+- `0.1.0`–`0.5.0` covers Phases 1–5, but Phases 6–7 sit before “After V1”; the
+  version plan omits `0.6.0` and `0.7.0`.
+
+**Proposal.** Put a scripted broker in Phase 1 for effect goldens and a minimal
+real broker in Phase 3; keep denial/fuel/epoch/memory hardening in Phase 6.
+Define V1 at `0.7.0` (0.6 effects/limits, 0.7 tooling), with the README listing
+both. Alternatively, fold Phases 6–7 into earlier phases and keep V1 at `0.5.0`.
+
+### B. Byte-wire leftovers — high
+
+- `data.md` “Compatibility” still says new optional props use “mask bits” and that
+  “tags” are never reused. There are no masks or tags in typed WIT.
+- `data.md` says the accessibility pass is validated by the “tree decoder”; the
+  host validates a typed value.
+- `abi.md` lifecycle says the host validates “the component world
+  `taracea:app/guest@1`”; the concrete type is `taracea:app/guest@1.0.0`.
+
+**Proposal.** Replace mask/tag rules with typed fields and variant cases; use
+“validator”; refer to the namespace, world and major.
+
+### C. Pointer target resolution — high
+
+`host.md` lists “target resolution” but does not define hit testing: paint order,
+clipping, scroll offsets, overlays, disabled nodes, or how `activate` finds an
+actionable ancestor.
+
+**Proposal.** Add a “Target resolution” section: the topmost node in paint order
+inside its clip wins; disabled nodes are not activation targets; host overlays
+capture input; `activate` walks to the nearest enabled ancestor with an `action`.
+
+### D. Text input reconciliation — medium
+
+The app owns `value`; the host owns the edit buffer. The docs clamp the caret when
+the app returns a shorter value, but do not say what happens when the app returns
+a different value.
+
+**Proposal.** The app's `value` is authoritative after each update; the host
+replaces its edit buffer, clamps caret/selection, and emits no extra `change`.
+
+### E. Focus and TUI status line — medium
+
+- Moving focus does not specify scrolling the focused node into view.
+- TUI has a status line, but the docs do not say whether it consumes a row; if it
+  overlaps, `Context.viewport` is ambiguous.
+
+**Proposal.** Focus reveals the node with `nearest`; TUI reserves one row and
+`Context.viewport` is the content area.
+
+### F. Dialogs and schedules — medium
+
+- `ErrorCode::Cancelled` exists, but cancel is `Ok("false")` or `Ok(empty)`.
+- `OpenFile.filters` has no format.
+- `schedule` returns a result but no payload is defined.
+
+**Proposal.** Cancel returns `Err(Cancelled)`; filters are glob patterns
+(`*.rs`); `schedule` returns `Ok(empty)`.
+
+### G. Validation gaps — medium
+
+- Duplicate keys: the app MUST use unique keys, but the host MAY reject; the
+  conformance checklist says reject whole.
+- A `tablist` says exactly one tab is selected, but the rule is not in the
+  validation list; a row with zero cells is allowed.
+- Duplicate in-flight `request` ids are not rejected.
+
+**Proposal.** The host MUST reject duplicate keys, zero or multiple selected tabs,
+empty rows, and duplicate request ids.
+
+### H. Accessibility and clipboard wording — medium
+
+- `host.md` says every actionable node MUST have a `label` or `text`, then calls
+  an unnamed button a “warning”.
+- `label` vs `text` precedence is undefined.
+- `clipboard` is described as “read/write”, but the app only writes; reading is
+  host-owned paste inside a textbox.
+
+**Proposal.** Use SHOULD + warning in V1; `label` wins over `text` as the
+accessible name; describe the feature as “write + host-owned paste”.

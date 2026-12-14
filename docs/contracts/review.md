@@ -288,8 +288,8 @@ reopenings:
 
 - Phase 0 is closed: the design, the five contracts, ADRs 0001–0005, the naming
   pass and the operations decisions are accepted.
-- **TN.10** is the first Phase 1 commit: close the remaining Rust/API names in
-  [naming.md](naming.md) before public types are written.
+- **TN.10** is closed (Tour 2): the Rust/API names in [naming.md](naming.md) are
+  final, and Phase 1 starts with the scaffold rewrite.
 - The `scaffold` branch is rewritten against the contracts (OI-37): keep the
   workspace, CI and the taffy layout; drop the byte codec and historical names.
 - Phase 1 starts with the WIT world, `taracea-core`, `taracea-abi` bindings and

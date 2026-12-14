@@ -72,19 +72,19 @@ Silence is not acceptance. A changed decision that is not recorded is drift.
 | OI-25 | Layout | Terminal baseline? | Host profile; default near 80% of cell height. | accepted 2026-12-14 |
 | OI-26 | Layout | Fractional scale and browser zoom? | Round snapped edges; keep logical layout exact. | accepted 2026-12-14 |
 | OI-27 | Layout | Bidi and complex scripts? | Phase 8. | deferred |
-| OI-28 | Text | IME edge cases? | Phase 4/5; no composition events. | open |
-| OI-29 | Security | Paste limits and clipboard sandboxing? | Plain text, 1 MiB cap; no HTML. | open |
+| OI-28 | Text | IME edge cases? | Phase 4/5; no composition events. | deferred 2026-12-14 |
+| OI-29 | Security | Paste limits and clipboard sandboxing? | Plain text, 1 MiB cap; no HTML; the host rejects oversize with a diagnostic. | accepted 2026-12-14 |
 | OI-30 | Desktop | Native GPU host trigger? | Latency, GPU-heavy views or missing OS integration; new ADR. | deferred |
 | OI-31 | Desktop | Native menu/tray/DnD/deep-link events? | Host-side in V1; event schema later. | deferred |
 | OI-32 | ABI | Exact minor or range? | Host accepts major `1` and the minors it supports. | accepted 2026-12-14 |
 | OI-33 | ABI | Manifest caching and re-describe? | No manifest in the core; V2 platform profile only. | deferred |
 | OI-44 | ABI | Component only, or a plain wasm module fallback? | Component only in V1; `jco` for web; a plain module is a separate profile. | accepted 2026-12-14 |
 | OI-45 | ABI/Host | One instance per screen, and what on a fatal error? | One instance per screen; a host may run several; fatal error unloads, no auto-restart. | accepted 2026-12-14 |
-| OI-46 | Data | Is `Context` complete (locale, contrast, input mode, host features)? | Keep the current fields; add locale/contrast/input mode in 1.1. | open |
-| OI-47 | Data | Is the event set complete (selection, scroll, command palette, drag)? | Keep the current set; selection/scroll/drag are later. | open |
+| OI-46 | Data | Is `Context` complete (locale, contrast, input mode, host features)? | Keep the current fields; add locale/contrast/input mode in 1.1. | deferred 2026-12-14 |
+| OI-47 | Data | Is the event set complete (selection, scroll, command palette, drag)? | Keep the current set; selection/scroll/drag are later. | deferred 2026-12-14 |
 | OI-48 | Effects | Opaque call params or a typed operation schema? | Opaque bytes with a JSON convention for V1. | accepted 2026-12-14 |
 | OI-50 | Host | Tab order overrides beyond tree order? | Tree order only in V1; explicit tab order in 1.1. | deferred |
-| OI-51 | Host | Does TUI claim clipboard? | Only when OSC 52 is verified; otherwise false. | open |
+| OI-51 | Host | Does TUI claim clipboard? | Only when OSC 52 is verified; otherwise false. | deferred 2026-12-14 · Phase 3 |
 | OI-57 | Release | Migrate the published `0.0.1` ABI string to `taracea:app/guest@1`? | Fold into `0.1.0`; `0.0.1` stays historical. | accepted 2026-12-14 |
 | OI-59 | Naming | Adopt gist names: `Thickness`, `AxisAlignment`/`ContentAlignment`, `SpaceEvenly`? | Adopted 2026-12-14, including `SpaceEvenly`. | accepted |
 
@@ -105,8 +105,8 @@ Silence is not acceptance. A changed decision that is not recorded is drift.
 | OI-49 | ABI | Manifest integrity and signatures? | V2 platform profile; the UI core has no manifest. | deferred |
 | OI-52 | Theme | Can the app influence density, contrast or colors? | No; host tokens only. Revisit for high-contrast if needed. | deferred |
 | OI-53 | Goldens | Envelope magic/checksum for stored files? | No magic; the golden envelope carries the ABI string. | rejected |
-| OI-54 | Legal | Trademark search for Taracea in software classes 9/42? | Confirm before a commercial launch; existing marks are furniture/marketing. | open |
-| OI-56 | Namespace | Reserve derived names `taracea-app` / `taracea-runtime`? | Only reserve names we will ship; otherwise accept squatting risk. | open |
+| OI-54 | Legal | Trademark search for Taracea in software classes 9/42? | Confirm before a commercial launch; existing marks are furniture/marketing. | deferred 2026-12-14 |
+| OI-56 | Namespace | Reserve derived names `taracea-app` / `taracea-runtime`? | Do not reserve; only ship the names in the package layout and accept squatting risk. | accepted 2026-12-14 |
 
 ## P0 in detail
 
@@ -393,8 +393,8 @@ and every host must verify both the component type and the manifest.
   text silently.
 - **OI-28 — IME.** Web/desktop use hidden inputs; TUI sees committed characters.
   Linux terminals and web workers are the risky cases; test them in Phase 4/5.
-- **OI-29 — Paste.** Plain text only, 1 MiB cap, no HTML. The host records a
-  diagnostic when it truncates.
+- **OI-29 — Paste.** Plain text only, 1 MiB cap, no HTML. The host rejects an
+  oversize payload with a diagnostic; it never truncates silently.
 - **OI-30 — Native GPU host.** Trigger: unacceptable input latency, GPU-heavy
   views or OS integration a WebView cannot provide. New ADR, same layout.
 - **OI-31 — Native shell events.** V1 keeps menus, tray, DnD and deep links
@@ -474,8 +474,8 @@ and every host must verify both the component type and the manifest.
   search before a commercial launch or a paid support offering.
 - **OI-56 — Derived name reservations.** `taracea-ui`, `taracea-app` and
   `taracea-runtime` are free on crates.io, npm and PyPI (2026-12-14); bare `app`
-  and `runtime` are taken. Reserving names with placeholders adds maintenance and
-  weakens the “real `0.0.1`” rule; reserve only when the artifact is planned.
+  and `runtime` are taken. Decision: do not reserve derived names; ship only the
+  names in the package layout and accept the squatting risk.
 
 ## Done
 

@@ -232,6 +232,8 @@ The app owns the value; the host owns the editing session.
 - The host implements select-all, copy, cut and paste with the platform
   clipboard, subject to the `clipboard` feature. These four are the only host
   editing shortcuts.
+- Clipboard content is plain text. A payload above 1 MiB is rejected with a
+  diagnostic; the host never truncates silently and never accepts HTML.
 - Undo/redo are not host shortcuts: `Ctrl+Z` and `Ctrl+Shift+Z` are delivered as
   `key` so the app, which owns the value, implements history. A host-local stack
   would diverge from app state.

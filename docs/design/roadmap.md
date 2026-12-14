@@ -27,7 +27,7 @@ triggers do not block the exit.
 The smallest end-to-end slice: a tree crosses a boundary and is validated.
 
 - WIT world `taracea:app/guest@1`: `init` and `dispatch`.
-- TN.10: close the remaining Rust/API names in `naming.md` before public types.
+- TN.10 is closed (Tour 2); the naming registry is final before code.
 - `taracea-core`: tree, keys and actions, roles, state, events, effects, `App`.
 - Rewrite the `scaffold` branch against these contracts: keep CI and the taffy
   layout, replace core and ABI, drop the byte codec and historical names.

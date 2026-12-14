@@ -402,7 +402,7 @@ pub enum ScrollAlign { Start, Center, End, Nearest }
 | `focus` | no | — | target MUST exist in the new tree and be focusable and enabled |
 | `scroll_to` | no | — | host scrolls the nearest scroll container to reveal the node |
 | `notify` | no | — | transient message; host MAY drop it under pressure |
-| `clipboard` | no | `clipboard` | writes text; unsupported hosts record a diagnostic |
+| `clipboard` | no | `clipboard` | writes plain text; payloads above 1 MiB are rejected with a diagnostic |
 | `dialog` | yes | `dialogs` | host-owned modal; typed request |
 | `schedule` | yes | — | host delivers a `result` after `after_ms` |
 
