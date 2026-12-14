@@ -11,15 +11,16 @@ expensive to reverse.
 - This directory, reviewed and accepted.
 - [`docs/contracts/`](../contracts/README.md): ABI, data, goldens, layout and
   host, reviewed and accepted.
-- [Open-items register](../contracts/open-items.md) reviewed: every P0 item
-  accepted or explicitly deferred with a trigger.
-- ADRs 0002–0004: layout ownership, app artifact and trust modes, desktop
-  strategy.
+- [Open-items register](../contracts/open-items.md) reviewed: every item that
+  blocks Phase 1 is accepted, and every deferred item has a trigger.
+- ADRs 0002–0005: layout ownership, app artifact and trust modes, desktop
+  strategy, typed WIT.
 - Names secured: crates.io `taracea`, npm `@taracea/core`, GitHub `taracea`,
   GitHub Pages.
 
-**Exit:** the design and the contracts are accepted, and no P0 item in the
-[open-items register](../contracts/open-items.md) is still open.
+**Exit:** the design and the contracts are accepted, every Phase 1 blocker is
+closed, and the scaffold decision (OI-37) is recorded. Deferred items with
+triggers do not block the exit.
 
 ## Phase 1 — Contract and headless host
 
@@ -28,8 +29,10 @@ The smallest end-to-end slice: a tree crosses a boundary and is validated.
 - WIT world `taracea:app/guest@1`: `init` and `dispatch`.
 - `taracea-core`: tree, keys and actions, roles, state, events, effects, `App`.
 - WIT package and generated bindings; tree validation and validator fuzzing.
+- Tree limits enforced here: 4096 nodes, depth 64, 64 KiB strings, 256 effects.
 - `taracea-conformance`: scripted app, golden trees and effects, no TTY.
-- A demo app that compiles to a wasm component.
+- A demo app that compiles to a wasm component with `cargo component build`;
+  the full `cargo taracea` tool arrives in Phase 7.
 
 **Exit:** the conformance kit loads the demo, sends a scripted event sequence and
 matches tree and effects against golden JSON; malformed payloads fail closed.
@@ -84,7 +87,8 @@ integration tests pass.
 - Effects reach an operation through the embedder's broker.
 - Async results, timeouts and cancellation as events.
 - Host-feature negotiation and degradation; no grant manifest in the core.
-- Fuel, memory, epoch and payload limits under fuzzing.
+- Fuel, memory, epoch and call-payload limits under fuzzing; tree limits are
+  already enforced in Phase 1.
 
 **Exit:** a denied operation is explicit and auditable; an oversized tree or a
 fuel-exhausted instance fails closed.
@@ -125,6 +129,7 @@ platform profile.
 
 ## Definition of done for V1
 
-One view, authored once, runs from the same signed artifact on the terminal, the
-web and the desktop, navigates and mutates through an operation, and passes the
-conformance, geometry and host suites.
+One view, authored once, runs from the same versioned artifact on the terminal,
+the web and the desktop, navigates and mutates through an operation, and passes
+the conformance, geometry and host suites. Signing belongs to the V2 platform
+profile.

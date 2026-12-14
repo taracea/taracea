@@ -43,11 +43,11 @@ Silence is not acceptance. A changed decision that is not recorded is drift.
 | OI-03 | ADR 0004 | Desktop V1: native renderer or webview shell? | `winit` + `wry` shell around the web renderer; native GPU later. | accepted 2026-12-14 |
 | OI-04 | ABI | Is the live boundary typed WIT or versioned bytes? | Typed `taracea:app/guest@1`; `list<u8>` only for opaque call payloads. | accepted 2026-12-14 |
 | OI-05 | Data | Positional ids, keys, or action ids? | `key` for identity, `action` for intent; ids stay tree-local. | accepted 2026-12-14 |
-| OI-06 | Data | When does the app see context? | On every call; a `context` event replaces `resize`. | proposed |
-| OI-07 | Data | Opaque string payloads or typed payloads? | Typed: text, key chord, pointer, result. | proposed |
+| OI-06 | Data | When does the app see context? | On every call; a `context` event replaces `resize`. | accepted 2026-12-14 |
+| OI-07 | Data | Opaque string payloads or typed payloads? | Typed: text, key chord, pointer, result. | accepted 2026-12-14 |
 | OI-08 | Layout | Who breaks text lines? | Host shapes clusters; engine breaks and returns line boxes. | accepted 2026-12-14 |
 | OI-09 | Data/Host | How do tables scroll? | `overflow` prop; `Table` defaults to scroll; host owns offsets. | accepted 2026-12-14 |
-| OI-10 | Data/WIT | One props struct or a schema per kind? | One WIT record; no presence mask; unknown field names are a schema error. | proposed |
+| OI-10 | Data/WIT | One props struct or a schema per kind? | One WIT record; no presence mask; unknown field names are a schema error. | accepted 2026-12-14 |
 | OI-11 | ABI | Does the app declare capabilities and operations? | No manifest in the UI core; embedder owns grants; V2 platform profile. | rejected for core · V2 |
 | OI-12 | Data | Can the app focus or scroll itself? | Host-owned; `focus` and `scroll_to` effects. | accepted 2026-12-14 |
 | OI-55 | Naming | Are the ABI and public API names final? | Package `taracea:app@1`, world `guest`; the rest is reviewed in `naming.md`. | open |

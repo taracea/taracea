@@ -215,16 +215,16 @@ phase. The phases are gated by exit criteria, not dates.
 
 | # | Stop | What the plan says | Question to answer | OI | Decision |
 | --- | --- | --- | --- | --- | --- |
-| T8.1 | Phase 0 — Decide | Design, contracts, ADRs and namespaces accepted. | Is anything besides the P0 register missing before code starts? | — | A / C / D |
-| T8.2 | Phase 1 — Contract and headless | WIT, core, ABI, conformance, demo; golden trees and effects; fail closed. | Is the core/platform boundary part of Phase 1, or a later profile? | OI-58 | A / C / D |
-| T8.3 | Phase 2 — Shared layout | Taffy, shaped metrics, pixel/cell snap, golden geometry; dirty subtrees optional. | Is full recompute acceptable for V1, with dirty subtrees later? | OI-08, OI-24 | A / C / D |
-| T8.4 | Phase 3 — Terminal host | Cell renderer, focus, tables/tablists, color profiles, ANSI snapshots. | Is the file browser the right first proof, and are borders required here? | OI-22 | A / C / D |
-| T8.5 | Phase 4 — Web host | DOM mirror, ARIA, IME, Playwright, axe, worker mode. | Is the same artifact on web and TUI the right exit, or is a web-first app needed? | — | A / C / D |
-| T8.6 | Phase 5 — Desktop host | winit + wry shell, native menus/dialogs/tray/DnD, wasmtime/native link. | Is a WebView shell plus host-side OS integration the right desktop V1? | OI-03, OI-31 | A / C / D |
-| T8.7 | Phase 6 — Effects and limits | Broker, async results, denial semantics, fuel/epoch/memory limits under fuzzing. | Should effects and limits move earlier, before the web host? | OI-13 | A / C / D |
-| T8.8 | Phase 7 — Tooling | `cargo taracea`, hot reload, inspector, signed artifacts. | Is the toolchain in scope for V1, or can it follow the first host? | OI-34 | A / C / D |
-| T8.9 | Phase 8 — After V1 | Native GPU, virtualization, animation, i18n/bidi, dynamic components, hot reload state. | Is this the right after-V1 list, and is anything missing that would change V1? | OI-21, OI-27, OI-30 | A / C / D |
-| T8.10 | Status and V1 DoD | One view, one signed artifact, three hosts, navigation and mutation, all suites green. | Is this the right bar for calling V1 done? | — | A / C / D |
+| T8.1 | Phase 0 — Decide | Design, contracts, ADRs and namespaces accepted. | Is anything besides the P0 register missing before code starts? | — | A · 2026-12-14: exit = no Phase 1 blocker |
+| T8.2 | Phase 1 — Contract and headless | WIT, core, ABI, conformance, demo; golden trees and effects; fail closed. | Is the core/platform boundary part of Phase 1, or a later profile? | OI-58 | A · 2026-12-14: core only; platform V2 |
+| T8.3 | Phase 2 — Shared layout | Taffy, shaped metrics, pixel/cell snap, golden geometry; dirty subtrees optional. | Is full recompute acceptable for V1, with dirty subtrees later? | OI-08, OI-24 | A · 2026-12-14 |
+| T8.4 | Phase 3 — Terminal host | Cell renderer, focus, tables/tablists, color profiles, ANSI snapshots. | Is the file browser the right first proof, and are borders required here? | OI-22 | A · 2026-12-14: no borders in V1 |
+| T8.5 | Phase 4 — Web host | DOM mirror, ARIA, IME, Playwright, axe, worker mode. | Is the same artifact on web and TUI the right exit, or is a web-first app needed? | — | A · 2026-12-14 |
+| T8.6 | Phase 5 — Desktop host | winit + wry shell, native menus/dialogs/tray/DnD, wasmtime/native link. | Is a WebView shell plus host-side OS integration the right desktop V1? | OI-03, OI-31 | A · 2026-12-14 |
+| T8.7 | Phase 6 — Effects and limits | Broker, async results, denial semantics, fuel/epoch/memory limits under fuzzing. | Should effects and limits move earlier, before the web host? | OI-13 | A · 2026-12-14: tree limits in Phase 1 |
+| T8.8 | Phase 7 — Tooling | `cargo taracea`, hot reload, inspector, versioned artifacts. | Is the toolchain in scope for V1, or can it follow the first host? | OI-34 | A · 2026-12-14: `cargo component` in Phase 1 |
+| T8.9 | Phase 8 — After V1 | Native GPU, virtualization, animation, i18n/bidi, dynamic components, hot reload state. | Is this the right after-V1 list, and is anything missing that would change V1? | OI-21, OI-27, OI-30 | A · 2026-12-14 |
+| T8.10 | Status and V1 DoD | One view, one signed artifact, three hosts, navigation and mutation, all suites green. | Is this the right bar for calling V1 done? | — | A · 2026-12-14: versioned, not signed |
 
 ---
 
