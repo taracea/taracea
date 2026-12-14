@@ -90,6 +90,8 @@ function render(next) {
     element.className = `node kind-${node.kind} role-${node.role}`;
     element.id = `node-${node.id}`;
     element.dataset.id = node.id;
+    element.dataset.kind = node.kind;
+    element.dataset.role = node.role;
     if (node.clips) element.classList.add("clips");
     if (node.disabled) element.classList.add("disabled");
     if (node.id === next.focus) element.classList.add("focus");
