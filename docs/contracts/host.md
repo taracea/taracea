@@ -18,7 +18,7 @@ contract for terminal, web, desktop and headless.
 | theme | resolve semantic tokens, color profiles |
 | accessibility | derive the a11y tree from roles, labels and state |
 | effects | broker, host-feature check, timeout, result events |
-| limits | frame, tree, effect, runtime and concurrency budgets |
+| limits | update, tree, effect, runtime and concurrency budgets |
 | diagnostics | trace, errors, inspector data |
 
 The host MUST NOT:
@@ -85,8 +85,8 @@ Consequences:
 - Widget state (focus, scroll, selection, caret) is keyed by identity and dropped
   with it.
 - A tree is mounted only after it passes [data.md](data.md#tree) validation and
-  [wire.md](wire.md) limits. A rejected tree leaves the previous frame intact and
-  unloads the app.
+  the [limits](data.md#limits). A rejected tree leaves the previous frame intact
+  and unloads the app.
 
 ## Input normalization
 
@@ -109,8 +109,8 @@ never sees a raw key code, a DOM event or an escape sequence.
 Canonicalization:
 
 - `Cmd` on macOS becomes `meta`; `Win`/`Super` elsewhere becomes `meta`.
-- Modifier order is `ctrl+alt+shift+meta`; the structured chord is the wire
-  form, the string form is diagnostic only.
+- Modifier order is `ctrl+alt+shift+meta`; the structured chord is the WIT form,
+  the string form is diagnostic only.
 - `AltGr` that produces a character is text, not a chord, even if the platform
   reports it as `Ctrl+Alt`.
 - Dead keys and IME composition produce no event until the text is committed.
@@ -360,7 +360,7 @@ Silent degradation is a conformance failure.
 - [ ] A denied operation returns an error result; there is no grant manifest in
       the UI core.
 - [ ] ARIA/status-line output matches roles, labels and state.
-- [ ] Unknown kinds, bad trees and oversized frames fail closed.
+- [ ] Unknown kinds, bad trees and oversized updates fail closed.
 - [ ] The terminal snap never produces a zero-size interactive target.
 - [ ] No app action is pointer-only.
 - [ ] The host trace is deterministic across runs.

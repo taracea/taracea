@@ -27,7 +27,7 @@ app (Rust)                        host (trusted)
   view(state) -> Tree      ──►     layout (shared)  ──►  cells  (TUI)
   update(event) -> Effects         theme · focus         pixels (desktop)
         │                          a11y · effects        DOM    (web)
-        └── taracea:app/component@1 (versioned bytes)
+        └── taracea:app/component@1 (typed WIT)
 ```
 
 ## Four principles
@@ -72,7 +72,7 @@ ADR, not a requirement for V1.
 | Document | What it settles |
 | --- | --- |
 | [contract.md](contract.md) | Overview of the app artifact, trust model and data flow; links to the normative contracts. |
-| [contracts/](../contracts/README.md) | Normative ABI, data, wire, layout and host interfaces. |
+| [contracts/](../contracts/README.md) | Normative ABI, data, goldens, layout and host interfaces. |
 | [contracts/review.md](../contracts/review.md) | The guided review tour and the decision still open at each stop. |
 | [layout.md](layout.md) | The shared engine, text metrics, snapping and parity. |
 | [hosts.md](hosts.md) | The host contract and the terminal, web, desktop and headless hosts. |
@@ -86,8 +86,8 @@ ADR, not a requirement for V1.
   (`@taracea/core`) and GitHub. It publishes the ABI identifier and the version;
   it contains no framework.
 - The `scaffold` branch holds an early, compiling skeleton: a semantic tree,
-  events, effects, a taffy-based layout engine and a wire codec. It is a draft to
-  be reviewed, not a commitment.
+  events, effects, a taffy-based layout engine and a byte codec. It is a draft to
+  be reviewed; the byte codec is superseded by typed WIT.
 - This design, the contracts, and the naming ADR.
 
 ## How this document changes

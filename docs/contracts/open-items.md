@@ -41,13 +41,13 @@ Silence is not acceptance. A changed decision that is not recorded is drift.
 | OI-01 | ADR 0002 | Does the host own all geometry? | Yes: taffy in the host, host metrics, host snap. | accepted 2026-12-14 |
 | OI-02 | ADR 0003 | Wasm only, or wasm plus native link? | Both, same contract; wasm for sandboxing, native link for first-party. | accepted 2026-12-14 |
 | OI-03 | ADR 0004 | Desktop V1: native renderer or webview shell? | `winit` + `wry` shell around the web renderer; native GPU later. | accepted 2026-12-14 |
-| OI-04 | ABI | Is the live boundary typed WIT or versioned bytes? | Bytes behind a minimal WIT shim (`list<u8>`). | proposed |
-| OI-05 | Data | Positional ids, keys, or action ids? | `key` for identity, `action` for intent; ids stay frame-local. | proposed |
+| OI-04 | ABI | Is the live boundary typed WIT or versioned bytes? | Typed `taracea:app/component@1`; `list<u8>` only for opaque call payloads. | accepted 2026-12-14 |
+| OI-05 | Data | Positional ids, keys, or action ids? | `key` for identity, `action` for intent; ids stay tree-local. | proposed |
 | OI-06 | Data | When does the app see context? | On every call; a `context` event replaces `resize`. | proposed |
 | OI-07 | Data | Opaque string payloads or typed payloads? | Typed: text, key chord, pointer, result. | proposed |
 | OI-08 | Layout | Who breaks text lines? | Host shapes clusters; engine breaks and returns line boxes. | proposed |
 | OI-09 | Data/Host | How do tables scroll? | `overflow` prop; `Table` defaults to scroll; host owns offsets. | proposed |
-| OI-10 | Data/Wire | One props struct or a schema per kind? | One typed struct; wire presence mask; unknown bits fail. | proposed |
+| OI-10 | Data/WIT | One props struct or a schema per kind? | One WIT record; no presence mask; unknown field names are a schema error. | proposed |
 | OI-11 | ABI | Does the app declare capabilities and operations? | No manifest in the UI core; embedder owns grants; V2 platform profile. | rejected for core · V2 |
 | OI-12 | Data | Can the app focus or scroll itself? | Host-owned; `focus` and `scroll_to` effects. | proposed |
 | OI-55 | Naming | Are the ABI and public API names final? | Package `taracea:app@1`, world `component`; the rest is reviewed in `naming.md`. | open |
@@ -76,7 +76,7 @@ Silence is not acceptance. A changed decision that is not recorded is drift.
 | OI-29 | Security | Paste limits and clipboard sandboxing? | Plain text, 1 MiB cap; no HTML. | open |
 | OI-30 | Desktop | Native GPU host trigger? | Latency, GPU-heavy views or missing OS integration; new ADR. | deferred |
 | OI-31 | Desktop | Native menu/tray/DnD/deep-link events? | Host-side in V1; event schema later. | deferred |
-| OI-32 | Wire | Exact version or range? | Exact `1` in V1; range later. | proposed |
+| OI-32 | ABI | Exact minor or range? | Host accepts major `1` and the minors it supports. | proposed |
 | OI-33 | ABI | Manifest caching and re-describe? | No manifest in the core; V2 platform profile only. | deferred |
 | OI-44 | ABI | Component only, or a plain wasm module fallback? | Component only in V1; `jco` for web; a plain module is a separate profile. | accepted 2026-12-14 |
 | OI-45 | ABI/Host | One instance per screen, and what on a fatal error? | One instance per screen; a host may run several; fatal error unloads, no auto-restart. | proposed |
@@ -85,13 +85,13 @@ Silence is not acceptance. A changed decision that is not recorded is drift.
 | OI-48 | Effects | Opaque call params or a typed operation schema? | Opaque bytes with a JSON convention for V1. | proposed |
 | OI-50 | Host | Tab order overrides beyond tree order? | Tree order only in V1; explicit tab order in 1.1. | deferred |
 | OI-51 | Host | Does TUI claim clipboard? | Only when OSC 52 is verified; otherwise false. | open |
-| OI-57 | Release | Migrate the published `0.0.1` ABI string to `taracea:app/...@1`? | Bump `0.0.2` or fold into `0.1.0`; `0.0.1` stays historical. | open |
+| OI-57 | Release | Migrate the published `0.0.1` ABI string to `taracea:app/component@1`? | Bump `0.0.2` or fold into `0.1.0`; `0.0.1` stays historical. | open |
 
 ### P2 — product, operations, governance
 
 | ID | Area | Question | Current proposal | Status |
 | --- | --- | --- | --- | --- |
-| OI-34 | Packaging | One crate or facade plus four? | Facade plus `core`, `layout`, `abi`, `spec`; publish in order. | proposed |
+| OI-34 | Packaging | One crate or facade plus components? | Facade plus `core`, `layout`, `spec`; WIT/bindings may replace the `abi` codec crate. | proposed |
 | OI-35 | Governance | Single lead or group from day one? | Single lead; two owners on every registry; written path to co-maintainers. | open |
 | OI-36 | Product | Which apps prove V1? | A file browser (TUI-first) and a service dashboard (web-first). | proposed |
 | OI-37 | Delivery | Adopt, rewrite or discard `scaffold`? | Decide after P0; keep it as reference until then. | open |
@@ -103,7 +103,7 @@ Silence is not acceptance. A changed decision that is not recorded is drift.
 | OI-43 | Docs | ABI changelog and migration notes? | One changelog per accepted contract change. | proposed |
 | OI-49 | ABI | Manifest integrity and signatures? | V2 platform profile; the UI core has no manifest. | deferred |
 | OI-52 | Theme | Can the app influence density, contrast or colors? | No; host tokens only. Revisit for high-contrast if needed. | deferred |
-| OI-53 | Wire | Frame magic/checksum for stored files? | No magic in V1; the transport frames it; goldens start with the version. | deferred |
+| OI-53 | Goldens | Envelope magic/checksum for stored files? | No magic; the golden envelope carries the ABI string. | rejected |
 | OI-54 | Legal | Trademark search for Taracea in software classes 9/42? | Confirm before a commercial launch; existing marks are furniture/marketing. | open |
 | OI-56 | Namespace | Reserve derived names `taracea-app` / `taracea-runtime`? | Only reserve names we will ship; otherwise accept squatting risk. | open |
 
@@ -159,33 +159,36 @@ release) or native toolkit wrappers (three widget sets, three behaviors).
 
 **Close by.** Accept ADR 0004.
 
-### OI-04 — Bytes behind WIT, or typed WIT
+### OI-04 — Typed WIT or bytes (decided: typed WIT)
 
 **Question.** Is the live ABI a typed WIT world or a versioned byte frame behind a
 minimal WIT shim?
 
-**Proposal.** Bytes. WIT exposes `init` and `dispatch` with `list<u8>`;
-[data.md](data.md) and [wire.md](wire.md) define the contents. One contract serves
-wasm and native link, and the decoder is the limit boundary and the fuzz target.
+**Decision (2026-12-14).** Typed WIT. The world is `taracea:app/component@1`;
+`context`, `tree`, `event`, `effect` and `update` are records, variants and
+flags. `wit-bindgen`/`jco` generate the bindings. `list<u8>` remains only in
+`call-request.params` and `outcome.ok`, where the payload is intentionally
+opaque.
 
-**Alternative.** Put the tree, events and effects in WIT and generate bindings
-with `wit-bindgen`/`jco`. It is the idiomatic wasm choice and removes the manual
-codec; it complicates native link and moves byte-level validation into generated
-code.
+**Why.** The component model already provides the schema, the canonical ABI and
+generated bindings. A hand-written codec adds a second schema, a decoder to fuzz
+and a wire version to keep in sync. Native link can use the same generated Rust
+types.
 
-**If changed.** Rewrite [abi.md](abi.md), [wire.md](wire.md) and the scaffold; the
-data model in [data.md](data.md) survives.
+**Cost.** The host validates the typed value and enforces limits after decoding;
+it no longer inspects a compact frame first. That is the same semantic work,
+minus the second schema. The [goldens](goldens.md) remain JSON for tests and the
+inspector.
 
-**Close by.** Accept and record **ADR 0005 — Byte ABI behind WIT**, or reject and
-write the typed-WIT ADR.
+**Close by.** Accepted; recorded in [ADR 0005](../adr/0005-typed-wit.md).
 
 ### OI-05 — Identity and intent
 
-**Question.** How does the host preserve focus/scroll across frames, and how does
+**Question.** How does the host preserve focus/scroll across updates, and how does
 the app know which button was pressed?
 
 **Proposal.** `Node.key` is a stable identity; `Props.action` is the app intent;
-`NodeId` is frame-local. Events echo node, key and action. See
+`NodeId` is tree-local. Events echo node, key and action. See
 [data.md](data.md#identity).
 
 **Alternative.** Stable app-assigned node ids (more app bookkeeping, still no
@@ -216,15 +219,16 @@ patches it.
 
 **Question.** Does an event carry one string or a typed payload?
 
-**Proposal.** Typed: text, key chord, pointer or result. The wire still spells
-each variant; the app does not parse a string. See [data.md](data.md#events).
+**Proposal.** Typed: text, key chord, pointer or result. WIT spells each variant;
+the app does not parse a string. See [data.md](data.md#events).
 
 **Alternative.** A string payload with app-level parsing, or one CBOR blob per
 event. Flexible, but every app re-implements parsing and version checks.
 
-**If changed.** Event constructors, wire tags and every app's match arms change.
+**If changed.** Event constructors, WIT variant cases and every app's match arms
+change.
 
-**Close by.** Accept [data.md](data.md#events) and [wire.md](wire.md#event).
+**Close by.** Accept [data.md](data.md#events) and the WIT variant.
 
 ### OI-08 — Text metrics and line boxes
 
@@ -254,23 +258,21 @@ to `scroll`; the host owns offsets and `scroll_to`; the engine never clips. See
 **Alternative.** Always clip (unusable tables), a separate scroll kind (more
 primitives), or app-managed offsets (the app would need geometry it cannot see).
 
-**If changed.** Props, wire bits, host state and keyboard scrolling change.
+**If changed.** Props, WIT fields, host state and keyboard scrolling change.
 
-**Close by.** Accept `overflow` in [data.md](data.md#props) and
-[wire.md](wire.md#props).
+**Close by.** Accept `overflow` in [data.md](data.md#props) and the WIT record.
 
 ### OI-10 — Props schema
 
 **Question.** One typed props struct for all kinds, or a schema per kind?
 
-**Proposal.** One struct for V1; the wire uses a presence mask and rejects unknown
-bits. Split per kind only when a kind needs exclusive fields. See
-[data.md](data.md#props) and [wire.md](wire.md#props).
+**Proposal.** One WIT record for V1; every field is present and typed. Split per
+kind only when a kind needs exclusive fields. See [data.md](data.md#props).
 
-**Alternative.** Per-kind enums (precise, more code) or fixed fields (no mask,
-larger frames).
+**Alternative.** Per-kind enums (precise, more code) or a smaller record with
+optional fields.
 
-**If changed.** The Rust types, the wire codec and every builder change.
+**If changed.** The Rust types, the WIT record and every builder change.
 
 **Close by.** Accept [data.md](data.md#props).
 
@@ -309,7 +311,7 @@ change.
 
 ### OI-55 — Naming pass
 
-**Question.** Are the names in the ABI, the Rust API, the wire and the crates
+**Question.** Are the names in the ABI, the Rust API, the WIT and the crates
 final, or are we still assuming them?
 
 **Proposal.** Treat every public name as a decision. [naming.md](naming.md) is the
@@ -395,8 +397,8 @@ and every host must verify both the component type and the manifest.
   views or OS integration a WebView cannot provide. New ADR, same layout.
 - **OI-31 — Native shell events.** V1 keeps menus, tray, DnD and deep links
   host-side; an app event schema is later.
-- **OI-32 — Wire versions.** Accept exactly `1` in V1; a range (`1..=N`) arrives
-  with the second wire version.
+- **OI-32 — ABI versions.** Accept major `1` and the minors the host supports;
+  the component world is the only version to negotiate.
 - **OI-33 — Manifest caching.** There is no manifest in the UI core. If a V2
   platform profile adds one, cache it by artifact hash and keep `describe`
   idempotent.
@@ -425,9 +427,9 @@ and every host must verify both the component type and the manifest.
 
 ## P2 notes
 
-- **OI-34 — Packaging.** Facade `taracea` plus `taracea-core`, `taracea-layout`,
-  `taracea-abi` and `taracea-spec`; publish in dependency order. This matches the
-  scaffold.
+- **OI-34 — Packaging.** Facade `taracea` plus `taracea-core`, `taracea-layout`
+  and `taracea-spec`. The WIT package and generated bindings may replace the
+  `taracea-abi` codec crate; decide when the bindings land.
 - **OI-35 — Governance.** Single lead for now, but a second owner on crates.io,
   npm and GitHub, and a written path to co-maintainers. Bus factor is a named
   risk.
@@ -435,7 +437,7 @@ and every host must verify both the component type and the manifest.
   (web-first) exercise tables, navigation, effects and focus. They are also the
   demo artifacts for the conformance kit.
 - **OI-37 — Scaffold.** Keep it as reference until P0 is accepted. Then choose:
-  adopt the tree/layout/wire pieces, rewrite against the contracts, or discard.
+  adopt the tree/layout/schema pieces, rewrite against the contracts, or discard.
   It is not a commitment today.
 - **OI-38 — Domains.** Deferred 2026-12-14. Trigger: before announcing `0.1.0` or
   the first public app. `.rs` is canonical and `.dev` redirects; Pages works on
@@ -444,22 +446,21 @@ and every host must verify both the component type and the manifest.
   `npm view @taracea/core` all return `0.0.1`. Propagation is done; the scoped
   name is final.
 - **OI-40 — CI.** Workspace CI is green for `0.0.1`. Phase 1 adds the conformance
-  matrix, byte-identical replay and decoder fuzzing; no host is trusted before
-  that.
+  matrix, replay equality and validator fuzzing; no host is trusted before that.
 - **OI-41 — Releases.** `0.1.0` after Phase 1; one minor per phase; no breaking
   changes inside a major. The ABI major and the crate version are separate.
 - **OI-42 — Security.** Revisit at every phase exit; an external audit belongs
   before a platform that hosts third-party apps.
 - **OI-43 — Changelog.** Every accepted contract change gets an entry with the
-  wire/ABI version and a migration note.
+  ABI version and a migration note.
 - **OI-49 — Manifest integrity.** There is no manifest in the UI core. Signed
   artifacts, hashes and bundle verification belong to the V2 platform profile;
   V1 trusts the artifact source.
 - **OI-52 — Theme influence.** The app names semantics; the host owns density,
   contrast and colors. A high-contrast theme is a host token, not an app prop.
-- **OI-53 — Frame magic.** No magic in V1; the WIT list, the `Vec<u8>` or the file
-  length frames it, and goldens start with the wire version. A checksum is a
-  tooling concern.
+- **OI-53 — Golden envelope.** There is no frame. A golden carries
+  `"abi": "taracea:app/component@1"`; a checksum is a tooling concern, not part
+  of the contract.
 - **OI-54 — Trademark.** Existing *Taracea* marks are furniture (class 20) and
   marketing (class 35); software is classes 9 and 42. Low risk, but confirm with a
   search before a commercial launch or a paid support offering.

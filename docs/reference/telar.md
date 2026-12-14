@@ -50,8 +50,9 @@ alpha with a strong architecture, not a foundation to bet a product on.
 
 Ideas, not code:
 
-1. **One byte contract with a version and explicit tags.** Our wire codec follows
-   the same discipline: no shared pointers, bounded payloads, fail closed.
+1. **One versioned contract, no shared pointers.** Telar uses a byte wire; Taracea
+   evaluated it and chose typed WIT. We keep the discipline — one schema, bounded
+   payloads, fail closed — not the byte spelling.
 2. **Shared layout over taffy with host metrics.** It validates the bet.
 3. **A platform crate per medium.** Our hosts are separate crates with a shared
    core, not feature soup in one binary.

@@ -5,7 +5,7 @@ The app and the host meet on one immutable interface:
 
 This page is the overview. The normative definitions live in
 [`docs/contracts/`](../contracts/README.md): [ABI](../contracts/abi.md),
-[data](../contracts/data.md), [wire](../contracts/wire.md),
+[data](../contracts/data.md), [goldens](../contracts/goldens.md),
 [layout](../contracts/layout.md) and [host](../contracts/host.md).
 
 ## The app artifact
@@ -13,7 +13,7 @@ This page is the overview. The normative definitions live in
 An app is a Rust crate compiled to a WebAssembly component:
 
 ```text
-ui/
+app/
   Cargo.toml
   src/lib.rs      # state, view, update
   app.wasm        # built artifact
@@ -37,7 +37,7 @@ sandbox from being a permanent performance tax.
 ## The data
 
 The tree is a flat, pre-order node table, not a recursive type. It is cheap to
-encode, bounded and safe for limits.
+validate, bounded and safe for limits.
 
 ```text
 tree {
@@ -80,7 +80,7 @@ cost is a positioned DOM mirror on the web and explicit text/IME/selection work;
 | --- | --- |
 | [contracts/abi.md](../contracts/abi.md) | lifecycle, WIT surface, trust, errors, versions |
 | [contracts/data.md](../contracts/data.md) | context, tree, events, effects, host features, limits |
-| [contracts/wire.md](../contracts/wire.md) | framing, tags, canonical bytes, error taxonomy |
+| [contracts/goldens.md](../contracts/goldens.md) | JSON projection, canonical rules, validation |
 | [contracts/layout.md](../contracts/layout.md) | metrics, style derivation, text lines, snapping |
 | [contracts/host.md](../contracts/host.md) | trace, diff, input, focus, scroll, effects, a11y |
 

@@ -1,7 +1,7 @@
 # Naming registry
 
 Names are decisions. This registry lists every name that appears in the ABI, the
-Rust API, the wire and the crates, with its status. A name is not final because a
+Rust API, the WIT and the crates, with its status. A name is not final because a
 document uses it; it is final when this registry says so.
 
 **Status:** draft · 2026-12-14 · target: `taracea:app/component@1`
@@ -25,7 +25,9 @@ document uses it; it is final when this registry says so.
 6. No abbreviations except `id`, `abi`, `ui`, `tui`, `wasm`, `dpi`, `html`.
 7. A public name that crosses the ABI is versioned: renaming it is a breaking
    change, not an edit.
-8. A name that appears in the wire is never reused for another meaning.
+8. A name that appears in the WIT or a golden is never reused for another meaning.
+9. WIT keyword cases are escaped in the `.wit` file (`%char`, `%result`); the
+   semantic names are `char` and `result`.
 
 ## Accepted
 
@@ -39,7 +41,8 @@ document uses it; it is final when this registry says so.
 | `taracea:app@1` | WIT package | TN.1 · 2026-12-14 |
 | `component` | WIT world | TN.1b · 2026-12-14 |
 | `taracea:app/component@1` | ABI identifier | TN.1c / T3.0 · 2026-12-14 |
-| ~~`resize` event~~ | wire | replaced by `context` (OI-06, proposed) |
+| typed WIT | ABI form | OI-04 · 2026-12-14 |
+| ~~`resize` event~~ | contract | replaced by `context` (OI-06, proposed) |
 
 ## Open: ABI
 
@@ -51,11 +54,10 @@ document uses it; it is final when this registry says so.
 | Export 1 | ~~`describe`~~ | — | rejected by T3.0 | removed with the manifest |
 | Export 1 | `init` | `start`, `create`, `open` | accepted 2026-12-14 | returns the first update |
 | Export 2 | `dispatch` | `event`, `update`, `handle` | accepted 2026-12-14 | takes context + event, returns update |
-| WIT file | `taracea-ui.wit` | `app.wit`, `taracea.wit` | open | repository filename, not wire |
+| WIT file | `taracea-ui.wit` | `app.wit`, `taracea.wit` | open | repository filename, not ABI |
 | Artifact | `app.wasm` | `<name>.wasm`, `taracea-app.wasm`, `component.wasm` | open | build output name |
 | Source dir | `app/` | `ui/`, `src/` | open | project layout |
-| Message kinds | `context`, `event`, `update` | `init`, `frame`, `reply` | open | wire names; versioned |
-| Wire version | `WIRE_VERSION` | `FRAME_VERSION` | open | constant name |
+| Opaque bytes | `bytes` | `string`, `json` | accepted 2026-12-14 | only `call` params and results |
 
 ### TN.1 availability check (2026-12-14)
 
@@ -77,8 +79,8 @@ and authorization live in the V2 platform profile, not in the core type table.
 
 **Migration.** `taracea 0.0.1` and `@taracea/core 0.0.1` expose the string
 `taracea:ui@1`. The new component world is `taracea:app/component@1`; the Rust
-`ABI` constant may carry that string for diagnostics, but it is not a wire
-manifest. A new version must be published (OI-57). The old version remains in
+`ABI` constant may carry that string for diagnostics, but it is not a manifest.
+A new version must be published (OI-57). The old version remains in
 registry history; it is not reused.
 
 ## Open: core types
@@ -90,7 +92,7 @@ registry history; it is not reused.
 | Update | `Update` | `Frame`, `Render`, `Change` | open | tree + effects |
 | Tree | `Tree` | `ViewTree`, `ElementTree` | open | flat semantic tree |
 | Node | `Node` | `Element`, `Item` | open | `Element` is the builder |
-| Node id | `NodeId` | `Id`, `NodeRef` | open | frame-local |
+| Node id | `NodeId` | `Id`, `NodeRef` | open | tree-local |
 | Node state | `NodeState` | `State`, `A11yState` | open | checked/expanded/selected |
 | Props | `Props` | `Attrs`, `Attributes` | open | semantic properties |
 | Kind | `Kind` | `Primitive`, `Widget`, `Tag` | open | closed set |
@@ -159,13 +161,13 @@ rename the kind to `box`/`panel`/`container`, or rename the method to
 | Facade | `taracea` | — | accepted | T1.2 |
 | Core | `taracea-core` | `taracea-types` | open | types and `App` |
 | Layout | `taracea-layout` | `taracea-geometry` | open | taffy engine |
-| Wire | `taracea-abi` | `taracea-wire` | open | codec and ABI |
+| ABI | `taracea-abi` | `taracea-wire`, `taracea-bindings`, none | open | WIT package/bindings; the codec may disappear |
 | Spec | `taracea-spec` | `taracea-conformance`, `taracea-test` | open | golden kit |
 | CLI | `taracea-cli` + `cargo-taracea` | `cargo-taracea` only | open | binary naming |
 | Hosts | `taracea-host-tui`, `-web`, `-desktop` | `taracea-tui`, `-web` | open | one crate per medium |
 | Headless | `taracea-headless` | `taracea-host-headless` | open | test host |
 | CLI verbs | `new`, `dev`, `check`, `build`, `bundle` | `init`, `run`, `package` | open | user-facing |
-| Platform names | `tui`, `web`, `desktop`, `headless` | `terminal`, `browser`, `native` | open | Context and wire |
+| Platform names | `tui`, `web`, `desktop`, `headless` | `terminal`, `browser`, `native` | open | Context and WIT |
 
 ## Review order
 
@@ -177,8 +179,8 @@ rename the kind to `box`/`panel`/`container`, or rename the method to
 6. **TN.6** — kinds, roles and props.
 7. **TN.7** — crates, hosts and CLI.
 8. **TN.8** — builder methods.
-9. **TN.9** — wire vocabulary and JSON golden names.
+9. **TN.9** — WIT and JSON golden vocabulary.
 
 A change to a name that crosses the ABI reopens the related contract section and
-bumps the wire/ABI version. A change to a Rust-only name is cheaper but still
-updates the docs before code.
+bumps the ABI version. A change to a Rust-only name is cheaper but still updates
+the docs before code.

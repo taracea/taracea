@@ -36,7 +36,7 @@ Silence is pending, not acceptance.
 | 2.5 | Names across the ABI and API | TN.1–TN.9 |
 | 3 | The app ↔ host ABI | T3.0–T3.11 |
 | 4 | The data model | T4.1–T4.14 |
-| 5 | The byte spelling | T5.1–T5.7 |
+| 5 | Goldens and validation | T5.1–T5.7 |
 | 6 | Shared geometry | T6.1–T6.8 |
 | 7 | The host interpreter | T7.1–T7.12 |
 | 8 | The roadmap | T8.1–T8.10 |
@@ -95,9 +95,9 @@ are not. The `view` conflict — the app method `App::view()` vs the container k
 | TN.4 | Core types | `App`, `Context`, `Manifest`, `Update`, `Tree`, `Node`, `Props`, `Kind`, `Role`, `Element` | Is the `view` method vs `view` kind conflict fixed, and are the types named for what they are? | OI-55 | A / C / D |
 | TN.5 | Events and effects | `press`, `change`, `submit`, `key`, `context`, `result`; `call`, `focus`, `scroll_to`, `notify`, `clipboard`, `dialog`, `schedule` | Do the verbs describe the semantic action, not the platform? | OI-55 | A / C / D |
 | TN.6 | Kinds, roles, props | `text-input` vs `textbox`, `tabs` vs `tablist`, `action`, `label`, `value`, `overflow` | Do kind and role names agree, and is `action` the right word for intent? | OI-55 | A / C / D |
-| TN.7 | Crates, hosts, CLI | `taracea-core`, `-layout`, `-abi`, `-spec`, `-host-*`; `new/dev/check/build/bundle` | Is `-abi` or `-wire` right, and is `-spec` the conformance kit? | OI-55 | A / C / D |
+| TN.7 | Crates, hosts, CLI | `taracea-core`, `-layout`, `-abi`, `-spec`, `-host-*`; `new/dev/check/build/bundle` | Is `-abi` right for the WIT/bindings, and is `-spec` the conformance kit? | OI-55 | A / C / D |
 | TN.8 | Builder methods | `Element::new/role/text/label/grow/padding/gap/child/build` | Is the builder fluent and unambiguous without abbreviations? | OI-55 | A / C / D |
-| TN.9 | Wire vocabulary | `context`, `event`, `update`; `WIRE_VERSION`; JSON names | Do the wire and JSON names match the Rust names exactly? | OI-55 | A / C / D |
+| TN.9 | WIT and golden vocabulary | `context`, `event`, `update`; JSON names | Do the WIT and JSON names match the Rust names exactly? | OI-55 | A / C / D |
 
 ---
 
@@ -112,16 +112,16 @@ every host and every app changes.
 | --- | --- | --- | --- | --- | --- |
 | T3.0 | Core vs platform | UI core: world validation, tree, events, effects, limits. Embedder: identity, grants, signatures, routing. | Is the manifest/describe/grants/signatures part of Taracea or the embedder? | OI-58 | A · 2026-12-14: core minimum; platform V2 |
 | T3.1 | Artifact | A component world `taracea:app/component@1`; `app.wasm` built by the tool. | Is a component the artifact, or do you want a plain wasm module fallback? | OI-44 | A · 2026-12-14 · names → TN.1–TN.3 |
-| T3.2 | WIT surface | `init(context)`, `dispatch(context, event)`; all payloads are `list<u8>`. | Are two calls enough for the UI contract? | OI-55 | A / C / D |
-| T3.3 | Bytes vs typed WIT | Versioned bytes behind a minimal WIT shim; one contract for wasm and native link. | Accept the manual codec for one contract, or prefer typed WIT and generated bindings? | OI-04 | A / C / D |
+| T3.2 | WIT surface | `init(context)`, `dispatch(context, event)`; typed records; `list<u8>` only for opaque call payloads. | Are two calls enough for the UI contract? | OI-55 | A / C / D |
+| T3.3 | Typed WIT vs bytes | Typed `taracea:app/component@1`; generated bindings; no hand-written codec. | Accept the typed schema, or keep a byte codec? | OI-04 | A · 2026-12-14: typed WIT |
 | T3.4 | Lifecycle | Validate component world → instantiate → init → dispatch…; one call at a time. | Is a single app instance per screen enough, or do you need concurrent instances per host? | OI-45 | A / C / D |
-| T3.5 | Trust modes | Sandboxed wasm and embedded native link; same validation and effect broker. | Does embedded mode need the byte codec, or is the Rust trait enough if it validates identically? | OI-02 | A / C / D |
+| T3.5 | Trust modes | Sandboxed wasm and embedded native link; same validation and effect broker. | Does embedded mode need the typed boundary, or is the Rust trait enough if it validates identically? | OI-02 | A / C / D |
 | T3.6 | Errors | `err`, trap, fuel, memory and timeout are fatal; effect failures are results. | Is unloading on the first app error too strict, or the right fail-closed policy? | OI-45 | A / C / D |
-| T3.7 | Determinism and ownership | No clock, RNG or I/O; no retained input buffers; no re-entry. | Is byte-identical replay a requirement for V1, or only for the conformance kit? | OI-40 | A / C / D |
+| T3.7 | Determinism and ownership | No clock, RNG or I/O; no retained host memory; no re-entry. | Is equal-update replay a requirement for V1, or only for the conformance kit? | OI-40 | A / C / D |
 | T3.8 | Manifest and grants | Removed from the core; embedder owns identity, grants, signatures and routing. | Should any of this return as a V2 platform profile? | OI-11, OI-13 | A · 2026-12-14: outside core; V2 |
-| T3.9 | Limits and versions | Frame 1 MiB, 4096 nodes, depth 64, 64 KiB strings; exact wire version 1. | Are these the right V1 defaults, and is exact-version negotiation enough? | OI-32 | A / C / D |
+| T3.9 | Limits and versions | 4096 nodes, depth 64, 64 KiB strings; major `1` and supported minors. | Are these the right V1 defaults, and is minor negotiation enough? | OI-32 | A / C / D |
 | T3.10 | Native link | Same Rust `App` trait; the host still validates trees, limits and effects. | Accept that native link is a trust-mode change, not a semantics change? | OI-02 | A / C / D |
-| T3.11 | Conformance checklist | Lifecycle, determinism, limits, unknown tags, traps, grants, native equivalence. | Is anything missing before this becomes the acceptance suite for every host? | — | A / C / D |
+| T3.11 | Conformance checklist | Lifecycle, determinism, limits, invalid variants, traps, native equivalence. | Is anything missing before this becomes the acceptance suite for every host? | — | A / C / D |
 
 ---
 
@@ -132,37 +132,38 @@ written against these types.
 
 | # | Stop | What the plan says | Question to answer | OI | Decision |
 | --- | --- | --- | --- | --- | --- |
-| T4.1 | Conventions | Logical units; frame-local `NodeId`; stable `key`; app `action`; UTF-8; ordered children. | Are logical units and a single `f32` box model enough for terminals and retina displays? | — | A / C / D |
+| T4.1 | Conventions | Logical units; tree-local `NodeId`; stable `key`; app `action`; UTF-8; ordered children. | Are logical units and a single `f32` box model enough for terminals and retina displays? | — | A / C / D |
 | T4.2 | Context | Platform, viewport, scale, theme, granted capabilities, color profile, cell metrics, reduced motion. | Is anything missing for a real systems tool (locale, contrast, input mode)? | OI-06, OI-46 | A / C / D |
 | T4.3 | Manifest | Removed from the core; the component world is the contract. | Should identity/version/signatures live only in the embedder? | OI-11, OI-49 | A · 2026-12-14: removed |
 | T4.4 | Tree structure | Flat, pre-order, one root, ordered children, validated whole. | Is a flat table the right shape, or do you want a recursive builder at the ABI? | — | A / C / D |
-| T4.5 | Identity | `key` for host state; `action` for app intent; ids are frame-local. | Accept the two-identity model? It is the cost of stable focus and event intent. | OI-05 | A / C / D |
+| T4.5 | Identity | `key` for host state; `action` for app intent; ids are tree-local. | Accept the two-identity model? It is the cost of stable focus and event intent. | OI-05 | A / C / D |
 | T4.6 | Kinds | view, row, column, spacer, text, heading, button, text-input, table, tabs. | Is this the right V1 primitive set, or is a `panel`/`scroll` kind needed first? | — | A / C / D |
 | T4.7 | Roles and state | Twelve roles; `checked`, `expanded`, `selected`; heading level 2. | Is the role set enough for tables, tabs and forms, and is fixed level 2 acceptable? | OI-17 | A / C / D |
 | T4.8 | Props | Text/value/label/action; grow/shrink/basis; padding/gap; align/justify/wrap; min/max; disabled/focusable/autofocus; overflow. | Is this the full V1 prop set, and is one struct the right schema? | OI-09, OI-10 | A / C / D |
 | T4.9 | Events | press, change, submit, focus, blur, key, pointer, context, result; typed payload. | Does the event set cover real tools (selection, scroll, dialog, command palette)? | OI-07, OI-47 | A / C / D |
 | T4.10 | Key chords and pointer | Structured keys with ctrl/alt/shift/meta; enter/leave/move only. | Is hover/move enough for V1, or is drag/selection needed? | OI-47 | A / C / D |
 | T4.11 | Effects | call, focus, scroll_to, notify, clipboard, dialog, schedule. | Are these the right requests, with routing outside the app? | OI-12, OI-14 | A / C / D |
-| T4.12 | Requests and outcomes | App-assigned `u32` request ids; Ok/Err; typed dialogs; opaque call bytes. | Is opaque bytes right for operations, or should `call` carry a typed payload too? | OI-48 | A / C / D |
+| T4.12 | Requests and outcomes | App-assigned `u32` request ids; Ok/Err; typed dialogs; opaque `list<u8>` call payloads. | Is an opaque payload right for operations, or should `call` be typed? | OI-48 | A / C / D |
 | T4.13 | Host features | hover, pointer, images, animation, clipboard, dialogs, native menus, tray, DnD, deep links, screen reader. | Is the host-feature list complete for V1, and is "maybe" for TUI clipboard acceptable? | OI-46, OI-51 | A / C / D |
-| T4.14 | Limits and compatibility | Frame/node/depth/string/effect limits; closed sets; additive minors; no tag reuse. | Are the limits and the minor-version rules strict enough to fail closed without freezing progress? | OI-32 | A / C / D |
+| T4.14 | Limits and compatibility | Node/depth/string/effect limits; closed sets; additive minors; no variant reuse. | Are the limits and the minor-version rules strict enough to fail closed without freezing progress? | OI-32 | A / C / D |
 
 ---
 
-## Part 5 — Wire: the byte spelling
+## Part 5 — Goldens: the JSON projection
 
-**What this part decides.** Whether two independent implementations can read the
-same bytes and reject the same garbage.
+**What this part decides.** Whether the conformance kit and the inspector can
+compare the same typed value without a second schema, and whether the example
+goldens are unambiguous.
 
 | # | Stop | What the plan says | Question to answer | OI | Decision |
 | --- | --- | --- | --- | --- | --- |
-| T5.1 | Frame | `u16` wire version, `u8` message kind, body; four message kinds. | Is a frame header enough, or do you want a magic/checksum for stored goldens? | OI-53 | A / C / D |
-| T5.2 | Primitives and canonical rules | LEB128, finite `f32`, length-prefixed UTF-8, option tags, closed enum tags. | Are minimal varints and canonical floats worth the decoder strictness? | — | A / C / D |
-| T5.3 | Context and event | Fixed field order; event payload depends on kind; key/pointer/outcome encodings. | Is a kind-dependent payload clear enough for independent decoders? | — | A / C / D |
-| T5.4 | Update, tree and state | Node table, pre-order, key presence, state bits, props mask, children. | Is encoding the redundant node id worth the validation, or should it be implicit? | — | A / C / D |
-| T5.5 | Props and effects | Props bits 0–19; seven effects; typed dialogs. | Is the presence mask the right trade-off versus fixed fields? | OI-10 | A / C / D |
-| T5.6 | Limits and errors | Checked lengths before allocation; ten error variants; no partial decode. | Does the error taxonomy give a host enough to diagnose a bad artifact? | — | A / C / D |
-| T5.7 | Versioning and vectors | Tags never reused; exact version 1; one smoke vector; suite owns the rest. | Is exact-version matching acceptable for V1, or do you want a supported range now? | OI-32 | A / C / D |
+| T5.1 | Envelope | `abi`, `kind`, `value`; no frame and no wire version. | Is the envelope enough to identify a golden and reject a mismatch? | OI-53 | A / C / D |
+| T5.2 | Projection rules | Records, enums, variants, flags, options, bytes, finite floats. | Are the JSON rules unambiguous for independent tools? | — | A / C / D |
+| T5.3 | Context and event | Field names and variant payloads mirror the WIT schema. | Can a reviewer read a context/event golden without the code? | — | A / C / D |
+| T5.4 | Update, tree and state | Full records, pre-order nodes, explicit options. | Is a full-value golden better than a sparse/diff golden? | — | A / C / D |
+| T5.5 | Props and effects | One full props record; effect variants in order. | Is one full record the right trade-off versus optional fields? | OI-10 | A / C / D |
+| T5.6 | Validation | The host validates the typed value; a golden is test input, not host input. | Does this keep JSON out of the hot path? | — | A / C / D |
+| T5.7 | Versioning and vectors | The envelope carries the ABI string; the suite owns the vectors. | Do you want a supported-minor range in the envelope, or only the world string? | OI-32 | A / C / D |
 
 ---
 

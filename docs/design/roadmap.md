@@ -9,8 +9,8 @@ Design of record, normative contracts, naming and the decisions that would be
 expensive to reverse.
 
 - This directory, reviewed and accepted.
-- [`docs/contracts/`](../contracts/README.md): ABI, data, wire, layout and host,
-  reviewed and accepted.
+- [`docs/contracts/`](../contracts/README.md): ABI, data, goldens, layout and
+  host, reviewed and accepted.
 - [Open-items register](../contracts/open-items.md) reviewed: every P0 item
   accepted or explicitly deferred with a trigger.
 - ADRs 0002–0004: layout ownership, app artifact and trust modes, desktop
@@ -27,7 +27,7 @@ The smallest end-to-end slice: a tree crosses a boundary and is validated.
 
 - WIT world `taracea:app/component@1`: `init` and `dispatch`.
 - `taracea-core`: tree, keys and actions, roles, state, events, effects, `App`.
-- `taracea-abi`: versioned wire codec, limits, decoder fuzzing.
+- WIT package and generated bindings; tree validation and validator fuzzing.
 - `taracea-spec`: scripted app, golden trees and effects, no TTY.
 - A demo app that compiles to a wasm component.
 
@@ -117,9 +117,9 @@ platform profile.
 | --- | --- |
 | Naming and namespaces | done |
 | Design of record | in review |
-| Contracts (ABI, data, wire, layout, host) | in review |
+| Contracts (ABI, data, goldens, layout, host) | in review |
 | Review tour and open-items register | in review |
-| `scaffold` branch (tree, layout, wire) | draft, not a commitment |
+| `scaffold` branch (tree, layout, byte codec) | draft, superseded by typed WIT |
 | crates.io / npm / GitHub / Pages | done |
 | Hosts, conformance, tooling | planned |
 

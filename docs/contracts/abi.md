@@ -1,7 +1,7 @@
 # ABI: app ↔ host
 
 This is the only boundary between untrusted app code and a trusted host. It has
-two calls, two trust modes and one versioned data contract.
+two calls, two trust modes and one typed schema.
 
 ## Artifact
 
@@ -17,46 +17,48 @@ app/
 ```
 
 The component exports exactly the two functions in
-[`taracea-ui.wit`](taracea-ui.wit). The shape is fixed — one initial call and one
-call per event — while the export names are still under TN.2 in the naming pass:
+[`taracea-ui.wit`](taracea-ui.wit):
 
 ```wit
-export init: func(context: list<u8>) -> result<list<u8>, string>;
-export dispatch: func(context: list<u8>, event: list<u8>) -> result<list<u8>, string>;
+export init: func(context: context) -> result<update, string>;
+export dispatch: func(context: context, event: event) -> result<update, string>;
 ```
 
-- `init` returns the first encoded `Update` (`tree`, `effects`). It is called
-  exactly once per instance.
-- `dispatch` receives the current [`Context`](data.md#context) and one encoded
+- `init` returns the first `Update` (`tree`, `effects`). It is called exactly once
+  per instance.
+- `dispatch` receives the current [`Context`](data.md#context) and one
   [`Event`](data.md#events), and returns the next `Update`.
 
-The bodies are bytes, not WIT records. [wire.md](wire.md) is normative for their
-spelling; [data.md](data.md) is normative for their meaning.
+The WIT interface `types` is the schema. `context`, `tree`, `event`, `effect`,
+`update` and the rest are records, variants and flags; `wit-bindgen` and `jco`
+generate the Rust and JavaScript bindings. There is no hand-written byte codec
+and no `WIRE_VERSION`.
 
-The component world is the ABI identifier. The host validates the world and its
-version at instantiation; there is no second declaration in an app manifest.
+`list<u8>` appears only where the payload is intentionally opaque:
 
-## Why bytes and not typed WIT
+- `call-request.params`: an operation's parameters;
+- `outcome.ok`: an operation's result.
 
-A typed WIT world would put the tree, events and effects in the component model
-and let `wit-bindgen`, wasmtime and `jco` generate both sides. It is the obvious
-choice for a wasm-only framework.
+Everything else is typed.
 
-Taracea has two runtime modes, and a byte contract keeps them one contract:
+## Why typed WIT
 
-- Native link cannot use the canonical ABI for a same-process call; it would
-  either bypass the WIT types or pay a serialization pass. A byte codec is the
-  same function in both modes.
-- The boundary must be bounded and fail closed before allocation. A decoder that
-  reads a counted list from an untrusted frame is the place to enforce limits.
-- The same bytes are the golden format for the conformance kit, the inspector
-  and the fuzzer.
+The component model already defines a schema language, a canonical ABI and
+generated bindings. Using it means:
 
-The cost is real: the schema is not introspectable from the component type, and
-every field needs a hand-written encoder and decoder. [data.md](data.md),
-[wire.md](wire.md) and the golden suite are the mitigation. A typed WIT surface
-can exist later as a generated adapter; it does not replace this contract without
-an ADR.
+- one source of truth for the host and the guest, in any language;
+- no manual encoder, decoder or tag table to keep in sync;
+- native link can use the same generated Rust types as the wasm build;
+- the component world version is the only version to negotiate.
+
+The cost is that the host cannot inspect a compact byte frame before expanding
+the tree; it validates the typed value and enforces limits after decoding. That
+is the same work the byte decoder did, minus the second schema. The canonical ABI
+copy is bounded by the instance's memory limit and the host's validation. See
+[ADR 0005](../adr/0005-typed-wit.md).
+
+Opaque operation payloads remain `list<u8>` because their schema belongs to the
+embedder's broker, not to the UI framework.
 
 ## Lifecycle
 
@@ -91,9 +93,9 @@ Rules:
 | Embedded | native link | process trust; data contract still enforced | first-party product builds |
 
 Both modes use the same context, events, updates, limits and validation. Embedded
-mode MAY skip the byte encoding and call the Rust `App` trait directly, but it
-MUST apply the same tree validation, limit checks and effect brokering. Isolation
-is the only difference; semantics are not.
+mode MAY call the Rust `App` trait directly, but it MUST apply the same tree
+validation, limit checks and effect brokering. Isolation is the only difference;
+semantics are not.
 
 ## Core vs platform
 
@@ -113,13 +115,13 @@ contract.
 
 An operation is reached through the embedder's broker. The core does not declare
 which operations an app may call; the broker decides and returns a `result`
-event. A denial is `Err { code: Denied }`, not a tree-level failure.
+event. A denial is `Err { code: denied }`, not a tree-level failure.
 
 ## Errors
 
 An app returns `err(message)` only when it cannot produce a valid update:
 
-- the input frame violates the contract in a way the host failed to catch;
+- the input violates the contract in a way the host failed to catch;
 - an internal invariant is broken;
 - the app cannot continue.
 
@@ -138,7 +140,7 @@ result; an app execution timeout is fatal.
 ## Determinism and purity
 
 For the same state, context and event, `init` and `dispatch` MUST be
-deterministic and MUST return byte-identical updates.
+deterministic and MUST return equal updates.
 
 The app MUST NOT:
 
@@ -149,50 +151,49 @@ The app MUST NOT:
 - call the host directly.
 
 Time, randomness and I/O are effects. A host MAY replay a script and compare the
-bytes as a conformance test.
+generated JSON goldens.
 
 ## Ownership
 
-- The host owns the buffers it passes in for the duration of the call.
-- The app MUST NOT retain an input buffer after the call returns.
-- The app owns the update it returns; the host copies or consumes it before the
-  next call. The component model copies; native link passes an owned `Vec<u8>`.
-- No pointer, handle or reference crosses the boundary. There is no shared
-  mutable state.
+- No pointer, handle or reference crosses the boundary.
+- The component model copies values; native link passes owned values.
+- The app may keep values it receives; it MUST NOT rely on host memory beyond the
+  call.
+- The host owns the instance and the runtime; the app owns its state.
 
 ## Limits
 
-The host enforces, before decoding or instantiating:
+The host enforces, after the typed value arrives and before mounting:
 
 | Limit | Default | Enforced by |
 | --- | --- | --- |
-| frame size | 1 MiB | host before decode |
-| nodes per tree | 4096 | decoder |
-| depth | 64 | decoder |
-| children per node | 4096 | decoder |
-| string length | 64 KiB | decoder |
-| effects per update | 256 | decoder |
+| nodes per tree | 4096 | host validator |
+| depth | 64 | host validator |
+| children per node | 4096 | host validator |
+| string length | 64 KiB | host validator |
+| effects per update | 256 | host validator |
 | wasm memory | host-configured | runtime |
 | fuel / epoch | host-configured | runtime |
+| concurrent calls per app | host-configured | broker |
 
 A host MAY lower a limit; it MUST NOT raise the portable maximum without a new
-ABI version. Exceeding a limit fails closed.
+ABI version. Exceeding a limit fails closed: the whole update is rejected, never
+partially rendered.
 
 ## Version negotiation
 
 The host checks, in order:
 
 1. the component world is `taracea:app/component@1`;
-2. the world's package major is `1`;
-3. the frame `WIRE_VERSION` is one the host decodes.
+2. the package version is a supported minor of major `1`.
 
 Any mismatch is fatal before `init`. The host MUST NOT guess, coerce or partially
-support an unknown version. The component type is authoritative; a separate
-manifest string is not part of the contract.
+support an unknown version. The component type is authoritative; there is no
+manifest string and no wire version.
 
-`taracea:app/component@1` is immutable. Additive changes are a new minor and a
-new wire version; a host advertises the minors it supports. Breaking changes are
-`taracea:app/component@2`.
+`taracea:app/component@1` is immutable. Additive schema changes are a new minor;
+a host advertises the minors it supports. Removing or renaming a type or field,
+or changing a variant case, is a new major.
 
 ## Native link
 
@@ -208,10 +209,10 @@ pub trait App: Sized {
 
 The method names are under TN.4/TN.5 in the naming pass; the split is fixed. The
 `taracea` facade generates the component exports from this trait: the `dispatch`
-export calls `update`, then `view`, and encodes the `Update`. A native host MAY
+export calls `update`, then `view`, and assembles the `Update`. A native host MAY
 call the trait directly; if it does, it is still responsible for:
 
-- validating every tree and effect with the same rules as the decoder;
+- validating every tree and effect with the same rules as the typed boundary;
 - enforcing the same limits;
 - treating panics as fatal;
 - preserving the same event ordering and effect semantics.
@@ -223,15 +224,13 @@ The trait is an ergonomic face, not a weaker contract.
 - [ ] The component world is `taracea:app/component@1`; a different world or
       major is rejected before `init`.
 - [ ] `init` is called exactly once; `dispatch` before `init` is a host bug.
-- [ ] The same scripted sequence produces byte-identical updates twice.
-- [ ] Every frame is rejected before decode when it exceeds the frame limit.
-- [ ] An unknown wire version is rejected.
-- [ ] A tree with an unknown kind, role, mask, cycle, orphan or duplicate key is
+- [ ] The same scripted sequence produces equal updates twice.
+- [ ] A tree with an unknown kind, role, cycle, orphan or duplicate key is
       rejected whole.
+- [ ] Every limit is enforced after the typed value arrives and before mounting.
 - [ ] `err`, trap, fuel exhaustion and execution timeout unload the instance and
       leave no partial frame.
-- [ ] A denied operation returns `Err { code: Denied }`; it does not fail the
+- [ ] A denied operation returns `err { code: denied }`; it does not fail the
       tree.
 - [ ] Embedded mode passes the same script and trace as sandboxed mode.
-- [ ] Input buffers are not retained across calls (fuzz under a moving
-      allocator).
+- [ ] No pointer or handle crosses the boundary; native link passes owned values.

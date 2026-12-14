@@ -1,17 +1,26 @@
 # Data: context, tree, events, effects
 
-This document defines what crosses the ABI. [wire.md](wire.md) defines how those
-values are spelled as bytes. The Rust types in `taracea-core` mirror this
-document; the codec in `taracea-abi` mirrors both.
+This document defines what crosses the ABI. The WIT interface `types` in
+[`taracea-ui.wit`](taracea-ui.wit) is the schema; the Rust types in
+`taracea-core` mirror it, and `wit-bindgen`/`jco` generate the bindings. There is
+no hand-written byte codec.
+
+## WIT mapping
+
+- Records map to Rust structs, variants to Rust enums, flags to bitflags.
+- `bytes` (`list<u8>`) appears only in `call-request.params` and `outcome.ok`;
+  operation payloads are opaque and belong to the embedder's broker.
+- `option<T>` maps to `Option<T>`; `list<T>` maps to `Vec<T>`.
+- The WIT package version is the ABI version; there is no separate wire version.
 
 ## Conventions
 
 - **Logical units** are device-independent pixels. They are finite `f32` values
   and are never negative when they name a size, offset, padding or gap.
-- **`NodeId`** is a `u32` frame-local index. It addresses a node in the tree that
-  was just produced; it is not an identity across frames.
+- **`NodeId`** is a `u32` tree-local index. It addresses a node in the tree that
+  was just produced; it is not an identity across updates.
 - **`key`** is an app-chosen `u64` stable identity. It is what the host uses for
-  focus, scroll and selection across frames.
+  focus, scroll and selection across updates.
 - **`action`** is an app-chosen `u32` intent. It is echoed by activation events;
   it is not interpreted by the host.
 - Strings are UTF-8. The only control character allowed in content is `\n`
@@ -239,7 +248,8 @@ Rejections:
   tree is invalid. This keeps the schema honest and catches builder mistakes.
 - `min_width > max_width` or `min_height > max_height` is invalid.
 - `autofocus = true` on a non-focusable node is invalid.
-- Text content is limited by `max_string`; the whole frame by `max_frame`.
+- Text content is limited by `max_string`; the whole update by the node and
+  effect limits.
 
 Defaults with no tri-state:
 
@@ -345,7 +355,7 @@ ctrl+alt+shift+meta+<key>
 Modifiers appear in that order, omitting absent ones. `<key>` is `a`..`z`,
 `0`..`9`, a single printable character, `enter`, `escape`, `tab`, `backspace`,
 `delete`, `insert`, `home`, `end`, `pageup`, `pagedown`, `up`, `down`, `left`,
-`right`, `space`, or `f1`..`f24`. The string form is not the wire format; it is a
+`right`, `space`, or `f1`..`f24`. The string form is not the WIT form; it is a
 debugging and test aid.
 
 ### Pointer
@@ -508,7 +518,6 @@ raise it without a new ABI version.
 
 | Limit | Default |
 | --- | --- |
-| frame | 1 MiB |
 | nodes per tree | 4096 |
 | depth | 64 |
 | children per node | 4096 |
@@ -530,14 +539,14 @@ The conformance kit and the inspector use a JSON mirror of these types:
 - bytes are base64 strings;
 - floats are JSON numbers.
 
-JSON is a review and debugging format. It is not the wire, and it is never
-decoded by a host in place of [wire.md](wire.md).
+JSON is a review, golden and inspector format ([goldens.md](goldens.md)). It is
+not the live boundary; the host receives typed WIT values directly.
 
 ## Compatibility
 
 - Kinds, roles, event kinds, effect kinds, alignments and error codes are closed
   sets in `taracea:app/component@1`. A new value is a new minor with host support;
-  a host that does not know it rejects the tree or the frame.
+  a host that does not know it rejects the update or the tree.
 - New optional props use new mask bits. A `1.0` decoder rejects unknown bits, so
   an app that uses a new prop requires a host that advertises the newer minor.
 - Tags are never reused, renumbered or reinterpreted.

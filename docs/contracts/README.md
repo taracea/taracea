@@ -15,7 +15,7 @@ A MUST without a conformance test is a TODO, not a contract.
               │ app (Rust → wasm component)    │
               │ state · view · update          │
               └───────────────┬────────────────┘
-                              │ abi.md · data.md · wire.md
+                              │ abi.md · data.md · taracea-ui.wit
                               │ context, event → tree, effects
               ┌───────────────▼────────────────┐
               │ host (trusted interpreter)     │
@@ -32,7 +32,7 @@ A MUST without a conformance test is a TODO, not a contract.
 | --- | --- | --- |
 | [abi.md](abi.md) | app ↔ host | artifact, lifecycle, WIT surface, errors, trust modes, version negotiation |
 | [data.md](data.md) | app ↔ host | context, tree, identity, kinds, roles, props, events, effects, host features, limits |
-| [wire.md](wire.md) | encoders ↔ decoders | framing, byte spelling, tags, canonical rules, error taxonomy |
+| [goldens.md](goldens.md) | tests ↔ inspector | JSON projection, canonical rules, validation |
 | [layout.md](layout.md) | host ↔ layout engine | text metrics, style derivation, geometry, line boxes, snapping |
 | [host.md](host.md) | host ↔ platform | command trace, diffing, input, focus, scroll, effects, accessibility |
 
@@ -47,9 +47,9 @@ These hold across every contract:
 2. **The host is the interpreter.** It owns geometry, input normalization, focus,
    scrolling, selection, IME, theme resolution, accessibility and effect
    execution.
-3. **Everything is bounded.** Frames, trees, strings, effects and runtime
-   resources have limits. Unknown tags, kinds, roles or masks fail closed; no
-   partial tree is ever rendered.
+3. **Everything is bounded.** Trees, strings, effects and runtime resources have
+   limits. Unknown kinds, roles or schema versions fail closed; no partial tree
+   is ever rendered.
 4. **Drift is a test failure.** The same scripted app, tree and input MUST produce
    the same logical command trace on every host. Hosts differ in resolution, not
    in structure.
@@ -65,8 +65,9 @@ When documents disagree, this order wins:
 3. the design documents;
 4. code and comments.
 
-The Rust types in `taracea-core` and `taracea-abi` MUST match [data.md](data.md)
-and [wire.md](wire.md). If they do not, the code is wrong.
+The Rust types in `taracea-core` MUST match [data.md](data.md) and the WIT
+interface in [`taracea-ui.wit`](taracea-ui.wit). If they do not, the code is
+wrong.
 
 ## Proposed refinements
 
@@ -98,12 +99,12 @@ resolves them as follows; each item is a proposal for review.
 8. **State and roles for tables and tabs.** `checked`, `expanded` and `selected`
    are node state; `row`, `columnheader`, `rowheader`, `cell`, `tablist` and
    `tab` complete the roles needed by the V1 primitives.
-9. **Bytes behind a minimal WIT shim.** The live ABI is the versioned byte
-   contract; WIT exposes only `list<u8>` in and out. One contract serves wasm and
-   native link, is bounded and fuzzable, and does not depend on generated
-   bindings.
+9. **Typed WIT.** The live ABI is the typed `taracea:app/component@1` world;
+   `wit-bindgen`/`jco` generate the bindings. `list<u8>` remains only for opaque
+   operation parameters and results. There is no hand-written codec and no
+   separate wire version.
 10. **`headless` platform and full limits.** The test host is a first-class
-    context value, and limits cover frames, nodes, depth, children, strings and
+    context value, and limits cover updates, nodes, depth, children, strings and
     effects.
 
 ## Versioning
@@ -112,8 +113,6 @@ resolves them as follows; each item is a proposal for review.
   Breaking changes create `taracea:app/component@2`.
 - **ABI minor** (`1.x`): additive features that a host may or may not support.
   An app that needs a minor can check `Context` or fail at the first use.
-- **Wire version** (`WIRE_VERSION`, `u16`): the byte spelling. It changes on any
-  spelling change and is checked before decoding. Tags are never reused.
 - **Engine version**: part of the host profile; a host with a different layout
   engine MUST pass the same golden geometry or declare itself incompatible.
 
@@ -126,8 +125,8 @@ and covers:
 - golden effects and asynchronous result scripts;
 - golden geometry for pixel and cell profiles;
 - a deterministic command trace per host;
-- fuzzing of every decoder;
-- limit and failure-path tests: oversized frames, unknown tags, cycles,
+- fuzzing of the tree and effect validators;
+- limit and failure-path tests: oversized trees, invalid variants, cycles,
   orphans, duplicate keys, missing nodes.
 
 A host is conformant when the suite passes and its host-feature claims are true.
@@ -140,8 +139,11 @@ A host is conformant when the suite passes and its host-feature claims are true.
   an accept/change/defer decision per stop.
 - [naming.md](naming.md) — the registry of every public name, with status and
   alternatives. Names are decisions, not defaults.
+- [../adr/0005-typed-wit.md](../adr/0005-typed-wit.md) — why the live ABI is
+  typed WIT and not a byte frame.
 
 The P0 block gates Phase 1: shared layout, artifact and trust, desktop V1, the
-byte ABI, the core/platform boundary, identity, context delivery, typed payloads,
-text metrics, overflow, props, focus/scroll effects and the naming pass. P1 gates
-the first host and V1; P2 covers packaging, governance, namespaces and release.
+typed WIT ABI, the core/platform boundary, identity, context delivery, typed
+payloads, text metrics, overflow, props, focus/scroll effects and the naming pass.
+P1 gates the first host and V1; P2 covers packaging, governance, namespaces and
+release.

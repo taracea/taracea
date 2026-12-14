@@ -1,21 +1,349 @@
-// The only surface of a Taracea app component.
+// The Taracea app contract, typed.
 //
 // The component world is the contract: the host validates it at instantiation.
-// There is no manifest and no describe call in the UI core. Identity, grants,
-// signatures and routing belong to the embedder, not to this world.
+// There is no manifest, no byte frame and no describe call in the UI core.
+// Identity, grants, signatures and routing belong to the embedder.
 //
-// Everything semantic crosses as a versioned Taracea frame (see wire.md).
-// The export names are still under TN.2 in the naming pass; the shape is one
-// init call and one call per event.
+// `list<u8>` appears only where the payload is intentionally opaque: operation
+// parameters and operation results. Everything else is a WIT record, variant or
+// flag, and `wit-bindgen`/`jco` generate the host and guest bindings.
 
 package taracea:app@1.0.0;
 
-world component {
-    /// Starts an instance and returns the first update: an encoded tree plus
-    /// effects. Called exactly once per instance.
-    export init: func(context: list<u8>) -> result<list<u8>, string>;
+interface types {
+    type node-id = u32;
+    type bytes = list<u8>;
 
-    /// Delivers one normalized event with the current host context and returns
-    /// the next update. The host serializes calls; the app is single-threaded.
-    export dispatch: func(context: list<u8>, event: list<u8>) -> result<list<u8>, string>;
+    record size {
+        width: f32,
+        height: f32,
+    }
+
+    record cell-metrics {
+        width: f32,
+        height: f32,
+    }
+
+    enum platform {
+        tui,
+        web,
+        desktop,
+        headless,
+    }
+
+    enum theme {
+        light,
+        dark,
+        terminal,
+    }
+
+    enum color-profile {
+        mono,
+        ansi16,
+        ansi256,
+        truecolor,
+        srgb,
+    }
+
+    flags capabilities {
+        hover,
+        pointer,
+        images,
+        animation,
+        clipboard,
+        dialogs,
+        native-menus,
+        tray,
+        dnd,
+        deep-links,
+        screen-reader,
+    }
+
+    record context {
+        platform: platform,
+        viewport: size,
+        scale: f32,
+        theme: theme,
+        capabilities: capabilities,
+        color: color-profile,
+        cell: option<cell-metrics>,
+        reduced-motion: bool,
+    }
+
+    enum kind {
+        view,
+        row,
+        column,
+        spacer,
+        text,
+        heading,
+        button,
+        text-input,
+        table,
+        tabs,
+    }
+
+    enum role {
+        none,
+        heading,
+        button,
+        textbox,
+        table,
+        row,
+        columnheader,
+        rowheader,
+        cell,
+        tablist,
+        tab,
+        status,
+    }
+
+    record node-state {
+        checked: option<bool>,
+        expanded: option<bool>,
+        selected: option<bool>,
+    }
+
+    variant basis {
+        auto,
+        units(f32),
+    }
+
+    record edges {
+        top: f32,
+        right: f32,
+        bottom: f32,
+        left: f32,
+    }
+
+    enum align {
+        start,
+        center,
+        end,
+        stretch,
+    }
+
+    enum justify {
+        start,
+        center,
+        end,
+        space-between,
+        space-around,
+    }
+
+    enum overflow {
+        visible,
+        clip,
+        scroll,
+    }
+
+    record props {
+        text: option<string>,
+        value: option<string>,
+        label: option<string>,
+        action: option<u32>,
+        grow: f32,
+        shrink: f32,
+        basis: basis,
+        padding: edges,
+        gap: f32,
+        align: align,
+        justify: justify,
+        wrap: bool,
+        overflow: overflow,
+        min-width: option<f32>,
+        min-height: option<f32>,
+        max-width: option<f32>,
+        max-height: option<f32>,
+        disabled: bool,
+        focusable: bool,
+        autofocus: bool,
+    }
+
+    record node {
+        id: node-id,
+        key: option<u64>,
+        kind: kind,
+        role: role,
+        state: node-state,
+        props: props,
+        children: list<node-id>,
+    }
+
+    record tree {
+        root: node-id,
+        nodes: list<node>,
+    }
+
+    variant key {
+        %char(char),
+        f(u8),
+        enter,
+        escape,
+        tab,
+        backspace,
+        delete,
+        insert,
+        home,
+        end,
+        page-up,
+        page-down,
+        up,
+        down,
+        left,
+        right,
+        space,
+    }
+
+    flags modifiers {
+        ctrl,
+        alt,
+        shift,
+        meta,
+    }
+
+    record key-chord {
+        key: key,
+        modifiers: modifiers,
+    }
+
+    enum pointer-transition {
+        enter,
+        leave,
+        move,
+    }
+
+    record pointer-event {
+        transition: pointer-transition,
+        x: f32,
+        y: f32,
+    }
+
+    enum error-code {
+        denied,
+        not-supported,
+        not-found,
+        invalid,
+        timeout,
+        cancelled,
+        failed,
+    }
+
+    record error-info {
+        code: error-code,
+        message: string,
+    }
+
+    variant outcome {
+        ok(bytes),
+        err(error-info),
+    }
+
+    enum event-kind {
+        press,
+        change,
+        submit,
+        focus,
+        blur,
+        key,
+        pointer,
+        context,
+        %result,
+    }
+
+    variant event-payload {
+        none,
+        text(string),
+        key(key-chord),
+        pointer(pointer-event),
+        %result(outcome),
+    }
+
+    record event {
+        kind: event-kind,
+        node: option<node-id>,
+        key: option<u64>,
+        action: option<u32>,
+        request: option<u32>,
+        payload: event-payload,
+    }
+
+    enum scroll-align {
+        start,
+        center,
+        end,
+        nearest,
+    }
+
+    record call-request {
+        request: u32,
+        op: string,
+        params: bytes,
+    }
+
+    record scroll-request {
+        node: node-id,
+        align: scroll-align,
+    }
+
+    record dialog-text {
+        title: string,
+        message: string,
+    }
+
+    record dialog-open-file {
+        title: string,
+        filters: list<string>,
+    }
+
+    record dialog-save-file {
+        title: string,
+        suggested-name: string,
+    }
+
+    variant dialog-request {
+        confirm(dialog-text),
+        message(dialog-text),
+        open-file(dialog-open-file),
+        save-file(dialog-save-file),
+    }
+
+    record dialog-effect {
+        request: u32,
+        dialog: dialog-request,
+    }
+
+    record schedule-request {
+        request: u32,
+        after-ms: u64,
+    }
+
+    variant effect {
+        call(call-request),
+        focus(node-id),
+        scroll-to(scroll-request),
+        notify(string),
+        clipboard(string),
+        dialog(dialog-effect),
+        schedule(schedule-request),
+    }
+
+    record update {
+        tree: tree,
+        effects: list<effect>,
+    }
+}
+
+world component {
+    use types.{
+        context,
+        event,
+        update,
+    };
+
+    /// Starts an instance and returns the first update.
+    export init: func(context: context) -> result<update, string>;
+
+    /// Delivers one normalized event and returns the next update.
+    export dispatch: func(context: context, event: event) -> result<update, string>;
 }
