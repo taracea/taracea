@@ -150,9 +150,9 @@ fuel-exhausted instance fails closed.
 **Status:** exit criterion met. The broker records a bounded audit trail with the
 outcome code for every call (`docs/design/broker.md`); the browser client times
 out and cancels in-flight calls with explicit `timeout`/`cancelled` results; and
-wasmtime runs with host-configured fuel and memory, poisoning the instance on
-exhaustion or a fatal guest error. Still open inside this phase: epoch-based
-execution timeouts, call-concurrency budgets and the fuzzing pass.
+wasmtime runs with host-configured fuel, memory and an epoch execution deadline,
+poisoning the instance on exhaustion, a timeout or a fatal guest error. Still
+open inside this phase: call-concurrency budgets and the fuzzing pass.
 
 ## Phase 7 — Tooling and packaging
 

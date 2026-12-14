@@ -948,6 +948,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "taracea-slow-guest"
+version = "0.1.0"
+dependencies = [
+ "taracea-abi",
+ "taracea-core",
+]
+
+[[package]]
 name = "taracea-wasm"
 version = "0.1.0"
 dependencies = [
