@@ -14,3 +14,4 @@ path = "src/lib.rs"
 
 [dependencies]
 taracea-core = { workspace = true }
+taracea-layout = { workspace = true }

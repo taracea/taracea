@@ -1,0 +1,1003 @@
+{
+  "abi": "taracea:app/guest@1",
+  "kind": "layout",
+  "value": {
+    "cells": {
+      "cell": {
+        "height": 16.0,
+        "width": 8.0
+      },
+      "rects": [
+        {
+          "height": 38,
+          "width": 100,
+          "x": 0,
+          "y": 0
+        },
+        {
+          "height": 2,
+          "width": 98,
+          "x": 1,
+          "y": 0
+        },
+        {
+          "height": 2,
+          "width": 98,
+          "x": 1,
+          "y": 1
+        },
+        {
+          "height": 1,
+          "width": 98,
+          "x": 1,
+          "y": 3
+        },
+        {
+          "height": 1,
+          "width": 7,
+          "x": 1,
+          "y": 3
+        },
+        {
+          "height": 1,
+          "width": 91,
+          "x": 8,
+          "y": 3
+        },
+        {
+          "height": 2,
+          "width": 98,
+          "x": 1,
+          "y": 4
+        },
+        {
+          "height": 2,
+          "width": 5,
+          "x": 1,
+          "y": 4
+        },
+        {
+          "height": 2,
+          "width": 6,
+          "x": 6,
+          "y": 4
+        },
+        {
+          "height": 4,
+          "width": 98,
+          "x": 1,
+          "y": 5
+        },
+        {
+          "height": 2,
+          "width": 98,
+          "x": 1,
+          "y": 5
+        },
+        {
+          "height": 2,
+          "width": 88,
+          "x": 1,
+          "y": 5
+        },
+        {
+          "height": 2,
+          "width": 10,
+          "x": 89,
+          "y": 5
+        },
+        {
+          "height": 2,
+          "width": 98,
+          "x": 1,
+          "y": 6
+        },
+        {
+          "height": 2,
+          "width": 88,
+          "x": 1,
+          "y": 6
+        },
+        {
+          "height": 2,
+          "width": 10,
+          "x": 89,
+          "y": 6
+        },
+        {
+          "height": 2,
+          "width": 98,
+          "x": 1,
+          "y": 7
+        },
+        {
+          "height": 2,
+          "width": 88,
+          "x": 1,
+          "y": 7
+        },
+        {
+          "height": 2,
+          "width": 10,
+          "x": 89,
+          "y": 7
+        },
+        {
+          "height": 2,
+          "width": 98,
+          "x": 1,
+          "y": 8
+        }
+      ],
+      "text": [
+        {
+          "lines": [
+            {
+              "baseline": 1,
+              "byte_end": 5,
+              "byte_start": 0,
+              "rect": {
+                "height": 2,
+                "width": 5,
+                "x": 1,
+                "y": 0
+              }
+            }
+          ],
+          "node": 1,
+          "overflow": false
+        },
+        {
+          "lines": [
+            {
+              "baseline": 3,
+              "byte_end": 0,
+              "byte_start": 0,
+              "rect": {
+                "height": 2,
+                "width": 0,
+                "x": 1,
+                "y": 1
+              }
+            }
+          ],
+          "node": 2,
+          "overflow": false
+        },
+        {
+          "lines": [
+            {
+              "baseline": 4,
+              "byte_end": 7,
+              "byte_start": 0,
+              "rect": {
+                "height": 1,
+                "width": 7,
+                "x": 1,
+                "y": 3
+              }
+            }
+          ],
+          "node": 4,
+          "overflow": false
+        },
+        {
+          "lines": [
+            {
+              "baseline": 5,
+              "byte_end": 5,
+              "byte_start": 0,
+              "rect": {
+                "height": 2,
+                "width": 5,
+                "x": 1,
+                "y": 4
+              }
+            }
+          ],
+          "node": 7,
+          "overflow": false
+        },
+        {
+          "lines": [
+            {
+              "baseline": 5,
+              "byte_end": 6,
+              "byte_start": 0,
+              "rect": {
+                "height": 2,
+                "width": 6,
+                "x": 6,
+                "y": 4
+              }
+            }
+          ],
+          "node": 8,
+          "overflow": false
+        },
+        {
+          "lines": [
+            {
+              "baseline": 6,
+              "byte_end": 5,
+              "byte_start": 0,
+              "rect": {
+                "height": 2,
+                "width": 5,
+                "x": 1,
+                "y": 5
+              }
+            }
+          ],
+          "node": 11,
+          "overflow": false
+        },
+        {
+          "lines": [
+            {
+              "baseline": 6,
+              "byte_end": 3,
+              "byte_start": 0,
+              "rect": {
+                "height": 2,
+                "width": 3,
+                "x": 89,
+                "y": 5
+              }
+            }
+          ],
+          "node": 12,
+          "overflow": false
+        },
+        {
+          "lines": [
+            {
+              "baseline": 7,
+              "byte_end": 4,
+              "byte_start": 0,
+              "rect": {
+                "height": 2,
+                "width": 4,
+                "x": 1,
+                "y": 6
+              }
+            }
+          ],
+          "node": 14,
+          "overflow": false
+        },
+        {
+          "lines": [
+            {
+              "baseline": 7,
+              "byte_end": 3,
+              "byte_start": 0,
+              "rect": {
+                "height": 2,
+                "width": 3,
+                "x": 89,
+                "y": 6
+              }
+            }
+          ],
+          "node": 15,
+          "overflow": false
+        },
+        {
+          "lines": [
+            {
+              "baseline": 8,
+              "byte_end": 5,
+              "byte_start": 0,
+              "rect": {
+                "height": 2,
+                "width": 5,
+                "x": 1,
+                "y": 7
+              }
+            }
+          ],
+          "node": 17,
+          "overflow": false
+        },
+        {
+          "lines": [
+            {
+              "baseline": 8,
+              "byte_end": 3,
+              "byte_start": 0,
+              "rect": {
+                "height": 2,
+                "width": 3,
+                "x": 89,
+                "y": 7
+              }
+            }
+          ],
+          "node": 18,
+          "overflow": false
+        },
+        {
+          "lines": [
+            {
+              "baseline": 10,
+              "byte_end": 7,
+              "byte_start": 0,
+              "rect": {
+                "height": 2,
+                "width": 7,
+                "x": 1,
+                "y": 8
+              }
+            }
+          ],
+          "node": 19,
+          "overflow": false
+        }
+      ]
+    },
+    "pixels": {
+      "rects": [
+        {
+          "height": 1200,
+          "width": 1600,
+          "x": 0,
+          "y": 0
+        },
+        {
+          "height": 32,
+          "width": 1568,
+          "x": 16,
+          "y": 16
+        },
+        {
+          "height": 32,
+          "width": 1568,
+          "x": 16,
+          "y": 56
+        },
+        {
+          "height": 32,
+          "width": 1568,
+          "x": 16,
+          "y": 96
+        },
+        {
+          "height": 32,
+          "width": 112,
+          "x": 16,
+          "y": 96
+        },
+        {
+          "height": 32,
+          "width": 1448,
+          "x": 136,
+          "y": 96
+        },
+        {
+          "height": 32,
+          "width": 1568,
+          "x": 16,
+          "y": 136
+        },
+        {
+          "height": 32,
+          "width": 80,
+          "x": 16,
+          "y": 136
+        },
+        {
+          "height": 32,
+          "width": 96,
+          "x": 96,
+          "y": 136
+        },
+        {
+          "height": 96,
+          "width": 1568,
+          "x": 16,
+          "y": 176
+        },
+        {
+          "height": 32,
+          "width": 1568,
+          "x": 16,
+          "y": 176
+        },
+        {
+          "height": 32,
+          "width": 1408,
+          "x": 16,
+          "y": 176
+        },
+        {
+          "height": 32,
+          "width": 160,
+          "x": 1424,
+          "y": 176
+        },
+        {
+          "height": 32,
+          "width": 1568,
+          "x": 16,
+          "y": 208
+        },
+        {
+          "height": 32,
+          "width": 1408,
+          "x": 16,
+          "y": 208
+        },
+        {
+          "height": 32,
+          "width": 160,
+          "x": 1424,
+          "y": 208
+        },
+        {
+          "height": 32,
+          "width": 1568,
+          "x": 16,
+          "y": 240
+        },
+        {
+          "height": 32,
+          "width": 1408,
+          "x": 16,
+          "y": 240
+        },
+        {
+          "height": 32,
+          "width": 160,
+          "x": 1424,
+          "y": 240
+        },
+        {
+          "height": 32,
+          "width": 1568,
+          "x": 16,
+          "y": 280
+        }
+      ],
+      "scale": 2.0,
+      "text": [
+        {
+          "lines": [
+            {
+              "baseline": 42,
+              "byte_end": 5,
+              "byte_start": 0,
+              "rect": {
+                "height": 32,
+                "width": 80,
+                "x": 16,
+                "y": 16
+              }
+            }
+          ],
+          "node": 1,
+          "overflow": false
+        },
+        {
+          "lines": [
+            {
+              "baseline": 82,
+              "byte_end": 0,
+              "byte_start": 0,
+              "rect": {
+                "height": 32,
+                "width": 0,
+                "x": 16,
+                "y": 56
+              }
+            }
+          ],
+          "node": 2,
+          "overflow": false
+        },
+        {
+          "lines": [
+            {
+              "baseline": 122,
+              "byte_end": 7,
+              "byte_start": 0,
+              "rect": {
+                "height": 32,
+                "width": 112,
+                "x": 16,
+                "y": 96
+              }
+            }
+          ],
+          "node": 4,
+          "overflow": false
+        },
+        {
+          "lines": [
+            {
+              "baseline": 162,
+              "byte_end": 5,
+              "byte_start": 0,
+              "rect": {
+                "height": 32,
+                "width": 80,
+                "x": 16,
+                "y": 136
+              }
+            }
+          ],
+          "node": 7,
+          "overflow": false
+        },
+        {
+          "lines": [
+            {
+              "baseline": 162,
+              "byte_end": 6,
+              "byte_start": 0,
+              "rect": {
+                "height": 32,
+                "width": 96,
+                "x": 96,
+                "y": 136
+              }
+            }
+          ],
+          "node": 8,
+          "overflow": false
+        },
+        {
+          "lines": [
+            {
+              "baseline": 202,
+              "byte_end": 5,
+              "byte_start": 0,
+              "rect": {
+                "height": 32,
+                "width": 80,
+                "x": 16,
+                "y": 176
+              }
+            }
+          ],
+          "node": 11,
+          "overflow": false
+        },
+        {
+          "lines": [
+            {
+              "baseline": 202,
+              "byte_end": 3,
+              "byte_start": 0,
+              "rect": {
+                "height": 32,
+                "width": 48,
+                "x": 1424,
+                "y": 176
+              }
+            }
+          ],
+          "node": 12,
+          "overflow": false
+        },
+        {
+          "lines": [
+            {
+              "baseline": 234,
+              "byte_end": 4,
+              "byte_start": 0,
+              "rect": {
+                "height": 32,
+                "width": 64,
+                "x": 16,
+                "y": 208
+              }
+            }
+          ],
+          "node": 14,
+          "overflow": false
+        },
+        {
+          "lines": [
+            {
+              "baseline": 234,
+              "byte_end": 3,
+              "byte_start": 0,
+              "rect": {
+                "height": 32,
+                "width": 48,
+                "x": 1424,
+                "y": 208
+              }
+            }
+          ],
+          "node": 15,
+          "overflow": false
+        },
+        {
+          "lines": [
+            {
+              "baseline": 266,
+              "byte_end": 5,
+              "byte_start": 0,
+              "rect": {
+                "height": 32,
+                "width": 80,
+                "x": 16,
+                "y": 240
+              }
+            }
+          ],
+          "node": 17,
+          "overflow": false
+        },
+        {
+          "lines": [
+            {
+              "baseline": 266,
+              "byte_end": 3,
+              "byte_start": 0,
+              "rect": {
+                "height": 32,
+                "width": 48,
+                "x": 1424,
+                "y": 240
+              }
+            }
+          ],
+          "node": 18,
+          "overflow": false
+        },
+        {
+          "lines": [
+            {
+              "baseline": 306,
+              "byte_end": 7,
+              "byte_start": 0,
+              "rect": {
+                "height": 32,
+                "width": 112,
+                "x": 16,
+                "y": 280
+              }
+            }
+          ],
+          "node": 19,
+          "overflow": false
+        }
+      ]
+    },
+    "rects": [
+      {
+        "height": 600.0,
+        "width": 800.0,
+        "x": 0.0,
+        "y": 0.0
+      },
+      {
+        "height": 16.0,
+        "width": 784.0,
+        "x": 8.0,
+        "y": 8.0
+      },
+      {
+        "height": 16.0,
+        "width": 784.0,
+        "x": 8.0,
+        "y": 28.0
+      },
+      {
+        "height": 16.0,
+        "width": 784.0,
+        "x": 8.0,
+        "y": 48.0
+      },
+      {
+        "height": 16.0,
+        "width": 56.0,
+        "x": 8.0,
+        "y": 48.0
+      },
+      {
+        "height": 16.0,
+        "width": 724.0,
+        "x": 68.0,
+        "y": 48.0
+      },
+      {
+        "height": 16.0,
+        "width": 784.0,
+        "x": 8.0,
+        "y": 68.0
+      },
+      {
+        "height": 16.0,
+        "width": 40.0,
+        "x": 8.0,
+        "y": 68.0
+      },
+      {
+        "height": 16.0,
+        "width": 48.0,
+        "x": 48.0,
+        "y": 68.0
+      },
+      {
+        "height": 48.0,
+        "width": 784.0,
+        "x": 8.0,
+        "y": 88.0
+      },
+      {
+        "height": 16.0,
+        "width": 784.0,
+        "x": 8.0,
+        "y": 88.0
+      },
+      {
+        "height": 16.0,
+        "width": 704.0,
+        "x": 8.0,
+        "y": 88.0
+      },
+      {
+        "height": 16.0,
+        "width": 80.0,
+        "x": 712.0,
+        "y": 88.0
+      },
+      {
+        "height": 16.0,
+        "width": 784.0,
+        "x": 8.0,
+        "y": 104.0
+      },
+      {
+        "height": 16.0,
+        "width": 704.0,
+        "x": 8.0,
+        "y": 104.0
+      },
+      {
+        "height": 16.0,
+        "width": 80.0,
+        "x": 712.0,
+        "y": 104.0
+      },
+      {
+        "height": 16.0,
+        "width": 784.0,
+        "x": 8.0,
+        "y": 120.0
+      },
+      {
+        "height": 16.0,
+        "width": 704.0,
+        "x": 8.0,
+        "y": 120.0
+      },
+      {
+        "height": 16.0,
+        "width": 80.0,
+        "x": 712.0,
+        "y": 120.0
+      },
+      {
+        "height": 16.0,
+        "width": 784.0,
+        "x": 8.0,
+        "y": 140.0
+      }
+    ],
+    "text": [
+      {
+        "lines": [
+          {
+            "baseline": 20.8,
+            "byte_end": 5,
+            "byte_start": 0,
+            "rect": {
+              "height": 16.0,
+              "width": 40.0,
+              "x": 8.0,
+              "y": 8.0
+            }
+          }
+        ],
+        "node": 1,
+        "overflow": false
+      },
+      {
+        "lines": [
+          {
+            "baseline": 40.8,
+            "byte_end": 0,
+            "byte_start": 0,
+            "rect": {
+              "height": 16.0,
+              "width": 0.0,
+              "x": 8.0,
+              "y": 28.0
+            }
+          }
+        ],
+        "node": 2,
+        "overflow": false
+      },
+      {
+        "lines": [
+          {
+            "baseline": 60.8,
+            "byte_end": 7,
+            "byte_start": 0,
+            "rect": {
+              "height": 16.0,
+              "width": 56.0,
+              "x": 8.0,
+              "y": 48.0
+            }
+          }
+        ],
+        "node": 4,
+        "overflow": false
+      },
+      {
+        "lines": [
+          {
+            "baseline": 80.8,
+            "byte_end": 5,
+            "byte_start": 0,
+            "rect": {
+              "height": 16.0,
+              "width": 40.0,
+              "x": 8.0,
+              "y": 68.0
+            }
+          }
+        ],
+        "node": 7,
+        "overflow": false
+      },
+      {
+        "lines": [
+          {
+            "baseline": 80.8,
+            "byte_end": 6,
+            "byte_start": 0,
+            "rect": {
+              "height": 16.0,
+              "width": 48.0,
+              "x": 48.0,
+              "y": 68.0
+            }
+          }
+        ],
+        "node": 8,
+        "overflow": false
+      },
+      {
+        "lines": [
+          {
+            "baseline": 100.8,
+            "byte_end": 5,
+            "byte_start": 0,
+            "rect": {
+              "height": 16.0,
+              "width": 40.0,
+              "x": 8.0,
+              "y": 88.0
+            }
+          }
+        ],
+        "node": 11,
+        "overflow": false
+      },
+      {
+        "lines": [
+          {
+            "baseline": 100.8,
+            "byte_end": 3,
+            "byte_start": 0,
+            "rect": {
+              "height": 16.0,
+              "width": 24.0,
+              "x": 712.0,
+              "y": 88.0
+            }
+          }
+        ],
+        "node": 12,
+        "overflow": false
+      },
+      {
+        "lines": [
+          {
+            "baseline": 116.8,
+            "byte_end": 4,
+            "byte_start": 0,
+            "rect": {
+              "height": 16.0,
+              "width": 32.0,
+              "x": 8.0,
+              "y": 104.0
+            }
+          }
+        ],
+        "node": 14,
+        "overflow": false
+      },
+      {
+        "lines": [
+          {
+            "baseline": 116.8,
+            "byte_end": 3,
+            "byte_start": 0,
+            "rect": {
+              "height": 16.0,
+              "width": 24.0,
+              "x": 712.0,
+              "y": 104.0
+            }
+          }
+        ],
+        "node": 15,
+        "overflow": false
+      },
+      {
+        "lines": [
+          {
+            "baseline": 132.8,
+            "byte_end": 5,
+            "byte_start": 0,
+            "rect": {
+              "height": 16.0,
+              "width": 40.0,
+              "x": 8.0,
+              "y": 120.0
+            }
+          }
+        ],
+        "node": 17,
+        "overflow": false
+      },
+      {
+        "lines": [
+          {
+            "baseline": 132.8,
+            "byte_end": 3,
+            "byte_start": 0,
+            "rect": {
+              "height": 16.0,
+              "width": 24.0,
+              "x": 712.0,
+              "y": 120.0
+            }
+          }
+        ],
+        "node": 18,
+        "overflow": false
+      },
+      {
+        "lines": [
+          {
+            "baseline": 152.8,
+            "byte_end": 7,
+            "byte_start": 0,
+            "rect": {
+              "height": 16.0,
+              "width": 56.0,
+              "x": 8.0,
+              "y": 140.0
+            }
+          }
+        ],
+        "node": 19,
+        "overflow": false
+      }
+    ],
+    "viewport": {
+      "height": 600.0,
+      "width": 800.0
+    }
+  }
+}

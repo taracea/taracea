@@ -127,7 +127,7 @@ mod headless_tests {
         let mut app = DemoApp::init(&context);
         let mut host = HeadlessHost::new(context);
 
-        let trace = host.mount(&app).unwrap();
+        let trace = host.mount(&app).unwrap().to_vec();
         assert_eq!(trace.last(), Some(&Command::Paint));
         assert!(trace.iter().any(|command| matches!(
             command,
@@ -136,13 +136,25 @@ mod headless_tests {
                 ..
             }
         )));
+        let bounds = trace
+            .iter()
+            .filter(|command| matches!(command, Command::Bounds { .. }))
+            .count();
+        assert_eq!(bounds, host.tree().unwrap().len());
+        assert!(
+            trace
+                .iter()
+                .any(|command| matches!(command, Command::Text { .. }))
+        );
+        assert!(host.layout().is_some());
 
         let trace = host
             .dispatch(
                 &mut app,
                 Event::activate(NodeId(3)).with_action(ACTION_REFRESH),
             )
-            .unwrap();
+            .unwrap()
+            .to_vec();
         let has_update = trace
             .iter()
             .any(|command| matches!(command, Command::Update { .. }));
@@ -150,5 +162,6 @@ mod headless_tests {
         assert!(has_update);
         assert!(ends_with_paint);
         assert_eq!(host.effects().len(), 1);
+        assert!(host.layout().is_some());
     }
 }

@@ -1,13 +1,16 @@
-//! A deterministic tree host for tests and conformance.
+//! A deterministic host for tests and conformance.
 //!
-//! It consumes the semantic tree, validates every update and emits the logical
-//! create/update/remove/paint sequence. Geometry, focus and scrolling arrive with
-//! the layout and host phases; this host is the Phase 1 subset.
+//! It consumes the semantic tree, validates every update, computes the shared
+//! geometry and emits the logical command sequence: create, update, remove,
+//! bounds, text and paint. Focus and scrolling arrive with the host phases.
 
 use std::collections::HashMap;
 use std::fmt;
 
 use taracea_core::prelude::*;
+use taracea_layout::{
+    Layout, LayoutError, LayoutRequest, MonospaceMetrics, Rect, TextLine, compute,
+};
 
 /// One logical host command.
 #[derive(Clone, PartialEq, Debug)]
@@ -39,17 +42,35 @@ pub enum Command {
         /// Frame-local node id.
         node: u32,
     },
+    /// A node's logical rectangle from the shared engine.
+    Bounds {
+        /// Frame-local node id.
+        node: u32,
+        /// Logical rectangle in viewport units.
+        rect: Rect,
+    },
+    /// A text node's logical line boxes.
+    Text {
+        /// Frame-local node id.
+        node: u32,
+        /// Logical line boxes and byte ranges.
+        lines: Vec<TextLine>,
+        /// A line is wider than the box or the text is taller than it.
+        overflow: bool,
+    },
     /// One committed frame.
     Paint,
 }
 
-/// The first invalid update or effect list.
-#[derive(Clone, PartialEq, Eq, Debug)]
+/// The first invalid update, effect list or layout.
+#[derive(Clone, PartialEq, Debug)]
 pub enum HostError {
     /// The tree failed validation.
     Tree(ValidationError),
     /// The effect list failed validation.
     Effects(ValidationError),
+    /// The shared layout engine rejected the tree or the metrics.
+    Layout(LayoutError),
 }
 
 impl fmt::Display for HostError {
@@ -57,36 +78,60 @@ impl fmt::Display for HostError {
         match self {
             Self::Tree(error) => write!(f, "invalid tree: {error}"),
             Self::Effects(error) => write!(f, "invalid effects: {error}"),
+            Self::Layout(error) => write!(f, "invalid layout: {error}"),
         }
     }
 }
 
 impl std::error::Error for HostError {}
 
-/// A headless host that owns the last tree and trace.
+/// A headless host that owns the last tree, layout and trace.
 #[derive(Clone, Debug)]
 pub struct HeadlessHost {
     context: Context,
     limits: Limits,
+    metrics: MonospaceMetrics,
     tree: Option<Tree>,
+    layout: Option<Layout>,
     effects: Effects,
     trace: Vec<Command>,
 }
 
 impl HeadlessHost {
-    /// Creates a host with the V1 limits.
+    /// Creates a host with the V1 limits and the context's cell metrics.
     #[must_use]
     pub fn new(context: Context) -> Self {
         Self::with_limits(context, Limits::default())
     }
 
-    /// Creates a host with custom limits.
+    /// Creates a host with custom limits and the context's cell metrics.
     #[must_use]
     pub fn with_limits(context: Context, limits: Limits) -> Self {
+        let metrics = context
+            .cell
+            .map_or_else(MonospaceMetrics::default, MonospaceMetrics::new);
+        Self::with_limits_and_metrics(context, limits, metrics)
+    }
+
+    /// Creates a host with explicit shaping metrics.
+    #[must_use]
+    pub fn with_metrics(context: Context, metrics: MonospaceMetrics) -> Self {
+        Self::with_limits_and_metrics(context, Limits::default(), metrics)
+    }
+
+    /// Creates a host with custom limits and shaping metrics.
+    #[must_use]
+    pub fn with_limits_and_metrics(
+        context: Context,
+        limits: Limits,
+        metrics: MonospaceMetrics,
+    ) -> Self {
         Self {
             context,
             limits,
+            metrics,
             tree: None,
+            layout: None,
             effects: Effects::none(),
             trace: Vec::new(),
         }
@@ -98,10 +143,22 @@ impl HeadlessHost {
         &self.context
     }
 
+    /// The shaping metrics used by the shared engine.
+    #[must_use]
+    pub const fn metrics(&self) -> MonospaceMetrics {
+        self.metrics
+    }
+
     /// The last mounted tree.
     #[must_use]
     pub const fn tree(&self) -> Option<&Tree> {
         self.tree.as_ref()
+    }
+
+    /// The geometry of the last mounted tree.
+    #[must_use]
+    pub const fn layout(&self) -> Option<&Layout> {
+        self.layout.as_ref()
     }
 
     /// The effects produced by the last update.
@@ -156,9 +213,31 @@ impl HeadlessHost {
             Some(previous) => diff(previous, &update.tree, &mut trace),
             None => create_all(&update.tree, &mut trace),
         }
+
+        let layout = compute(LayoutRequest {
+            tree: &update.tree,
+            viewport: self.context.viewport,
+            metrics: &self.metrics,
+        })
+        .map_err(HostError::Layout)?;
+
+        for (node, rect) in update.tree.nodes.iter().zip(&layout.rects) {
+            trace.push(Command::Bounds {
+                node: node.id.0,
+                rect: *rect,
+            });
+        }
+        for block in &layout.text {
+            trace.push(Command::Text {
+                node: block.node.0,
+                lines: block.lines.clone(),
+                overflow: block.overflow,
+            });
+        }
         trace.push(Command::Paint);
 
         self.tree = Some(update.tree);
+        self.layout = Some(layout);
         self.effects = update.effects;
         self.trace = trace;
         Ok(&self.trace)
@@ -310,7 +389,7 @@ mod tests {
         let app = Static::init(&context);
         let mut host = HeadlessHost::new(context);
         let trace = host.mount(&app).unwrap();
-        assert_eq!(trace.len(), 4);
+        assert_eq!(trace.len(), 9);
         assert!(matches!(
             trace[0],
             Command::Create {
@@ -329,7 +408,10 @@ mod tests {
                 kind: Kind::Text,
             }
         ));
-        assert_eq!(trace[3], Command::Paint);
+        assert!(matches!(trace[3], Command::Bounds { node: 0, .. }));
+        assert!(matches!(trace[6], Command::Text { node: 1, .. }));
+        assert_eq!(trace[8], Command::Paint);
+        assert!(host.layout().is_some());
     }
 
     #[test]
@@ -368,7 +450,17 @@ mod tests {
                 ..
             }
         ));
-        assert_eq!(trace[1], Command::Paint);
+        assert!(
+            trace
+                .iter()
+                .any(|command| matches!(command, Command::Bounds { .. }))
+        );
+        assert!(
+            trace
+                .iter()
+                .any(|command| matches!(command, Command::Text { .. }))
+        );
+        assert_eq!(trace.last(), Some(&Command::Paint));
     }
 
     #[test]
@@ -403,7 +495,12 @@ mod tests {
         let mut host = HeadlessHost::new(context);
         host.mount(&app).unwrap();
         let trace = host.dispatch(&mut app, Event::activate(NodeId(0))).unwrap();
-        assert_eq!(trace, &[Command::Paint]);
+        assert!(
+            !trace
+                .iter()
+                .any(|command| matches!(command, Command::Create { .. } | Command::Remove { .. }))
+        );
+        assert_eq!(trace.last(), Some(&Command::Paint));
     }
 
     #[test]
@@ -470,7 +567,13 @@ mod diff_tests {
         let mut host = HeadlessHost::new(context);
         host.mount(&app).unwrap();
         let trace = host.dispatch(&mut app, Event::activate(NodeId(0))).unwrap();
-        assert_eq!(trace, &[Command::Remove { node: 2 }, Command::Paint]);
+        assert_eq!(trace[0], Command::Remove { node: 2 });
+        assert_eq!(trace.last(), Some(&Command::Paint));
+        assert!(
+            !trace
+                .iter()
+                .any(|command| matches!(command, Command::Create { .. }))
+        );
     }
 
     struct BadEffects;

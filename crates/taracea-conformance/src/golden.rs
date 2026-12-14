@@ -5,6 +5,7 @@
 
 use serde_json::{Value, json};
 use taracea_core::prelude::*;
+use taracea_layout::{Layout as Geometry, Rect, SnappedLayout, SnappedRect, TextLine};
 
 /// The ABI family carried by every golden envelope.
 pub const ABI: &str = taracea::ABI;
@@ -40,6 +41,86 @@ pub fn tree(value: &Tree) -> Value {
     json!({
         "root": value.root.0,
         "nodes": value.nodes.iter().map(node).collect::<Vec<_>>(),
+    })
+}
+
+/// Projects logical geometry with its pixel and cell snaps.
+#[must_use]
+pub fn layout(
+    logical: &Geometry,
+    pixels: &SnappedLayout,
+    cells: &SnappedLayout,
+    scale: f32,
+    cell: CellMetrics,
+) -> Value {
+    json!({
+        "viewport": {
+            "width": geometry(logical.viewport.width),
+            "height": geometry(logical.viewport.height),
+        },
+        "rects": logical.rects.iter().map(rect).collect::<Vec<_>>(),
+        "text": logical.text.iter().map(|block| json!({
+            "node": block.node.0,
+            "overflow": block.overflow,
+            "lines": block.lines.iter().map(text_line).collect::<Vec<_>>(),
+        })).collect::<Vec<_>>(),
+        "pixels": {
+            "scale": geometry(scale),
+            "rects": pixels.rects.iter().map(snapped_rect).collect::<Vec<_>>(),
+            "text": pixels.text.iter().map(|block| json!({
+                "node": block.node.0,
+                "overflow": block.overflow,
+                "lines": block.lines.iter().map(|line| json!({
+                    "byte_start": line.byte_start,
+                    "byte_end": line.byte_end,
+                    "rect": snapped_rect(&line.rect),
+                    "baseline": line.baseline,
+                })).collect::<Vec<_>>(),
+            })).collect::<Vec<_>>(),
+        },
+        "cells": {
+            "cell": { "width": geometry(cell.width), "height": geometry(cell.height) },
+            "rects": cells.rects.iter().map(snapped_rect).collect::<Vec<_>>(),
+            "text": cells.text.iter().map(|block| json!({
+                "node": block.node.0,
+                "overflow": block.overflow,
+                "lines": block.lines.iter().map(|line| json!({
+                    "byte_start": line.byte_start,
+                    "byte_end": line.byte_end,
+                    "rect": snapped_rect(&line.rect),
+                    "baseline": line.baseline,
+                })).collect::<Vec<_>>(),
+            })).collect::<Vec<_>>(),
+        },
+    })
+}
+
+/// Projects one logical rectangle.
+#[must_use]
+pub fn rect(value: &Rect) -> Value {
+    json!({
+        "x": geometry(value.x),
+        "y": geometry(value.y),
+        "width": geometry(value.width),
+        "height": geometry(value.height),
+    })
+}
+
+fn snapped_rect(value: &SnappedRect) -> Value {
+    json!({
+        "x": value.x,
+        "y": value.y,
+        "width": value.width,
+        "height": value.height,
+    })
+}
+
+fn text_line(value: &TextLine) -> Value {
+    json!({
+        "byte_start": value.byte_start,
+        "byte_end": value.byte_end,
+        "rect": rect(&value.rect),
+        "baseline": geometry(value.baseline),
     })
 }
 
@@ -294,6 +375,12 @@ fn float(value: f32) -> f64 {
     if value == 0.0 { 0.0 } else { f64::from(value) }
 }
 
+/// Golden geometry is rounded to a thousandth of a logical unit so that f32
+/// artifacts do not make a golden depend on the serializer.
+fn geometry(value: f32) -> f64 {
+    (f64::from(value) * 1000.0).round() / 1000.0
+}
+
 fn base64(bytes: &[u8]) -> String {
     const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut output = String::with_capacity(bytes.len().div_ceil(3) * 4);
@@ -390,6 +477,7 @@ mod golden_files {
     use super::*;
     use crate::app::{ACTION_REFRESH, DemoApp};
     use std::path::PathBuf;
+    use taracea_layout::{LayoutRequest, MonospaceMetrics, compute, snap_cells, snap_pixels};
 
     fn context() -> Context {
         Context::new(Platform::Headless, Size::new(800.0, 600.0))
@@ -429,5 +517,26 @@ mod golden_files {
         let event = Event::activate(NodeId(3)).with_action(ACTION_REFRESH);
         let update = app.update_to_tree(event, &context);
         check("demo-refresh.json", &update_envelope(&update));
+    }
+
+    #[test]
+    fn demo_geometry_matches_golden() {
+        let context = context();
+        let app = DemoApp::init(&context);
+        let tree = app.view(&context).build();
+        let cell = CellMetrics::new(8.0, 16.0);
+        let metrics = MonospaceMetrics::new(cell).with_baseline(12.8);
+        let logical = compute(LayoutRequest {
+            tree: &tree,
+            viewport: context.viewport,
+            metrics: &metrics,
+        })
+        .unwrap();
+        let pixels = snap_pixels(&logical, 2.0).unwrap();
+        let cells = snap_cells(&logical, &tree, cell).unwrap();
+        check(
+            "demo-layout.json",
+            &envelope("layout", layout(&logical, &pixels, &cells, 2.0, cell)),
+        );
     }
 }
