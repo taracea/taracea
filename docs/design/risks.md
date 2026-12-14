@@ -17,7 +17,7 @@
 | Layout performance | Dense panels with hundreds of nodes. | A per-frame budget; V1 recomputes the whole tree, and dirty subtrees plus virtualization are later. |
 | Adoption | A framework without users is a hobby. | Dogfood it on the author's systems tools first; publish real apps as proof. |
 | Security | Untrusted apps in a host. | Host features, limits, fuel/epoch, fuzzing the validator, fail closed; platform authority and grants are a V2 profile. |
-| Desktop verification environment | The reference container builds with musl and, by default, has no GTK/WebKit or display server. | Resolved for build and smoke tests: `apk add webkit2gtk-4.1-dev xvfb dbus`, musl dynamic linking (`-C target-feature=-crt-static -L/usr/lib -L/lib`), and `Xvfb` + `dbus-run-session` run a minimal `winit` + `wry` WebView. The full host is still pending implementation. |
+| Desktop verification environment | The reference container builds with musl and, by default, has no GTK/WebKit or display server. | Resolved: `apk add webkit2gtk-4.1-dev xvfb dbus`, musl dynamic linking (`-C target-feature=-crt-static -L/usr/lib -L/lib`), and `Xvfb` + `dbus-run-session` run the GTK desktop shell and its smoke test; the `desktop` CI job installs the same stack on Ubuntu. |
 
 ## Decisions already taken
 

@@ -100,9 +100,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         );
     }
 
-    let app = app
-        .or_else(|| std::env::var("TARACEA_DESKTOP_APP").ok())
-        .unwrap_or_else(|| "target/taracea-files.component.wasm".to_owned());
+    let app = resolve_app(app);
     if !Path::new(&app).is_file() {
         return Err(format!(
             "app component not found at {app}; run scripts/build-web.sh or pass --app"
@@ -144,6 +142,29 @@ fn main() -> Result<(), Box<dyn Error>> {
         println!("desktop smoke: ok");
     }
     Ok(())
+}
+
+/// Finds the app component: `--app`, `TARACEA_DESKTOP_APP`, next to the binary
+/// (a packaged directory), the workspace target directory, or the usual relative
+/// path as a last resort.
+fn resolve_app(explicit: Option<String>) -> String {
+    if let Some(path) = explicit {
+        return path;
+    }
+    if let Ok(path) = std::env::var("TARACEA_DESKTOP_APP") {
+        return path;
+    }
+    let name = "taracea-files.component.wasm";
+    if let Ok(exe) = std::env::current_exe()
+        && let Some(dir) = exe.parent()
+    {
+        for candidate in [dir.join(name), dir.join("..").join(name)] {
+            if candidate.is_file() {
+                return candidate.display().to_string();
+            }
+        }
+    }
+    format!("target/{name}")
 }
 
 fn forward_open(path: &Path) -> std::io::Result<()> {

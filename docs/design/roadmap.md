@@ -130,19 +130,20 @@ that remaining debt is recorded in [web.md](web.md#tech-debt).
 **Exit:** the same app runs on all three hosts from the same artifact; shell
 integration tests pass.
 
-**Status:** the shell, the Linux native chrome and the sandboxed wasmtime runtime
-are done; the tray and the CI job are pending. On Linux `taracea-host-desktop`
-is a GTK window with a native menu bar, folder dialog, drag and drop, `--open`
-deep links and a single-instance control port; on macOS/Windows it is the
-`winit` + `wry` shell. `taracea-files-desktop` serves the same page and broker in
-sandboxed mode: the app component runs in wasmtime with the shared `WebHost`
-state and the broker handles `call`, while the page only renders frames from
-`/api/command`. `scripts/smoke-desktop.sh` boots it under Xvfb and passes when a
-non-empty frame renders; the `desktop_engine` test checks the listing and key
-dispatch against the real component. On the musl toolchain the final binary
-needs dynamic linking (`-C target-feature=-crt-static -L/usr/lib -L/lib`).
-Remaining: tray, the native-link runtime and the dedicated CI job. It reuses the
-web renderer, the shared geometry and the host contracts as-is.
+**Status:** V1 shell done (tray and the native-link runtime deferred). On Linux
+`taracea-host-desktop` is a GTK window with a native menu bar, folder dialog,
+drag and drop, `--open` deep links and a single-instance control port; on
+macOS/Windows it is the `winit` + `wry` shell. `taracea-files-desktop` serves
+the same page and broker in sandboxed mode: the app component runs in wasmtime
+with the shared `WebHost` state and the broker handles `call`, while the page
+only renders frames from `/api/command`. `scripts/smoke-desktop.sh` boots it
+under Xvfb and passes when a non-empty frame renders; the `desktop_engine` test
+checks the listing and key dispatch against the real component; the `desktop` CI
+job installs WebKit/GTK/Xvfb and runs clippy, the engine test, the smoke and
+`scripts/package-desktop.sh`. The same app artifact runs on all three hosts,
+satisfying the phase exit; tray, native-link and native menus on macOS/Windows
+stay additive follow-ups. On the musl toolchain the final binary needs dynamic
+linking (`-C target-feature=-crt-static -L/usr/lib -L/lib`).
 
 ## Phase 6 — Effects hardening and runtime limits
 
