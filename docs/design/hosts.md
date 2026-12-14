@@ -99,12 +99,17 @@ A native GPU host is a later, additive target:
   accessibility tree, and the same `taracea-layout` geometry.
 - It must pass the same primitive and geometry suites before it ships.
 
-**Status:** pending. The desktop host is not implemented yet, and the reference
-container cannot build it: it has no GTK or WebKit (`pkg-config` finds neither
-`webkit2gtk-4.1` nor `gtk+-3.0`) and uses a musl toolchain, so `wry` cannot be
-compiled or verified there. Keep the contracts and the web renderer as the
-starting point; implement and test on a Linux runner with `webkit2gtk-4.1`, or on
-macOS/Windows with the native WebView.
+**Status:** pending implementation; the build and a runtime smoke test are
+verified. The reference container has `webkit2gtk-4.1` 2.48 and `gtk+-3.0` 3.24,
+`wry` 0.53 + `winit` 0.30 compile, and a minimal window runs a WebView, executes
+page JavaScript and round-trips `window.ipc` under `Xvfb` with a
+`dbus-run-session` bus. Two environment notes: on musl the binary needs
+`-C target-feature=-crt-static -L/usr/lib -L/lib`, and the GTK loop must be
+driven from winit's `about_to_wait` (`gtk::main_iteration_do`) with
+`ControlFlow::Poll` or WebKit never loads. The remaining work is the host itself:
+menus, native dialogs, tray, drag and drop, deep links, single instance and the
+wasmtime/native-link modes. Keep the contracts and the web renderer as the
+starting point; macOS/Windows use their native WebView.
 
 ## Headless (`headless`)
 
