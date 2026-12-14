@@ -11,13 +11,15 @@ use crate::theme::Palette;
 use taracea_host_core::focus;
 use taracea_host_core::scroll::{Clip, ScrollView};
 
-/// Paints text and the focus ring for the committed frame.
+/// Paints text, the selection and the focus ring for the committed frame.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn paint(
     screen: &mut Screen,
     tree: &Tree,
     snapped: &SnappedLayout,
     focus: Option<NodeId>,
     caret: Option<usize>,
+    selection: Option<(usize, usize)>,
     scroll: &ScrollView,
     palette: Palette,
 ) {
@@ -35,12 +37,19 @@ pub(crate) fn paint(
         };
         let offset = scroll.offset(node.id);
         let clip = scroll.clip(node.id);
+        let selected = if Some(node.id) == focus {
+            selection
+        } else {
+            None
+        };
         for line in &block.lines {
             paint_line(
                 screen,
                 line,
                 &text,
                 style,
+                selected,
+                palette.selection(),
                 LineContext {
                     node_x: rect.x,
                     node_width: rect.width,
@@ -188,6 +197,8 @@ fn paint_line(
     line: &SnappedTextLine,
     text: &str,
     style: Style,
+    selection: Option<(usize, usize)>,
+    selection_style: Style,
     ctx: LineContext,
 ) {
     let LineContext {
@@ -213,18 +224,39 @@ fn paint_line(
     let slice = text
         .get(line.byte_start as usize..line.byte_end as usize)
         .unwrap_or_default();
-    paint_text(screen, x, y as usize, slice, style, limit - x);
+    paint_text(
+        screen,
+        x,
+        y as usize,
+        slice,
+        line.byte_start as usize,
+        selection,
+        style,
+        selection_style,
+        limit - x,
+    );
 }
 
 /// Paints one line, truncating at the available width with an ellipsis.
-fn paint_text(screen: &mut Screen, x: usize, y: usize, text: &str, style: Style, max_width: usize) {
+#[allow(clippy::too_many_arguments)]
+fn paint_text(
+    screen: &mut Screen,
+    x: usize,
+    y: usize,
+    text: &str,
+    base: usize,
+    selection: Option<(usize, usize)>,
+    style: Style,
+    selection_style: Style,
+    max_width: usize,
+) {
     let limit = x + max_width;
     let mut cursor = x;
     let mut last_base = None;
     let mut truncated = false;
-    let mut chars = text.chars().peekable();
+    let mut chars = text.char_indices().peekable();
 
-    while let Some(&ch) = chars.peek() {
+    while let Some(&(offset, ch)) = chars.peek() {
         if ch == '\n' || ch == '\r' {
             chars.next();
             continue;
@@ -238,6 +270,12 @@ fn paint_text(screen: &mut Screen, x: usize, y: usize, text: &str, style: Style,
             truncated = true;
             break;
         }
+        let absolute = base + offset;
+        let style = if selection.is_some_and(|(start, end)| absolute >= start && absolute < end) {
+            selection_style
+        } else {
+            style
+        };
         screen.put_styled(cursor, y, ch, style);
         last_base = Some(cursor);
         cursor += width;
@@ -260,28 +298,68 @@ mod tests {
     #[test]
     fn text_truncates_with_an_ellipsis() {
         let mut screen = Screen::new(8, 1);
-        paint_text(&mut screen, 0, 0, "abcdefghij", Style::NONE, 5);
+        paint_text(
+            &mut screen,
+            0,
+            0,
+            "abcdefghij",
+            0,
+            None,
+            Style::NONE,
+            Style::NONE,
+            5,
+        );
         assert_eq!(screen.text(), "abcd…   ");
     }
 
     #[test]
     fn an_exact_fit_has_no_ellipsis() {
         let mut screen = Screen::new(8, 1);
-        paint_text(&mut screen, 0, 0, "abcde", Style::NONE, 5);
+        paint_text(
+            &mut screen,
+            0,
+            0,
+            "abcde",
+            0,
+            None,
+            Style::NONE,
+            Style::NONE,
+            5,
+        );
         assert_eq!(screen.text(), "abcde   ");
     }
 
     #[test]
     fn a_wide_glyph_that_does_not_fit_becomes_an_ellipsis() {
         let mut screen = Screen::new(8, 1);
-        paint_text(&mut screen, 0, 0, "a日本", Style::NONE, 2);
+        paint_text(
+            &mut screen,
+            0,
+            0,
+            "a日本",
+            0,
+            None,
+            Style::NONE,
+            Style::NONE,
+            2,
+        );
         assert_eq!(screen.text(), "a…      ");
     }
 
     #[test]
     fn hard_breaks_are_skipped_inside_a_line() {
         let mut screen = Screen::new(8, 1);
-        paint_text(&mut screen, 0, 0, "a\nb", Style::NONE, 4);
+        paint_text(
+            &mut screen,
+            0,
+            0,
+            "a\nb",
+            0,
+            None,
+            Style::NONE,
+            Style::NONE,
+            4,
+        );
         assert_eq!(screen.text(), "ab      ");
     }
 }

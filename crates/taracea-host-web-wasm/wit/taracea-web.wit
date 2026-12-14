@@ -60,6 +60,14 @@ interface host {
         height: u32,
     }
 
+    record selection {
+        node: node-id,
+        start: u32,
+        end: u32,
+        text: string,
+        rects: list<rect>,
+    }
+
     record palette {
         surface: string,
         surface-raised: string,
@@ -82,6 +90,7 @@ interface host {
         focus: option<node-id>,
         hover: option<node-id>,
         caret: option<caret>,
+        selection: option<selection>,
         nodes: list<node>,
     }
 

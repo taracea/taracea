@@ -180,6 +180,16 @@ The host side is `WebHost::composition_start/update/end`, exposed through
 by `日本` leaves `日本`. There is still no selection or multi-line edit model;
 both wait for the selection slice.
 
+## Selection and clipboard
+
+The host owns text selection: `Shift`+arrows/`Home`/`End`, `Ctrl+A`, `Ctrl+C` and
+`Escape` are handled in `WebHost::key`. The frame carries
+`selection { node, start, end, text, rects }`; the renderer draws the
+host-provided rectangles under the text, so JavaScript never measures or infers
+the selection. `Ctrl+C` is consumed by the host; the client writes
+`frame.selection.text` with `navigator.clipboard.writeText` and treats a denied
+permission as an embedder concern. Cut and paste land in the next slice.
+
 ## Text metrics
 
 The host owns layout, but only the browser can shape text. At boot the client
@@ -318,8 +328,7 @@ interfaces and `validate` checks the binary. The generated `.d.ts` files in
 
 ## Not in this slice
 
-- selection, clipboard and dialogs;
-- async call timeouts, cancellation and concurrent-call budgets;
+- dialogs;
 - component composition of app + host into one artifact (the current build wires
   the two components in JavaScript to keep the app artifact unchanged).
 

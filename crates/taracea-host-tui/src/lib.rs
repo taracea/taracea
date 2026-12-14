@@ -113,6 +113,7 @@ pub struct TuiHost {
     effect_queue: Vec<Effect>,
     capture_effects: bool,
     resolved_theme: Option<(Theme, ColorProfile)>,
+    clipboard: Option<String>,
     frame: u64,
 }
 
@@ -121,6 +122,35 @@ struct EditState {
     anchor: FocusAnchor,
     text: String,
     caret: usize,
+    selection_anchor: usize,
+}
+
+impl EditState {
+    /// The selected byte range, when the anchor and the caret differ.
+    fn selection(&self) -> Option<(usize, usize)> {
+        if self.selection_anchor == self.caret {
+            None
+        } else {
+            Some((
+                self.selection_anchor.min(self.caret),
+                self.selection_anchor.max(self.caret),
+            ))
+        }
+    }
+
+    fn selected_text(&self) -> Option<&str> {
+        self.selection().map(|(start, end)| &self.text[start..end])
+    }
+
+    fn delete_selection(&mut self) -> bool {
+        let Some((start, end)) = self.selection() else {
+            return false;
+        };
+        self.text.replace_range(start..end, "");
+        self.caret = start;
+        self.selection_anchor = start;
+        true
+    }
 }
 
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -199,6 +229,7 @@ impl TuiHost {
             effect_queue: Vec::new(),
             capture_effects: false,
             resolved_theme: None,
+            clipboard: None,
             frame: 0,
         })
     }
@@ -272,10 +303,26 @@ impl TuiHost {
         self.focus
     }
 
+    /// The selected byte range in the focused textbox, when any.
+    #[must_use]
+    pub fn selection(&self) -> Option<(usize, usize)> {
+        self.edit.as_ref().and_then(EditState::selection)
+    }
+
     /// Focus events produced by the host and not yet delivered to an app.
     #[must_use]
     pub fn take_events(&mut self) -> Vec<Event> {
         std::mem::take(&mut self.events)
+    }
+
+    /// Text the host copied to the clipboard and the backend has not written
+    /// yet.
+    ///
+    /// The terminal backend drains this and emits OSC 52; the host keeps no
+    /// platform dependency.
+    #[must_use]
+    pub fn take_clipboard(&mut self) -> Option<String> {
+        self.clipboard.take()
     }
 
     /// Mounts the first tree and applies autofocus.
@@ -362,6 +409,13 @@ impl TuiHost {
     }
 
     fn queue_effects(&mut self, effects: &Effects) {
+        if self.context.host_features.clipboard {
+            for effect in effects.as_slice() {
+                if let Effect::Clipboard(text) = effect {
+                    self.clipboard = Some(text.clone());
+                }
+            }
+        }
         if self.capture_effects {
             self.effect_queue.extend(effects.as_slice().iter().cloned());
         }
@@ -431,6 +485,25 @@ impl TuiHost {
         }
 
         if kind == Kind::TextBox
+            && chord.modifiers.ctrl
+            && !chord.modifiers.alt
+            && !chord.modifiers.meta
+        {
+            match chord.code {
+                KeyCode::Char('a') => {
+                    self.select_all();
+                    self.repaint(false, &[]);
+                    return Vec::new();
+                }
+                KeyCode::Char('c') => {
+                    self.copy_selection();
+                    return Vec::new();
+                }
+                _ => {}
+            }
+        }
+
+        if kind == Kind::TextBox
             && !chord.modifiers.ctrl
             && !chord.modifiers.alt
             && !chord.modifiers.meta
@@ -497,55 +570,90 @@ impl TuiHost {
         let Some(edit) = self.edit.as_mut() else {
             return EditKey::Ignored;
         };
-        if chord.modifiers.shift && !matches!(chord.code, KeyCode::Char(_) | KeyCode::Space) {
-            return EditKey::Ignored;
-        }
+        let extend = chord.modifiers.shift;
         match chord.code {
             KeyCode::Char(ch) if !ch.is_control() => {
+                edit.delete_selection();
                 edit.text.insert(edit.caret, ch);
                 edit.caret += ch.len_utf8();
+                edit.selection_anchor = edit.caret;
                 EditKey::Change(edit.text.clone())
             }
             KeyCode::Space => {
+                edit.delete_selection();
                 edit.text.insert(edit.caret, ' ');
                 edit.caret += 1;
+                edit.selection_anchor = edit.caret;
                 EditKey::Change(edit.text.clone())
             }
             KeyCode::Backspace => {
-                if edit.caret == 0 {
-                    return EditKey::Consumed;
+                if !edit.delete_selection() {
+                    if edit.caret == 0 {
+                        return EditKey::Consumed;
+                    }
+                    let previous = previous_boundary(&edit.text, edit.caret);
+                    edit.text.replace_range(previous..edit.caret, "");
+                    edit.caret = previous;
                 }
-                let previous = previous_boundary(&edit.text, edit.caret);
-                edit.text.replace_range(previous..edit.caret, "");
-                edit.caret = previous;
+                edit.selection_anchor = edit.caret;
                 EditKey::Change(edit.text.clone())
             }
             KeyCode::Delete => {
-                if edit.caret >= edit.text.len() {
-                    return EditKey::Consumed;
+                if !edit.delete_selection() {
+                    if edit.caret >= edit.text.len() {
+                        return EditKey::Consumed;
+                    }
+                    let next = next_boundary(&edit.text, edit.caret);
+                    edit.text.replace_range(edit.caret..next, "");
                 }
-                let next = next_boundary(&edit.text, edit.caret);
-                edit.text.replace_range(edit.caret..next, "");
+                edit.selection_anchor = edit.caret;
                 EditKey::Change(edit.text.clone())
             }
             KeyCode::Left => {
-                edit.caret = previous_boundary(&edit.text, edit.caret);
+                let to = previous_boundary(&edit.text, edit.caret);
+                move_caret(edit, to, extend);
                 EditKey::Consumed
             }
             KeyCode::Right => {
-                edit.caret = next_boundary(&edit.text, edit.caret);
+                let to = next_boundary(&edit.text, edit.caret);
+                move_caret(edit, to, extend);
                 EditKey::Consumed
             }
             KeyCode::Home => {
-                edit.caret = 0;
+                move_caret(edit, 0, extend);
                 EditKey::Consumed
             }
             KeyCode::End => {
-                edit.caret = edit.text.len();
+                move_caret(edit, edit.text.len(), extend);
+                EditKey::Consumed
+            }
+            KeyCode::Escape => {
+                edit.selection_anchor = edit.caret;
                 EditKey::Consumed
             }
             KeyCode::Enter => EditKey::Submit(edit.text.clone()),
             _ => EditKey::Ignored,
+        }
+    }
+
+    fn select_all(&mut self) {
+        if let Some(edit) = self.edit.as_mut() {
+            edit.selection_anchor = 0;
+            edit.caret = edit.text.len();
+        }
+    }
+
+    fn copy_selection(&mut self) {
+        if !self.context.host_features.clipboard {
+            return;
+        }
+        let text = self
+            .edit
+            .as_ref()
+            .and_then(EditState::selected_text)
+            .map(str::to_owned);
+        if let Some(text) = text {
+            self.clipboard = Some(text);
         }
     }
 
@@ -957,6 +1065,7 @@ impl TuiHost {
                 snapped,
                 next_focus,
                 self.edit.as_ref().map(|edit| edit.caret),
+                self.edit.as_ref().and_then(EditState::selection),
                 &view,
                 self.palette,
             );
@@ -1030,6 +1139,7 @@ impl TuiHost {
             &snapped,
             next_focus,
             self.edit.as_ref().map(|edit| edit.caret),
+            self.edit.as_ref().and_then(EditState::selection),
             &view,
             self.palette,
         );
@@ -1117,6 +1227,7 @@ impl TuiHost {
             snapped,
             self.focus,
             self.edit.as_ref().map(|edit| edit.caret),
+            self.edit.as_ref().and_then(EditState::selection),
             &view,
             self.palette,
         );
@@ -1310,14 +1421,23 @@ fn edit_for(tree: &Tree, focus: Option<NodeId>, previous: Option<&EditState>) ->
         return Some(EditState {
             anchor,
             caret: clamp_caret(&value, previous.caret),
+            selection_anchor: clamp_caret(&value, previous.selection_anchor),
             text: value,
         });
     }
     Some(EditState {
         anchor,
         caret: value.len(),
+        selection_anchor: value.len(),
         text: value,
     })
+}
+
+fn move_caret(edit: &mut EditState, to: usize, extend: bool) {
+    edit.caret = to;
+    if !extend {
+        edit.selection_anchor = to;
+    }
 }
 
 fn clamp_caret(text: &str, caret: usize) -> usize {
@@ -2172,6 +2292,82 @@ mod tests {
         host.dispatch_key(&mut app, KeyChord::new(KeyCode::Enter))
             .unwrap();
         assert_eq!(app.submits, vec!["a C".to_owned()]);
+    }
+
+    #[test]
+    fn selection_extends_copies_and_ist_replaced_by_typing() {
+        struct FieldApp {
+            value: String,
+        }
+
+        impl App for FieldApp {
+            fn init(_context: &Context) -> Self {
+                Self {
+                    value: "hello".to_owned(),
+                }
+            }
+
+            fn view(&self, _context: &Context) -> Element {
+                Element::new(Kind::Column).child(
+                    Element::new(Kind::TextBox)
+                        .key(1)
+                        .value(self.value.clone())
+                        .action(9),
+                )
+            }
+
+            fn update(&mut self, event: Event, _context: &Context) -> Effects {
+                if event.kind == EventKind::Change
+                    && let EventPayload::Text(text) = event.payload
+                {
+                    self.value = text;
+                }
+                Effects::none()
+            }
+        }
+
+        let mut context = context(20, 4);
+        context.host_features.clipboard = true;
+        let mut app = FieldApp::init(&context);
+        let mut host = TuiHost::new(context).unwrap();
+        host.mount(&mut app).unwrap();
+        host.focus_node(NodeId(1));
+
+        let shift = Modifiers {
+            shift: true,
+            ..Modifiers::NONE
+        };
+        host.dispatch_key(&mut app, KeyChord::new(KeyCode::Home))
+            .unwrap();
+        for _ in 0..2 {
+            host.dispatch_key(
+                &mut app,
+                KeyChord::new(KeyCode::Right).with_modifiers(shift),
+            )
+            .unwrap();
+        }
+        assert_eq!(host.selection(), Some((0, 2)));
+
+        let ctrl_c = KeyChord::new(KeyCode::Char('c')).with_modifiers(Modifiers {
+            ctrl: true,
+            ..Modifiers::NONE
+        });
+        host.dispatch_key(&mut app, ctrl_c).unwrap();
+        assert_eq!(host.take_clipboard().as_deref(), Some("he"));
+
+        host.dispatch_key(&mut app, KeyChord::new(KeyCode::Char('x')))
+            .unwrap();
+        assert_eq!(app.value, "xllo", "typing replaces the selection");
+        assert_eq!(host.selection(), None);
+
+        let ctrl_a = KeyChord::new(KeyCode::Char('a')).with_modifiers(Modifiers {
+            ctrl: true,
+            ..Modifiers::NONE
+        });
+        host.dispatch_key(&mut app, ctrl_a).unwrap();
+        assert_eq!(host.selection(), Some((0, 4)));
+        host.dispatch_key(&mut app, ctrl_c).unwrap();
+        assert_eq!(host.take_clipboard().as_deref(), Some("xllo"));
     }
 
     #[test]

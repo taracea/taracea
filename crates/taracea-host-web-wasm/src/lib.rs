@@ -268,6 +268,22 @@ fn frame(host: &WebHost) -> web::Frame {
             y: caret.y,
             height: caret.height as u32,
         }),
+        selection: state.selection.map(|selection| web::Selection {
+            node: selection.node,
+            start: selection.start,
+            end: selection.end,
+            text: selection.text,
+            rects: selection
+                .rects
+                .into_iter()
+                .map(|rect| web::Rect {
+                    x: rect.x,
+                    y: rect.y,
+                    width: rect.width as u32,
+                    height: rect.height as u32,
+                })
+                .collect(),
+        }),
         nodes: state
             .nodes
             .into_iter()

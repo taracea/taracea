@@ -114,6 +114,18 @@ function render(next) {
   document.title = `Taracea · ${next.theme} · ${next.nodes.length} nodes`;
   stage.replaceChildren();
 
+  // The selection is host geometry, so the renderer only draws the rectangles
+  // the frame provides. They go first so text stays on top.
+  for (const rect of next.selection?.rects ?? []) {
+    const overlay = document.createElement("div");
+    overlay.className = "selection";
+    overlay.style.left = `${rect.x}px`;
+    overlay.style.top = `${rect.y}px`;
+    overlay.style.width = `${rect.width}px`;
+    overlay.style.height = `${rect.height}px`;
+    stage.appendChild(overlay);
+  }
+
   const byId = new Map();
   const elements = new Map();
   for (const node of next.nodes) {
@@ -416,8 +428,17 @@ window.addEventListener("keydown", (event) => {
   const input = mapKey(event);
   if (!input) return;
   event.preventDefault();
+  const copy = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "c";
   enqueue(async () => {
-    render(await command("key", input));
+    const frame = await command("key", input);
+    render(frame);
+    if (copy && frame?.selection?.text) {
+      try {
+        await navigator.clipboard.writeText(frame.selection.text);
+      } catch (error) {
+        console.warn("taracea: clipboard write failed", error);
+      }
+    }
   });
 });
 

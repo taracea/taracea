@@ -242,6 +242,29 @@ test("line widths come from the rendered font", async ({ page }) => {
   expect(Math.abs(line.measured - line.width)).toBeLessThanOrEqual(2);
 });
 
+test("a text selection is copied to the clipboard", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await ready(page);
+
+  // The filter textbox is the first focusable widget.
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("hello");
+  await page.keyboard.press("Home");
+  await page.keyboard.press("Shift+ArrowRight");
+  await page.keyboard.press("Shift+ArrowRight");
+  await expect(page.locator("#stage .selection").first()).toBeVisible();
+
+  await page.keyboard.press("Control+c");
+  await page.waitForFunction(
+    async () => (await navigator.clipboard.readText()) === "he",
+  );
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("he");
+  await expectMirror(page);
+});
+
 test("the accessible snapshot stays stable", async ({ page }) => {
   await ready(page);
   await expect(page.locator("#stage")).toMatchAriaSnapshot();
