@@ -49,8 +49,8 @@ document uses it; it is final when this registry says so.
 | World | `component` | `app`, `guest`, `ui` | accepted 2026-12-14 | full name `taracea:app/component@1` |
 | ABI identifier | `taracea:app/component@1` | `taracea:app@1` | accepted 2026-12-14 | the component world is authoritative; the Rust `ABI` constant is diagnostic |
 | Export 1 | ~~`describe`~~ | — | rejected by T3.0 | removed with the manifest |
-| Export 1 | `init` | `start`, `create`, `open` | open | returns the first update |
-| Export 2 | `event` | `update`, `dispatch`, `send` | open | takes context + event, returns update |
+| Export 1 | `init` | `start`, `create`, `open` | accepted 2026-12-14 | returns the first update |
+| Export 2 | `dispatch` | `event`, `update`, `handle` | accepted 2026-12-14 | takes context + event, returns update |
 | WIT file | `taracea-ui.wit` | `app.wit`, `taracea.wit` | open | repository filename, not wire |
 | Artifact | `app.wasm` | `<name>.wasm`, `taracea-app.wasm`, `component.wasm` | open | build output name |
 | Source dir | `app/` | `ui/`, `src/` | open | project layout |

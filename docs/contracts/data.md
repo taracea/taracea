@@ -20,8 +20,8 @@ document; the codec in `taracea-abi` mirrors both.
 
 ## Context
 
-The host passes the current context to `init` and to every `event` call. The app
-MUST NOT cache it across calls.
+The host passes the current context to `init` and to every `dispatch` call. The
+app MUST NOT cache it across calls.
 
 ```rust
 pub struct Context {

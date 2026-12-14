@@ -20,8 +20,8 @@ ui/
 ```
 
 The host validates the component world, then calls `init(context)` for the first
-tree and `event(context, event)` for every normalized input. Each call returns a
-`tree` plus `effects`. There is no manifest in the UI core: identity, grants and
+tree and `dispatch(context, event)` for every normalized input. Each call returns
+a `tree` plus `effects`. There is no manifest in the UI core: identity, grants and
 signatures belong to the embedder.
 
 Two runtime modes share the contract:

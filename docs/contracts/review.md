@@ -90,7 +90,7 @@ are not. The `view` conflict — the app method `App::view()` vs the container k
 | TN.1 | ABI package | `taracea:app@1` | Is `app` the right package, or should it be `ui`/`runtime`? | OI-55, OI-56 | C · 2026-12-14: package `taracea:app@1` |
 | TN.1b | ABI world | `component` | If the package is `app`, is the world `app`, `guest`, `component` or `ui`? | OI-55, OI-57 | C · 2026-12-14: world `component` |
 | TN.1c | ABI identifier | `taracea:app/component@1` | Is the component world the canonical identifier, or a manifest string? | OI-55, OI-57 | A · 2026-12-14: component type authoritative |
-| TN.2 | Exports | `init`, `event` | Are these the two verbs, or `start`/`dispatch`? | OI-55 | A / C / D |
+| TN.2 | Exports | `init`, `dispatch` | Are these the two verbs, or `start`/`handle`? | OI-55 | A · 2026-12-14: `init`/`dispatch` |
 | TN.3 | Artifact and files | `app.wasm`, `app/`, `taracea-ui.wit` | Do the build artifact and source layout have the right names? | OI-55 | A / C / D |
 | TN.4 | Core types | `App`, `Context`, `Manifest`, `Update`, `Tree`, `Node`, `Props`, `Kind`, `Role`, `Element` | Is the `view` method vs `view` kind conflict fixed, and are the types named for what they are? | OI-55 | A / C / D |
 | TN.5 | Events and effects | `press`, `change`, `submit`, `key`, `context`, `result`; `call`, `focus`, `scroll_to`, `notify`, `clipboard`, `dialog`, `schedule` | Do the verbs describe the semantic action, not the platform? | OI-55 | A / C / D |
@@ -112,9 +112,9 @@ every host and every app changes.
 | --- | --- | --- | --- | --- | --- |
 | T3.0 | Core vs platform | UI core: world validation, tree, events, effects, limits. Embedder: identity, grants, signatures, routing. | Is the manifest/describe/grants/signatures part of Taracea or the embedder? | OI-58 | A · 2026-12-14: core minimum; platform V2 |
 | T3.1 | Artifact | A component world `taracea:app/component@1`; `app.wasm` built by the tool. | Is a component the artifact, or do you want a plain wasm module fallback? | OI-44 | A · 2026-12-14 · names → TN.1–TN.3 |
-| T3.2 | WIT surface | `init(context)`, `event(context, event)`; all payloads are `list<u8>`. | Are two calls enough for the UI contract? | OI-55 | A / C / D |
+| T3.2 | WIT surface | `init(context)`, `dispatch(context, event)`; all payloads are `list<u8>`. | Are two calls enough for the UI contract? | OI-55 | A / C / D |
 | T3.3 | Bytes vs typed WIT | Versioned bytes behind a minimal WIT shim; one contract for wasm and native link. | Accept the manual codec for one contract, or prefer typed WIT and generated bindings? | OI-04 | A / C / D |
-| T3.4 | Lifecycle | Validate component world → instantiate → init → event…; one call at a time. | Is a single app instance per screen enough, or do you need concurrent instances per host? | OI-45 | A / C / D |
+| T3.4 | Lifecycle | Validate component world → instantiate → init → dispatch…; one call at a time. | Is a single app instance per screen enough, or do you need concurrent instances per host? | OI-45 | A / C / D |
 | T3.5 | Trust modes | Sandboxed wasm and embedded native link; same validation and effect broker. | Does embedded mode need the byte codec, or is the Rust trait enough if it validates identically? | OI-02 | A / C / D |
 | T3.6 | Errors | `err`, trap, fuel, memory and timeout are fatal; effect failures are results. | Is unloading on the first app error too strict, or the right fail-closed policy? | OI-45 | A / C / D |
 | T3.7 | Determinism and ownership | No clock, RNG or I/O; no retained input buffers; no re-entry. | Is byte-identical replay a requirement for V1, or only for the conformance kit? | OI-40 | A / C / D |

@@ -73,13 +73,13 @@ and [wire.md](wire.md). If they do not, the code is wrong.
 The first design summary left several details open. This set of contracts
 resolves them as follows; each item is a proposal for review.
 
-1. **Core minimum.** The UI core has `init` and `event`, no `describe`, no
+1. **Core minimum.** The UI core has `init` and `dispatch`, no `describe`, no
    manifest and no grants. The component world is the contract; identity,
    installation, grants, signatures and routing belong to the embedder. Platform
    authority is a V2 profile, outside `taracea:app/component@1`.
-2. **Context on every call.** `init` and `event` both receive the current
+2. **Context on every call.** `init` and `dispatch` both receive the current
    `Context`. A single `context` event replaces the standalone `resize` event;
-   the app reads viewport, scale, theme and capabilities from the argument.
+   the app reads viewport, scale, theme and host features from the argument.
 3. **Node keys and action ids.** `Node.key` is a stable identity for host state
    (focus, scroll, selection); `Props.action` is the app-defined intent echoed
    by `press`, `change` and `submit`. Frame-local `NodeId`s are for geometry and

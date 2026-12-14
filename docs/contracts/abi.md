@@ -22,12 +22,12 @@ call per event — while the export names are still under TN.2 in the naming pas
 
 ```wit
 export init: func(context: list<u8>) -> result<list<u8>, string>;
-export event: func(context: list<u8>, event: list<u8>) -> result<list<u8>, string>;
+export dispatch: func(context: list<u8>, event: list<u8>) -> result<list<u8>, string>;
 ```
 
 - `init` returns the first encoded `Update` (`tree`, `effects`). It is called
   exactly once per instance.
-- `event` receives the current [`Context`](data.md#context) and one encoded
+- `dispatch` receives the current [`Context`](data.md#context) and one encoded
   [`Event`](data.md#events), and returns the next `Update`.
 
 The bodies are bytes, not WIT records. [wire.md](wire.md) is normative for their
@@ -65,15 +65,15 @@ load artifact
   → validate the component world and version
   → instantiate
   → init(context) → mount tree, execute effects
-  → event(context, event) → patch tree, execute effects
+  → dispatch(context, event) → patch tree, execute effects
   → … until the host closes the app, or a fatal error unloads it
 ```
 
 Rules:
 
-- The host MUST NOT call `event` before `init`.
-- The host MUST call at most one of `init` or `event` at a time per instance. An
-  app instance is single-threaded; concurrency is one instance per task.
+- The host MUST NOT call `dispatch` before `init`.
+- The host MUST call at most one of `init` or `dispatch` at a time per instance.
+  An app instance is single-threaded; concurrency is one instance per task.
 - The host MUST validate the component world `taracea:app/component@1` before
   `init`. A different world, a different major or a malformed component is fatal.
 - The host MUST mount a tree only after validating it completely. A tree that
@@ -81,7 +81,7 @@ Rules:
 - The host MAY drop an instance at any time. App state is not durable; durable
   state lives behind operations.
 - Calls MUST NOT re-enter the host. The app returns effects; it never calls back
-  into the host during `init` or `event`.
+  into the host during `init` or `dispatch`.
 
 ## Trust modes
 
@@ -137,8 +137,8 @@ result; an app execution timeout is fatal.
 
 ## Determinism and purity
 
-For the same state, context and event, `init` and `event` MUST be deterministic
-and MUST return byte-identical updates.
+For the same state, context and event, `init` and `dispatch` MUST be
+deterministic and MUST return byte-identical updates.
 
 The app MUST NOT:
 
@@ -207,7 +207,7 @@ pub trait App: Sized {
 ```
 
 The method names are under TN.4/TN.5 in the naming pass; the split is fixed. The
-`taracea` facade generates the component exports from this trait: the `event`
+`taracea` facade generates the component exports from this trait: the `dispatch`
 export calls `update`, then `view`, and encodes the `Update`. A native host MAY
 call the trait directly; if it does, it is still responsible for:
 
@@ -222,7 +222,7 @@ The trait is an ergonomic face, not a weaker contract.
 
 - [ ] The component world is `taracea:app/component@1`; a different world or
       major is rejected before `init`.
-- [ ] `init` is called exactly once; `event` before `init` is a host bug.
+- [ ] `init` is called exactly once; `dispatch` before `init` is a host bug.
 - [ ] The same scripted sequence produces byte-identical updates twice.
 - [ ] Every frame is rejected before decode when it exceeds the frame limit.
 - [ ] An unknown wire version is rejected.

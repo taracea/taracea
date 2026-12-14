@@ -164,7 +164,7 @@ release) or native toolkit wrappers (three widget sets, three behaviors).
 **Question.** Is the live ABI a typed WIT world or a versioned byte frame behind a
 minimal WIT shim?
 
-**Proposal.** Bytes. WIT exposes `init` and `event` with `list<u8>`;
+**Proposal.** Bytes. WIT exposes `init` and `dispatch` with `list<u8>`;
 [data.md](data.md) and [wire.md](wire.md) define the contents. One contract serves
 wasm and native link, and the decoder is the limit boundary and the fuzz target.
 
@@ -201,7 +201,7 @@ scaffold builder.
 
 **Question.** How does the app see viewport, theme, scale and capabilities?
 
-**Proposal.** `init(context)` and `event(context, event)`; a `context` event is
+**Proposal.** `init(context)` and `dispatch(context, event)`; a `context` event is
 emitted when any field changes. `resize` is not a separate event. See
 [data.md](data.md#context).
 
@@ -317,7 +317,7 @@ registry; the tour reviews it in TN.1–TN.9. The component form is accepted
 (T3.1), the package is `taracea:app@1` and the world is `component` (TN.1/TN.1b,
 2026-12-14). The ABI identifier is the component world
 `taracea:app/component@1`; `describe` and the manifest are removed by T3.0.
-`init`/`event`, `app.wasm`, the `view` kind and the event/effect names are still
+`init`/`dispatch`, `app.wasm`, the `view` kind and the event/effect names are still
 open.
 
 **Why it matters.** Names that cross the ABI are expensive to rename; names that

@@ -25,7 +25,7 @@ expensive to reverse.
 
 The smallest end-to-end slice: a tree crosses a boundary and is validated.
 
-- WIT world `taracea:app/component@1`: `init` and `event`.
+- WIT world `taracea:app/component@1`: `init` and `dispatch`.
 - `taracea-core`: tree, keys and actions, roles, state, events, effects, `App`.
 - `taracea-abi`: versioned wire codec, limits, decoder fuzzing.
 - `taracea-spec`: scripted app, golden trees and effects, no TTY.
