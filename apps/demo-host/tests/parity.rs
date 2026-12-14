@@ -18,6 +18,7 @@ use taracea_conformance::files::{FILES_FILTER, FILES_OPEN, FILES_REFRESH, FILES_
 use taracea_conformance::{FilesApp, semantic};
 use taracea_core::prelude::*;
 use taracea_demo_host::FilesBroker;
+use taracea_headless::HeadlessHost;
 use taracea_host_core::Broker;
 use taracea_host_tui::TuiHost;
 use taracea_host_web::WebHost;
@@ -112,7 +113,7 @@ fn script() -> Vec<Step> {
     ]
 }
 
-fn compare(label: &str, tui: &TuiHost, web: &WebHost) {
+fn compare(label: &str, tui: &TuiHost, web: &WebHost, headless: &HeadlessHost) {
     let left = semantic(
         tui.tree().expect("a mounted host has a tree"),
         tui.focused(),
@@ -130,6 +131,23 @@ fn compare(label: &str, tui: &TuiHost, web: &WebHost) {
         serde_json::to_string_pretty(&left).unwrap(),
         serde_json::to_string_pretty(&right).unwrap(),
     );
+
+    // The headless host owns no focus, so compare its tree and effects against
+    // the same projection with focus cleared. It still proves that the tree and
+    // the effect list do not depend on the rendering medium.
+    let neutral = semantic(tui.tree().unwrap(), None, tui.effects());
+    let tree_only = semantic(
+        headless.tree().expect("a mounted host has a tree"),
+        None,
+        headless.effects(),
+    );
+    assert_eq!(
+        neutral,
+        tree_only,
+        "tree or effects diverged at {label}\n--- tui ---\n{}\n--- headless ---\n{}",
+        serde_json::to_string_pretty(&neutral).unwrap(),
+        serde_json::to_string_pretty(&tree_only).unwrap(),
+    );
 }
 
 fn pending_call(effects: &Effects) -> Option<CallRequest> {
@@ -139,23 +157,26 @@ fn pending_call(effects: &Effects) -> Option<CallRequest> {
     })
 }
 
-fn press<A: App, B: App>(
-    tui: &mut TuiHost,
-    app_tui: &mut A,
-    web: &mut WebHost,
-    app_web: &mut B,
-    chord: KeyChord,
-    label: &str,
-) {
-    let routed_tui = tui.key(chord);
-    let routed_web = web.key(chord);
+struct Bench<'a, A: App, B: App, C: App> {
+    tui: &'a mut TuiHost,
+    app_tui: &'a mut A,
+    web: &'a mut WebHost,
+    app_web: &'a mut B,
+    headless: &'a mut HeadlessHost,
+    app_headless: &'a mut C,
+}
+
+fn press<A: App, B: App, C: App>(bench: &mut Bench<'_, A, B, C>, chord: KeyChord, label: &str) {
+    let routed_tui = bench.tui.key(chord);
+    let routed_web = bench.web.key(chord);
     assert_eq!(
         routed_tui, routed_web,
         "key routing diverged at {label}: {chord:?}"
     );
     for event in routed_tui {
-        tui.dispatch(app_tui, event.clone()).unwrap();
-        web.dispatch(app_web, event).unwrap();
+        bench.tui.dispatch(bench.app_tui, event.clone()).unwrap();
+        bench.web.dispatch(bench.app_web, event.clone()).unwrap();
+        bench.headless.dispatch(bench.app_headless, event).unwrap();
     }
 }
 
@@ -166,69 +187,72 @@ fn focused_kind(host: &TuiHost) -> Option<Kind> {
         .map(|node| node.kind)
 }
 
-fn run<A: App, B: App>(
+fn run<A: App, B: App, C: App>(
     broker: &FilesBroker,
     script: &[Step],
-    tui: &mut TuiHost,
-    app_tui: &mut A,
-    web: &mut WebHost,
-    app_web: &mut B,
+    bench: &mut Bench<'_, A, B, C>,
 ) {
-    TuiHost::mount(tui, app_tui).unwrap();
-    WebHost::mount(web, app_web).unwrap();
-    compare("mount", tui, web);
+    TuiHost::mount(bench.tui, bench.app_tui).unwrap();
+    WebHost::mount(bench.web, bench.app_web).unwrap();
+    HeadlessHost::mount(bench.headless, bench.app_headless).unwrap();
+    compare("mount", bench.tui, bench.web, bench.headless);
 
     for (index, step) in script.iter().enumerate() {
         let label = format!("step {index}");
         match step {
             Step::Event(event) => {
-                tui.dispatch(app_tui, event.clone()).unwrap();
-                web.dispatch(app_web, event.clone()).unwrap();
+                bench.tui.dispatch(bench.app_tui, event.clone()).unwrap();
+                bench.web.dispatch(bench.app_web, event.clone()).unwrap();
+                bench
+                    .headless
+                    .dispatch(bench.app_headless, event.clone())
+                    .unwrap();
             }
             Step::Key(chord) => {
-                press(tui, app_tui, web, app_web, *chord, &label);
+                press(bench, *chord, &label);
             }
             Step::Focus(kind) => {
                 let mut found = false;
                 for _ in 0..16 {
-                    if focused_kind(tui) == Some(*kind) {
+                    if focused_kind(bench.tui) == Some(*kind) {
                         found = true;
                         break;
                     }
-                    press(
-                        tui,
-                        app_tui,
-                        web,
-                        app_web,
-                        KeyChord::new(KeyCode::Tab),
-                        &label,
-                    );
+                    press(bench, KeyChord::new(KeyCode::Tab), &label);
                 }
                 assert!(found, "{label}: no {kind:?} in the focus ring");
             }
             Step::Resolve => {
-                let request_tui = pending_call(tui.effects());
-                let request_web = pending_call(web.effects());
+                let request_tui = pending_call(bench.tui.effects());
+                let request_web = pending_call(bench.web.effects());
+                let request_headless = pending_call(bench.headless.effects());
                 assert_eq!(request_tui, request_web, "pending call diverged at {label}");
+                assert_eq!(
+                    request_tui, request_headless,
+                    "headless pending call diverged at {label}"
+                );
                 let request = request_tui.unwrap_or_else(|| panic!("no pending call at {label}"));
                 assert_eq!(request.op, "fs.list");
                 let outcome = broker.call(&request);
                 let event = Event::result(request.request, outcome);
-                tui.dispatch(app_tui, event.clone()).unwrap();
-                web.dispatch(app_web, event).unwrap();
+                bench.tui.dispatch(bench.app_tui, event.clone()).unwrap();
+                bench.web.dispatch(bench.app_web, event.clone()).unwrap();
+                bench.headless.dispatch(bench.app_headless, event).unwrap();
             }
         }
-        compare(&label, tui, web);
+        compare(&label, bench.tui, bench.web, bench.headless);
     }
 }
 
-fn hosts() -> (TuiHost, WebHost) {
+fn hosts() -> (TuiHost, WebHost, HeadlessHost) {
     let tui_context = Context::new(Platform::Tui, Size::new(640.0, 384.0));
     let mut web_context = Context::new(Platform::Web, Size::new(1280.0, 800.0));
     web_context.theme = Theme::Dark;
+    let headless_context = Context::new(Platform::Headless, Size::new(800.0, 600.0));
     (
         TuiHost::new(tui_context).unwrap(),
         WebHost::new(web_context).unwrap(),
+        HeadlessHost::new(headless_context),
     )
 }
 
@@ -236,19 +260,22 @@ fn hosts() -> (TuiHost, WebHost) {
 fn the_native_app_has_host_parity() {
     let dir = fixture();
     let broker = FilesBroker::new(&dir.0).unwrap();
-    let (mut tui, mut web) = hosts();
+    let (mut tui, mut web, mut headless) = hosts();
     let context_tui = Context::new(Platform::Tui, Size::new(640.0, 384.0));
     let context_web = Context::new(Platform::Web, Size::new(1280.0, 800.0));
+    let context_headless = Context::new(Platform::Headless, Size::new(800.0, 600.0));
     let mut app_tui = FilesApp::init(&context_tui);
     let mut app_web = FilesApp::init(&context_web);
-    run(
-        &broker,
-        &script(),
-        &mut tui,
-        &mut app_tui,
-        &mut web,
-        &mut app_web,
-    );
+    let mut app_headless = FilesApp::init(&context_headless);
+    let mut bench = Bench {
+        tui: &mut tui,
+        app_tui: &mut app_tui,
+        web: &mut web,
+        app_web: &mut app_web,
+        headless: &mut headless,
+        app_headless: &mut app_headless,
+    };
+    run(&broker, &script(), &mut bench);
 }
 
 #[test]
@@ -259,17 +286,20 @@ fn the_sandboxed_app_has_host_parity() {
     };
     let dir = fixture();
     let broker = FilesBroker::new(&dir.0).unwrap();
-    let (mut tui, mut web) = hosts();
+    let (mut tui, mut web, mut headless) = hosts();
     let mut app_tui = WasmApp::from_file(&path).unwrap();
     let mut app_web = WasmApp::from_file(&path).unwrap();
-    run(
-        &broker,
-        &script(),
-        &mut tui,
-        &mut app_tui,
-        &mut web,
-        &mut app_web,
-    );
+    let mut app_headless = WasmApp::from_file(&path).unwrap();
+    let mut bench = Bench {
+        tui: &mut tui,
+        app_tui: &mut app_tui,
+        web: &mut web,
+        app_web: &mut app_web,
+        headless: &mut headless,
+        app_headless: &mut app_headless,
+    };
+    run(&broker, &script(), &mut bench);
     assert_eq!(app_tui.error(), None);
     assert_eq!(app_web.error(), None);
+    assert_eq!(app_headless.error(), None);
 }

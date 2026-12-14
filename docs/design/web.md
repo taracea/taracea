@@ -124,7 +124,9 @@ Phase 4 exits when the same app produces the same semantics on both hosts.
 compares the projection from `taracea-conformance::semantic` after every step:
 the golden tree (roles, labels, props, state, keys and order), the host-owned
 focus and the effect list. Geometry is excluded because the cell and pixel
-snaps legitimately differ.
+snaps legitimately differ. A `HeadlessHost` receives the same routed events and
+must match the tree and effects, which shows the app-to-tree path does not
+depend on the rendering medium.
 
 The script covers refresh through a chord, tab order, typing into the filter,
 opening a directory through `fs.list`, going back, refreshing from the button
