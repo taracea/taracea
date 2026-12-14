@@ -85,7 +85,9 @@ demo `fs.list` endpoint. See [web.md](web.md).
 
 V1 is a native shell around the web renderer, not a new renderer:
 
-- **Window**: `winit` + `wry`; the same DOM renderer inside a WebView.
+- **Window**: `wry` with the same DOM renderer inside a WebView. On Linux the
+  window is a `gtk::Window` with a native menu bar so menus, dialogs and drag
+  and drop can use GTK; on macOS and Windows it is `winit` + `wry`.
 - **Native shell**: menus, native dialogs, tray, drag and drop, deep links,
   single-instance handling and file associations.
 - **Runtime**: wasmtime for the sandboxed mode, or a native link for the
@@ -99,21 +101,27 @@ A native GPU host is a later, additive target:
   accessibility tree, and the same `taracea-layout` geometry.
 - It must pass the same primitive and geometry suites before it ships.
 
-**Status:** the shell is implemented, the rest is pending. `taracea-host-desktop`
-opens a `winit` + `wry` window over the shared web renderer, and
-`taracea-files-desktop` serves the same page and broker on an ephemeral loopback
-port. `scripts/smoke-desktop.sh` boots it headless (Xvfb plus a session bus) and
+**Status:** the shell and the Linux native chrome are implemented; the wasmtime
+runtime and the dedicated CI job are pending. `taracea-host-desktop` opens a
+WebView over the shared renderer, and `taracea-files-desktop` serves the same
+page and broker on an ephemeral loopback port. On Linux the shell is a GTK
+window with a native menu bar (File → Open Folder…, Reload, Quit; Help → About),
+a native folder chooser, drag and drop of a directory, and `--open PATH` as the
+deep link. A loopback control port makes the instance single: a second process
+forwards its `--open` path and exits, and the running one calls the embedder's
+`on_open` hook and reloads the page. The embedder points the broker at the new
+directory (`FilesBroker::set_root`); shell actions never reach the app.
+
+`scripts/smoke-desktop.sh` boots the shell headless (Xvfb plus a session bus) and
 passes only when the app has rendered a non-empty frame. The crate's `desktop`
 feature keeps `wry`/GTK out of the portable CI jobs; the browser-facing docs
 remain the source of truth for the renderer.
 
-Two environment notes: on musl the final binary needs dynamic linking
+Environment notes: on musl the final binary needs dynamic linking
 (`-C target-feature=-crt-static -L/usr/lib -L/lib`, applied by the smoke script
-to the bin only), and the GTK loop must be driven from winit's `about_to_wait`
-(`gtk::main_iteration_do`) or WebKit never loads. Remaining work: native menus,
-dialogs, tray, drag and drop, deep links, single instance, and the
-wasmtime/native-link modes. Keep the contracts and the web renderer as the
-starting point; macOS/Windows use their native WebView.
+to the bin only). Remaining work: tray, the wasmtime/native-link runtime and the
+dedicated CI job. macOS/Windows keep the `winit` + `wry` shell and their native
+menus are the next platform step.
 
 ## Headless (`headless`)
 

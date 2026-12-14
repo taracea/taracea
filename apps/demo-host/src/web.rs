@@ -30,7 +30,7 @@ pub struct WebServer {
 }
 
 struct State {
-    broker: FilesBroker,
+    broker: Arc<FilesBroker>,
     generated: PathBuf,
 }
 
@@ -40,7 +40,7 @@ impl WebServer {
     /// # Errors
     ///
     /// Returns the bind error, for example when the port is taken.
-    pub fn bind(address: &str, broker: FilesBroker, generated: PathBuf) -> io::Result<Self> {
+    pub fn bind(address: &str, broker: Arc<FilesBroker>, generated: PathBuf) -> io::Result<Self> {
         let listener = TcpListener::bind(address)?;
         Ok(Self {
             listener,

@@ -11,16 +11,13 @@ use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::window::{Window, WindowId};
 use wry::{WebView, WebViewBuilder};
 
+use super::smoke_probe;
 use crate::{DesktopError, DesktopOptions};
 
-/// How often the loop drives GTK. WebKit needs the loop even when winit has no
-/// window events of its own.
+/// How often the loop polls the open channel while the window is alive.
 const PUMP: Duration = Duration::from_millis(8);
 
 pub(crate) fn run(options: DesktopOptions) -> Result<(), DesktopError> {
-    #[cfg(target_os = "linux")]
-    gtk::init().map_err(|error| DesktopError::Window(error.to_string()))?;
-
     let event_loop = EventLoop::new().map_err(|error| DesktopError::Window(error.to_string()))?;
     let mut shell = Shell {
         options,
@@ -96,11 +93,15 @@ impl ApplicationHandler for Shell {
     }
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
-        // WebKit owns a GTK loop of its own. Drive it alongside winit's loop or
-        // the page never loads.
-        #[cfg(target_os = "linux")]
-        while gtk::events_pending() {
-            gtk::main_iteration_do(false);
+        if let Some(requests) = self.options.open_requests.as_ref() {
+            while let Ok(path) = requests.try_recv() {
+                if let Some(open) = self.options.on_open.as_ref() {
+                    open(&path);
+                }
+                if let Some(webview) = self.webview.as_ref() {
+                    let _ = webview.reload();
+                }
+            }
         }
 
         if let Some(deadline) = self.options.smoke {
@@ -116,30 +117,4 @@ impl ApplicationHandler for Shell {
         }
         event_loop.set_control_flow(ControlFlow::WaitUntil(Instant::now() + PUMP));
     }
-}
-
-/// Polls the renderer and reports the first non-empty frame through the IPC
-/// channel. Initialization scripts run before the page, so the probe retries
-/// until `window.taracea` exists.
-fn smoke_probe(deadline: Duration) -> String {
-    let budget = deadline.as_millis().max(1);
-    format!(
-        "(function () {{
-  var until = Date.now() + {budget};
-  function poll() {{
-    var frame = window.taracea && window.taracea.frame;
-    var nodes = frame && frame.nodes;
-    if (nodes && nodes.length > 0) {{
-      if (window.ipc) window.ipc.postMessage('taracea-ready:' + nodes.length);
-      return;
-    }}
-    if (Date.now() > until) {{
-      if (window.ipc) window.ipc.postMessage('taracea-timeout');
-      return;
-    }}
-    setTimeout(poll, 50);
-  }}
-  setTimeout(poll, 0);
-}})();"
-    )
 }

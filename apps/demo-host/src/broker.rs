@@ -7,8 +7,8 @@
 use std::collections::VecDeque;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Mutex, RwLock};
 
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -118,7 +118,7 @@ impl AuditEntry {
 /// A filesystem broker rooted at one directory.
 #[derive(Debug)]
 pub struct FilesBroker {
-    root: PathBuf,
+    root: RwLock<PathBuf>,
     audit: Mutex<VecDeque<AuditEntry>>,
     budget: CallBudget,
 }
@@ -149,7 +149,7 @@ impl FilesBroker {
             ));
         }
         Ok(Self {
-            root,
+            root: RwLock::new(root),
             audit: Mutex::new(VecDeque::new()),
             budget: CallBudget::new(max_in_flight),
         })
@@ -163,8 +163,35 @@ impl FilesBroker {
 
     /// The canonical root the broker cannot leave.
     #[must_use]
-    pub fn root(&self) -> &Path {
-        &self.root
+    pub fn root(&self) -> PathBuf {
+        self.root
+            .read()
+            .map(|root| root.clone())
+            .unwrap_or_default()
+    }
+
+    /// Points the broker at a new root directory.
+    ///
+    /// The audit trail and the call budget stay with the broker.
+    ///
+    /// # Errors
+    ///
+    /// Returns an I/O error when the path cannot be resolved or is not a
+    /// directory.
+    pub fn set_root(&self, root: impl AsRef<Path>) -> io::Result<PathBuf> {
+        let root = root.as_ref().canonicalize()?;
+        if !root.is_dir() {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "broker root is not a directory",
+            ));
+        }
+        let mut guard = self
+            .root
+            .write()
+            .map_err(|_| io::Error::other("broker root lock poisoned"))?;
+        *guard = root.clone();
+        Ok(root)
     }
 
     /// The recorded calls, oldest first.
@@ -228,11 +255,15 @@ impl FilesBroker {
             return Outcome::error(ErrorCode::Invalid, "path is too long");
         }
 
+        let root = match self.root.read() {
+            Ok(root) => root.clone(),
+            Err(_) => return Outcome::error(ErrorCode::Failed, "broker root lock poisoned"),
+        };
         let requested = Path::new(&path);
         let candidate = if requested.is_absolute() {
             requested.to_path_buf()
         } else {
-            self.root.join(requested)
+            root.join(requested)
         };
         let resolved = match candidate.canonicalize() {
             Ok(path) => path,
@@ -243,7 +274,7 @@ impl FilesBroker {
                 return Outcome::error(ErrorCode::Failed, format!("resolve {path}: {error}"));
             }
         };
-        if !resolved.starts_with(&self.root) {
+        if !resolved.starts_with(&root) {
             return Outcome::error(ErrorCode::Denied, format!("{path} escapes the broker root"));
         }
         if !resolved.is_dir() {
@@ -376,6 +407,35 @@ mod tests {
             Outcome::Ok(payload) => serde_json::from_slice(&payload).unwrap(),
             Outcome::Err { code, message } => panic!("{code}: {message}"),
         }
+    }
+
+    #[test]
+    fn set_root_moves_the_workspace_and_keeps_the_audit() {
+        let first = TempDir::new();
+        let second = TempDir::new();
+        std::fs::write(first.0.join("one.txt"), b"1").unwrap();
+        std::fs::write(second.0.join("two.txt"), b"2").unwrap();
+        let broker = FilesBroker::new(&first.0).unwrap();
+        let _ = broker.call(&request("fs.list", json!({"path": "."})));
+        assert_eq!(broker.audit().len(), 1);
+
+        broker.set_root(&second.0).unwrap();
+        assert_eq!(broker.root(), second.0.canonicalize().unwrap());
+        let value = payload(broker.call(&request("fs.list", json!({"path": "."}))));
+        let entries = value["entries"].as_array().unwrap();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0]["name"], "two.txt");
+        assert_eq!(broker.audit().len(), 2);
+
+        let old = first.0.canonicalize().unwrap();
+        let denied = broker.call(&request(
+            "fs.list",
+            json!({"path": old.display().to_string()}),
+        ));
+        assert!(
+            matches!(denied, Outcome::Err { .. }),
+            "the previous root is outside the new one"
+        );
     }
 
     #[test]
