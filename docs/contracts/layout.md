@@ -284,8 +284,9 @@ pins metrics so it tests the engine, and host goldens test the host.
 
 ## Determinism
 
-- Taffy, `unicode-linebreak` and `unicode-width` versions are pinned. A change is
-  a new engine version in the host profile.
+- Taffy `0.16.1`, `unicode-linebreak` `0.1.5`, `unicode-segmentation` `1.14` and
+  `unicode-width` `0.2` are pinned in `Cargo.lock`. A change is a new engine
+  version in the host profile.
 - The engine never iterates a hash map to produce output; children are ordered.
 - The same inputs produce the same logical layout on every run.
 - A host that pins different versions MUST pass the same golden suite or declare
@@ -303,18 +304,22 @@ pins metrics so it tests the engine, and host goldens test the host.
 
 ## Conformance checklist
 
-- [ ] Golden geometry for: row split, gap, four-sided padding, spacer, grow
+- [x] Golden geometry for: row split, gap, four-sided padding, spacer, grow
       ratios, shrink, basis, min/max, align, justify, flex wrap, text wrap,
       hard breaks, table rows, tablists.
-- [ ] Pixel and cell profiles for the same trees.
-- [ ] Text lines cover the full text without gaps or overlaps; byte ranges are
+- [x] Pixel and cell profiles for the same trees.
+- [x] Text lines cover the full text without gaps or overlaps; byte ranges are
       UTF-8 boundaries and grapheme boundaries.
-- [ ] Overflow is reported, never silently clipped by the engine.
-- [ ] Every node has exactly one finite rect; a rect never has a negative size.
-- [ ] Terminal interactive targets are at least one cell.
-- [ ] Snapped pixel edges are integers and adjacent boxes share edges.
-- [ ] Two runs produce identical output.
+- [x] Overflow is reported, never silently clipped by the engine.
+- [x] Every node has exactly one finite rect; a rect never has a negative size.
+- [x] Terminal interactive targets are at least one cell.
+- [x] Snapped pixel edges are integers and adjacent boxes share edges.
+- [x] Two runs produce identical output.
 - [ ] A different engine version fails the profile check.
+
+The version check is still open: the engine and Unicode versions are pinned in
+`Cargo.lock`, but a host does not yet refuse a layout produced by another engine
+version.
 
 ## Open items
 

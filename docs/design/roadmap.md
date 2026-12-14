@@ -35,8 +35,8 @@ The smallest end-to-end slice: a tree crosses a boundary and is validated.
 - Tree limits enforced here: 4096 nodes, depth 64, 64 KiB strings, 256 effects.
 - `taracea-conformance`: scripted app, golden trees and effects, no TTY.
 - A scripted broker for effect goldens; it executes no real operation yet.
-- A demo app that compiles to a wasm component with `cargo component build`;
-  the full `cargo taracea` tool arrives in Phase 7.
+- A demo app that compiles to a wasm component: `wit-bindgen` plus
+  `wasm-tools component new` in CI (the `cargo taracea` tool arrives in Phase 7).
 
 **Exit:** the conformance kit loads the demo, sends a scripted event sequence and
 matches tree and effects against golden JSON; malformed payloads fail closed.
@@ -50,6 +50,10 @@ matches tree and effects against golden JSON; malformed payloads fail closed.
 
 **Exit:** the same demo produces exact golden rectangles for pixels and cells;
 the terminal snap never produces a zero-size interactive target.
+
+**Status:** landed in `0.1.0`; the engine, snapping, text breaking and the
+`bounds`/`text` trace are implemented and covered by `taracea-layout` and a
+`demo-layout.json` golden. Dirty-subtree recomputation is deferred.
 
 ## Phase 3 — Terminal host
 

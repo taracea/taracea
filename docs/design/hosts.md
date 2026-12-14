@@ -81,9 +81,9 @@ A native GPU host is a later, additive target:
 
 The test host, and the reason the other hosts can be trusted:
 
-- consumes the tree and emits a deterministic command list (create, update,
-  remove and paint in Phase 1; bounds and text arrive with layout);
-- validates every tree and effect list;
+- consumes the tree and emits the shared command list: create, update, remove,
+  bounds, text and paint;
+- validates every tree and effect list, then computes the shared geometry;
 - no TTY, no browser, no window system;
 - used by the conformance kit, golden trees, effect scripts and fuzzing.
 

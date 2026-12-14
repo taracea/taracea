@@ -88,6 +88,9 @@ ADR, not a requirement for V1.
 - `0.0.1` on [crates.io](https://crates.io/crates/taracea), npm
   (`@taracea/core`) and GitHub. It publishes the ABI identifier and the version;
   it contains no framework.
+- `0.1.0` in this repository: `taracea-core`, `taracea-layout`, `taracea-abi`,
+  `taracea-conformance`, `taracea-headless` and the demo component. Geometry,
+  snapping and the `bounds`/`text` trace are in place.
 - The `scaffold` branch holds an early, compiling skeleton: a semantic tree,
   events, effects, a taffy-based layout engine and a byte codec. It will be
   rewritten against the contracts: keep the workspace, CI and the taffy layout;

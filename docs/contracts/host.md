@@ -45,7 +45,7 @@ The trace is the cross-host conformance surface; screenshots are host-specific.
 | `update` | `node`, `role`, `state`, `props` | semantic props were applied |
 | `remove` | `node` | a widget was removed |
 | `bounds` | `node`, `x`, `y`, `w`, `h` | logical rect from the engine |
-| `text` | `node`, `lines` | logical line boxes and byte ranges |
+| `text` | `node`, `lines`, `overflow` | logical line boxes, byte ranges and overflow |
 | `focus` | `node` or `null` | host focus changed |
 | `scroll` | `node`, `x`, `y` | scroll offset changed |
 | `theme` | `theme`, `color` | resolved theme/profile changed |
