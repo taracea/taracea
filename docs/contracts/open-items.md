@@ -45,7 +45,7 @@ Silence is not acceptance. A changed decision that is not recorded is drift.
 | OI-05 | Data | Positional ids, keys, or action ids? | `key` for identity, `action` for intent; ids stay tree-local. | proposed |
 | OI-06 | Data | When does the app see context? | On every call; a `context` event replaces `resize`. | proposed |
 | OI-07 | Data | Opaque string payloads or typed payloads? | Typed: text, key chord, pointer, result. | proposed |
-| OI-08 | Layout | Who breaks text lines? | Host shapes clusters; engine breaks and returns line boxes. | proposed |
+| OI-08 | Layout | Who breaks text lines? | Host shapes clusters; engine breaks and returns line boxes. | accepted 2026-12-14 |
 | OI-09 | Data/Host | How do tables scroll? | `overflow` prop; `Table` defaults to scroll; host owns offsets. | proposed |
 | OI-10 | Data/WIT | One props struct or a schema per kind? | One WIT record; no presence mask; unknown field names are a schema error. | proposed |
 | OI-11 | ABI | Does the app declare capabilities and operations? | No manifest in the UI core; embedder owns grants; V2 platform profile. | rejected for core · V2 |
@@ -68,9 +68,9 @@ Silence is not acceptance. A changed decision that is not recorded is drift.
 | OI-21 | Host | Virtualization and `visible_range`? | Defer to V1.1. | deferred |
 | OI-22 | Layout | Border/panel primitive? | Defer; needs a host-supplied border metric. | deferred |
 | OI-23 | Layout | Text alignment and tab stops? | Defer. | deferred |
-| OI-24 | Layout | Cross-architecture float determinism? | Compare with `0.01` logical-unit epsilon. | open |
-| OI-25 | Layout | Terminal baseline? | Host profile; default near 80% of cell height. | open |
-| OI-26 | Layout | Fractional scale and browser zoom? | Round snapped edges; keep logical layout exact. | open |
+| OI-24 | Layout | Cross-architecture float determinism? | Compare with `0.01` logical-unit epsilon. | accepted 2026-12-14 |
+| OI-25 | Layout | Terminal baseline? | Host profile; default near 80% of cell height. | accepted 2026-12-14 |
+| OI-26 | Layout | Fractional scale and browser zoom? | Round snapped edges; keep logical layout exact. | accepted 2026-12-14 |
 | OI-27 | Layout | Bidi and complex scripts? | Phase 8. | deferred |
 | OI-28 | Text | IME edge cases? | Phase 4/5; no composition events. | open |
 | OI-29 | Security | Paste limits and clipboard sandboxing? | Plain text, 1 MiB cap; no HTML. | open |

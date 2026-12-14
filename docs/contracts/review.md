@@ -175,14 +175,14 @@ three media" true or false.
 
 | # | Stop | What the plan says | Question to answer | OI | Decision |
 | --- | --- | --- | --- | --- | --- |
-| T6.1 | Inputs and viewport | Tree, logical viewport, metrics; no colors, fonts or cells in the engine. | Is a logical viewport plus host metrics enough for TUI, web and desktop? | — | A / C / D |
-| T6.2 | Metrics | Host shapes grapheme clusters and supplies chrome; engine owns line breaking. | Accept that the host does not break lines and must paint the engine's line boxes? | OI-08 | A / C / D |
-| T6.3 | Box model | Outer rect = content + padding; no borders or margins; root is the viewport. | Is border-box semantics with no margins enough for dense panels? | — | A / C / D |
-| T6.4 | Style derivation | Kind defaults plus prop overrides; table is a column of rows; tablist is a row. | Is the kind-to-flex mapping predictable enough, or do you want a stricter table/tablist layout? | — | A / C / D |
-| T6.5 | Algorithm and text breaking | Build taffy, measure, compute, re-break at final width; UAX #14. | Is engine-owned UAX #14 the right call for CJK, URLs and long identifiers? | OI-23 | A / C / D |
-| T6.6 | Output | Rect per node; text block with line boxes, byte ranges and baseline; overflow flag. | Does the host get everything it needs to paint without re-measuring? | — | A / C / D |
-| T6.7 | Snapping | Pixel edges round; terminal floor/ceil; one-cell minimum for interactive targets. | Are these the right snapping rules for crisp pixels and usable TUI targets? | OI-25, OI-26 | A / C / D |
-| T6.8 | Parity, determinism and performance | Structural parity; epsilon `0.01`; pinned engine versions; 4096 nodes. | Is structural parity plus golden geometry enough, or do you want pixel goldens too? | OI-24 | A / C / D |
+| T6.1 | Inputs and viewport | Tree, logical viewport, metrics; no colors, fonts or cells in the engine. | Is a logical viewport plus host metrics enough for TUI, web and desktop? | — | A · 2026-12-14 |
+| T6.2 | Metrics | Host shapes grapheme clusters and supplies chrome; engine owns line breaking. | Accept that the host does not break lines and must paint the engine's line boxes? | OI-08 | A · 2026-12-14 |
+| T6.3 | Box model | Outer rect = content + padding; no borders or margins; root is the viewport. | Is border-box semantics with no margins enough for dense panels? | — | A · 2026-12-14 |
+| T6.4 | Style derivation | Kind defaults plus prop overrides; table is a column of rows; tablist is a row. | Is the kind-to-flex mapping predictable enough, or do you want a stricter table/tablist layout? | — | A · 2026-12-14 |
+| T6.5 | Algorithm and text breaking | Build taffy, measure, compute, re-break at final width; UAX #14. | Is engine-owned UAX #14 the right call for CJK, URLs and long identifiers? | OI-23 | A · 2026-12-14 |
+| T6.6 | Output | Rect per node; text block with line boxes, byte ranges and baseline; overflow flag. | Does the host get everything it needs to paint without re-measuring? | — | A · 2026-12-14 |
+| T6.7 | Snapping | Pixel edges round; terminal floor/ceil; one-cell minimum for interactive targets. | Are these the right snapping rules for crisp pixels and usable TUI targets? | OI-25, OI-26 | A · 2026-12-14 |
+| T6.8 | Parity, determinism and performance | Structural parity; epsilon `0.01`; pinned engine versions; 4096 nodes. | Is structural parity plus golden geometry enough, or do you want pixel goldens too? | OI-24 | A · 2026-12-14 |
 
 ---
 
