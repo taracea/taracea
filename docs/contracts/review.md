@@ -122,7 +122,7 @@ every host and every app changes.
 | T3.8 | Manifest and grants | Removed from the core; embedder owns identity, grants, signatures and routing. | Should any of this return as a V2 platform profile? | OI-11, OI-13 | A · 2026-12-14: outside core; V2 |
 | T3.9 | Limits and versions | 4096 nodes, depth 64, 64 KiB strings; major `1` and supported minors. | Are these the right V1 defaults, and is minor negotiation enough? | OI-32 | A · 2026-12-14: keep defaults |
 | T3.10 | Native link | Same Rust `App` trait; the host still validates trees, limits and effects. | Accept that native link is a trust-mode change, not a semantics change? | OI-02 | A / C / D |
-| T3.11 | Conformance checklist | Lifecycle, determinism, limits, invalid variants, traps, native equivalence. | Is anything missing before this becomes the acceptance suite for every host? | — | A / C / D |
+| T3.11 | Conformance checklist | Lifecycle, determinism, limits, invalid variants, traps, native equivalence. | Is anything missing before this becomes the acceptance suite for every host? | — | A · 2026-12-14: checklist accepted |
 
 ---
 
