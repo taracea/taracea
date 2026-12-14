@@ -240,7 +240,7 @@ interface types {
     }
 
     enum event-kind {
-        press,
+        activate,
         change,
         submit,
         focus,

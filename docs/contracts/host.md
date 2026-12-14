@@ -97,8 +97,8 @@ never sees a raw key code, a DOM event or an escape sequence.
 | --- | --- | --- |
 | printable char, no ctrl/alt/meta | insert / replace selection → local edit | `key` chord if it is a shortcut, else `key` |
 | `Ctrl`/`Alt`/`Meta` + printable | `key` chord (host editing shortcuts excepted) | `key` chord |
-| `Enter` | `submit` with the value | activate the focused node → `press` |
-| `Space` | insert a space | activate the focused node → `press` |
+| `Enter` | `submit` with the value | activate the focused node → `activate` |
+| `Space` | insert a space | activate the focused node → `activate` |
 | `Tab` / `Shift+Tab` | move focus (never inserts a tab) | move focus |
 | arrows, `Home`, `End`, `Backspace`, `Delete` | edit / move caret | `key` |
 | `PageUp`, `PageDown` | `key` | `key` |
@@ -124,14 +124,14 @@ Activation:
   repeat).
 - A focusable node with an action is activated by `Enter`; `Space` activates only
   buttons and tabs.
-- Activation emits one `press` with the node, key and action.
+- Activation emits one `activate` with the node, key and action.
 - A disabled node or a node inside a disabled subtree emits nothing.
 
 Pointer:
 
 - Emitted only with the `pointer` feature.
 - `enter`/`leave`/`move` with viewport logical coordinates.
-- A primary click on an actionable node is a `press`, not a separate down/up
+- A primary click on an actionable node is an `activate`, not a separate down/up
   pair in V1.
 - Drag, wheel and multi-touch are not app events in V1; the host owns wheel
   scrolling.

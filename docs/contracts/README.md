@@ -83,7 +83,7 @@ resolves them as follows; each item is a proposal for review.
    the app reads viewport, scale, theme and host features from the argument.
 3. **Node keys and action ids.** `Node.key` is a stable identity for host state
    (focus, scroll, selection); `Props.action` is the app-defined intent echoed
-   by `press`, `change` and `submit`. Frame-local `NodeId`s are for geometry and
+   by `activate`, `change` and `submit`. Frame-local `NodeId`s are for geometry and
    diagnostics, not identity.
 4. **Typed event payloads.** Events carry a typed payload (text, key chord,
    pointer, result) instead of one opaque string.

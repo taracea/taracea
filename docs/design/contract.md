@@ -48,7 +48,7 @@ tree {
 
 - `id` is the node's index; children have a higher index than their parent.
 - `key` is the stable identity the host uses for focus, scroll and selection.
-- `action` is the app intent echoed by `press`, `change` and `submit`.
+- `action` is the app intent echoed by `activate`, `change` and `submit`.
 - A tree has exactly one root and every node is reachable from it.
 - Children are ordered.
 
@@ -57,7 +57,7 @@ The portable core for V1 is `container`, `row`, `column`, `spacer`, `text`, `hea
 text, labels, state and actions. There are no colors, fonts, pixels, borders,
 margins or platform handles.
 
-Events are normalized (`press`, `change`, `submit`, `focus`, `blur`, `key`,
+Events are normalized (`activate`, `change`, `submit`, `focus`, `blur`, `key`,
 `pointer`, `context`, `result`). Effects are requests (`call`, `focus`,
 `scroll_to`, `notify`, `clipboard`, `dialog`, `schedule`). Every asynchronous
 effect answers with a `result` event correlated by a request id. Routing is

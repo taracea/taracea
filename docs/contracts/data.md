@@ -156,7 +156,7 @@ silent fallback for an unknown kind.
 | --- | --- | --- |
 | `none` | no explicit role | no ARIA role |
 | `heading` | section heading | heading level 2 |
-| `button` | pressable action | `button` |
+| `button` | activatable action | `button` |
 | `textbox` | editable text | `textbox` |
 | `table` | tabular data | `table` |
 | `row` | table row | `row` |
@@ -227,7 +227,7 @@ pub enum Overflow { Visible, Clip, Scroll }
 | `text` | `text`, `heading`, `button` | leaf content; empty is allowed |
 | `value` | `text-input` | current value; empty is allowed |
 | `label` | any | accessible name when `text` is not enough |
-| `action` | any | echoed by `press`, `change`, `submit` |
+| `action` | any | echoed by `activate`, `change`, `submit` |
 | `grow` | any flex child | `>= 0`; `0` means no grow |
 | `shrink` | any flex child | `>= 0`; `1` is the normal shrink factor |
 | `basis` | any flex child | `Auto` or `>= 0` logical units |
@@ -290,7 +290,7 @@ pub enum EventPayload {
 
 | Kind | Target | Payload | Emitted when |
 | --- | --- | --- | --- |
-| `press` | node | none | a button/tab or focusable node with an action is activated |
+| `activate` | node | none | a button/tab or focusable node with an action is activated |
 | `change` | node | full text | the value of a text input changes and is committed |
 | `submit` | node | full text | Enter is pressed in a text input |
 | `focus` | node | none | the host gives focus to a node |
@@ -307,14 +307,14 @@ Rules:
 - The host MUST NOT deliver an event that targets a node from a tree the app has
   not produced. Input received while an update is in flight is queued.
 - The host MAY coalesce `pointer` move and `context` events. It MUST NOT coalesce
-  `press`, `change`, `submit`, `focus`, `blur` or `result`.
+  `activate`, `change`, `submit`, `focus`, `blur` or `result`.
 - `change` is sent on committed edits, paste and cut, never during IME
   composition. `submit` carries the current value so the app does not depend on a
   preceding `change` arriving first.
 - `key` is sent for chords the host does not consume. Editing keys are consumed
   while a text input is focused. Modifier-only presses are not events.
-- A `press` with no `action` is legal but useless to the app; the host still
-  reports it for diagnostics.
+- An `activate` event with no `action` is legal but useless to the app; the host
+  still reports it for diagnostics.
 - A `result` for an unknown, late or already-completed `request` is a host bug;
   the app SHOULD ignore it and MUST NOT panic.
 - `focus`/`blur` may both be emitted when focus moves; a blur for the old node
@@ -369,7 +369,8 @@ pub struct PointerEvent {
 ```
 
 Pointer events exist only when `capabilities.pointer` is true. Press and release
-are reported as `press` on the target; drag, wheel and multi-touch are out of V1.
+are reported as `activate` on the target; drag, wheel and multi-touch are out of
+V1.
 
 ## Effects
 

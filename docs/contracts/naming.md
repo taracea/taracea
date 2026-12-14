@@ -21,7 +21,7 @@ document uses it; it is final when this registry says so.
 3. Wire, JSON and WIT strings are `kebab-case` or lowercase, stable and closed.
 4. A name means one thing. If two layers use different words for one concept, one
    of them is wrong.
-5. Verbs for actions (`press`, `call`), nouns for data (`Tree`, `Event`).
+5. Verbs for actions (`activate`, `call`), nouns for data (`Tree`, `Event`).
 6. No abbreviations except `id`, `abi`, `ui`, `tui`, `wasm`, `dpi`, `html`.
 7. A public name that crosses the ABI is versioned: renaming it is a breaking
    change, not an edit.
@@ -111,7 +111,7 @@ the Designer gist and in Rust.
 
 | Name | Current | Alternatives | Status | Note |
 | --- | --- | --- | --- | --- |
-| Activation | `press` | `click`, `activate` | open | keyboard and pointer |
+| Activation | `activate` | `press`, `click` | accepted 2026-12-14 | keyboard and pointer |
 | Edit | `change` | `input`, `edit` | open | committed value |
 | Submit | `submit` | `enter`, `commit` | open | Enter in a text input |
 | Focus | `focus` / `blur` | `focus-in` / `focus-out` | open | host-owned |
