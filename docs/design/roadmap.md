@@ -77,16 +77,17 @@ quit; cell snapshots are stable.
 text truncation, wide-glyph handling, focus order, keyed focus preservation,
 `autofocus`, the `focus` effect, Tab/Shift+Tab/Enter/Space routing, ANSI output,
 the `crossterm` backend with raw mode and alternate screen, a status line,
-resize, vertical scrolling, single-line text editing and the shared command
-trace in `taracea-host-core` (parity-tested against headless). `apps/files` is
-the files-browser component; `apps/demo-host` provides the real `fs.list`
-broker, the native `taracea-files-tui`, the sandboxed `taracea-files-wasm-tui`
-and the sandboxed call test. `WasmApp` adapts a validated wasm instance to the
-host `App` contract, so the app navigates, refreshes, focuses and quits from the
-artifact. Still open: horizontal scroll, selection/clipboard/IME, colour tokens
-and profiles, mouse input, `theme` trace commands, asynchronous broker hardening,
-and the web/desktop fronts. See [tui.md](tui.md), [broker.md](broker.md) and
-[files-app.md](files-app.md).
+resize, vertical scrolling, single-line text editing, the shared command trace
+in `taracea-host-core` (parity-tested against headless), and the ten semantic
+tokens resolved through terminal, light, dark, truecolor, 256, 16 and mono
+palettes with `theme` trace commands. `apps/files` is the files-browser
+component; `apps/demo-host` provides the real `fs.list` broker, the native
+`taracea-files-tui`, the sandboxed `taracea-files-wasm-tui` and the sandboxed
+call test. `WasmApp` adapts a validated wasm instance to the host `App`
+contract, so the app navigates, refreshes, focuses and quits from the artifact.
+Still open: horizontal scroll, selection/clipboard/IME, mouse input,
+asynchronous broker hardening, and the web/desktop fronts. See [tui.md](tui.md),
+[broker.md](broker.md) and [files-app.md](files-app.md).
 
 ## Phase 4 — Web host
 
@@ -155,7 +156,7 @@ platform profile. This is `0.7.0`, the V1 release.
 | Versions | 0.1 core · 0.2 layout · 0.3 TUI · 0.4 web · 0.5 desktop · 0.6 effects/limits · 0.7 tooling = V1 |
 | `scaffold` branch (tree, layout, byte codec) | rewrite against the contracts (2026-12-14) |
 | Phase 1 | core, conformance, ABI bindings, headless tree host, demo component and the `taracea-wasm` loader landed |
-| Phase 3 (terminal host) | exit criterion met: native and sandboxed files browser; colour profiles and mouse remain |
+| Phase 3 (terminal host) | exit criterion met: native and sandboxed files browser with themed truecolor/256/16/mono output; mouse remains |
 | crates.io / npm / GitHub / Pages | done |
 | Hosts, conformance, tooling | in progress; Phase 3 exit met, web/desktop and tooling pending |
 

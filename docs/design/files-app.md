@@ -67,6 +67,8 @@ Built today:
   through the TUI host.
 - The sandboxed test loads the wasm component, mounts it in `TuiHost`, refreshes
   and navigates through the real broker.
+- The app names no colors; the host resolves the ten semantic tokens for the
+  terminal profile (truecolor, 256, 16 or mono).
 
 ```sh
 cargo run -p taracea-demo-host --bin taracea-files-tui -- /path/to/dir

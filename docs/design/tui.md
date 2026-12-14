@@ -16,8 +16,11 @@ never sees a cell.
 - Text painting from the engine's line ranges, truncated with `…` at the box.
 - Wide glyphs as a glyph cell plus a continuation cell; the continuation has no
   glyph and never reaches the terminal.
-- Attribute-only styling: bold headings and tabs, underline for the selected
-  tab, dim for disabled subtrees, reverse video for the focus ring.
+- Semantic styling from the contract's ten tokens: bold headings, accent tabs,
+  muted status text, a focus ring, dim/disabled content and a themed surface.
+- Resolved palettes for truecolor, 256, 16 and mono. Mono degrades to
+  attributes; every other profile resolves the same tokens to indexed or RGB
+  colors.
 - Pre-order Tab order, `Shift+Tab`, disabled-subtree skipping, `autofocus`, the
   `focus` effect and keyed focus preservation across updates.
 - Portable routing for `Tab`, `Shift+Tab`, `Enter` and `Space`; everything else
@@ -26,7 +29,8 @@ never sees a cell.
 - A real backend: `crossterm` raw mode, alternate screen, hidden cursor, a
   one-row status line and terminal restoration on exit or unwind.
 - The shared command trace (`create`, `update`, `remove`, `bounds`, `text`,
-  `focus`, `paint`), built by `taracea-host-core` and shared with headless.
+  `focus`, `scroll`, `theme`, `paint`), built by `taracea-host-core` and shared
+  with headless.
 - Resize: recompute the current tree at the new viewport and deliver a `context`
   event to the app.
 - Synchronous `call` execution through an embedder `Broker`,
@@ -110,10 +114,33 @@ identity anchor. Typing inserts at the caret; `Backspace`/`Delete` remove a
 character; `Left`/`Right`/`Home`/`End` move it. Text changes emit `change` with
 the full value and `Enter` emits `submit`.
 
-The caret is drawn as an underline cell, so it remains visible inside the
-reverse-video focus ring. Selection, clipboard, IME composition, mouse placement
-and multi-line editing are not implemented; the web host will delegate them to
-native input elements and the terminal host will grow them incrementally.
+The caret is drawn as an underline cell, so it remains visible inside the focus
+ring. Selection, clipboard, IME composition, mouse placement and multi-line
+editing are not implemented; the web host will delegate them to native input
+elements and the terminal host will grow them incrementally.
+
+## Theme and color
+
+The host resolves the contract's ten semantic tokens; the app never names a
+color. `Palette::resolve(theme, profile)` maps `surface`, `surface_raised`,
+`text`, `text_muted`, `accent`, `accent_text`, `danger`, `focus`, `selection`
+and `disabled` through the terminal theme and the detected color profile.
+
+- `Theme::Terminal` keeps the terminal's own foreground and background and uses
+  ANSI blue for accent and focus.
+- `Theme::Light` and `Theme::Dark` use 256-color or RGB values and paint the
+  screen surface; the status role uses `text_muted`, selected tabs use accent
+  and accent text, and the focus ring uses the focus token.
+- `ColorProfile::Mono` resolves every token to the default color and conveys the
+  same roles with bold, dim, underline and reverse video.
+- Ansi16 stays inside the 16 standard indices and emits the compact SGR forms;
+  Ansi256 uses the extended palette; Truecolor and Srgb emit `38;2`/`48;2`
+  sequences.
+
+`TuiHost::set_theme` rebuilds the palette and repaints without recomputing
+layout. The trace emits one `theme` command only when the resolved theme or
+profile changes. `surface_raised` and `danger` are resolved and available to
+hosts, but the current primitives do not yet need them.
 
 ## Backend and status line
 
@@ -128,9 +155,9 @@ activate twice.
 the current tree at the new viewport, keeps focus, commits an interim frame and
 then delivers `Event::context` so the app sees the new context.
 
-`Ctrl+Q` is the default quit chord; `TerminalOptions` can change it. Colour
-detection reads `NO_COLOR`, `COLORTERM` and `TERM` into the context profile, but
-the renderer has no palette yet, so frames are attribute-only.
+`Ctrl+Q` is the default quit chord; `TerminalOptions` can change it. Color
+detection reads `NO_COLOR`, `COLORTERM` and `TERM` into the context profile; the
+palette resolves that profile when the host is constructed.
 
 Try the demo with:
 
@@ -145,9 +172,8 @@ terminal host and headless consume the same functions, and a parity test compare
 their full traces for the same demo and viewport. A focus-only frame re-emits the
 frame's geometry plus `focus` and `paint`, so a trace has exactly one `paint` per
 committed frame and the same geometry shape as headless. Scroll changes add one
-`scroll` command per container after `focus`.
-
-`theme` commands still wait for colour tokens.
+`scroll` command per container after `focus`; a theme or profile change adds one
+`theme` command before `paint`.
 
 ## Calls
 
@@ -184,9 +210,7 @@ The following are deliberately deferred and stay visible in the roadmap:
 
 - horizontal scrolling and virtualized tables;
 - selection, clipboard, IME composition and mouse-driven caret placement;
-- colour tokens and the truecolor / 256 / 16 / mono palette;
 - mouse input; keys and focus only for now;
-- `theme` trace commands;
 - asynchronous calls, timeouts, cancellation and concurrent-call budgets.
 
 The renderer and focus rules are backend-independent on purpose: they are tested
