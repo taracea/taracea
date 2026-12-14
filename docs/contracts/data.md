@@ -38,10 +38,10 @@ pub struct Context {
     pub viewport: Size,              // logical units
     pub scale: f32,                  // logical → physical, > 0
     pub theme: Theme,                // light | dark | terminal
-    pub capabilities: Capabilities,  // what the medium can do, not authorization
+    pub host_features: HostFeatures, // what the medium can do, not authorization
     pub color: ColorProfile,         // mono | ansi16 | ansi256 | truecolor | srgb
     pub cell: Option<CellMetrics>,   // Some on a terminal
-    pub reduced_motion: bool,        // user preference; honored by animation hosts
+    pub reduced_motion: bool,        // user preference; honored by hosts that animate
 }
 
 pub struct Size { pub width: f32, pub height: f32 }
@@ -54,12 +54,12 @@ pub struct CellMetrics { pub width: f32, pub height: f32 }
 | `viewport` | TUI reports `columns × cell.width` by `rows × cell.height`; pixel hosts report CSS logical pixels. |
 | `scale` | `1.0` in a terminal; device pixel ratio on the web/desktop. |
 | `theme` | Resolved by the host. The app never names a color. |
-| `capabilities` | What the medium can do. It is a host feature set, not a grant of app authority. |
+| `host_features` | What the medium can do. It is not a grant of app authority. |
 | `color` | The terminal color profile or `srgb` for pixel hosts. |
 | `cell` | Present exactly on TUI; used by the host for snapping, not by the app for layout. |
-| `reduced_motion` | If true, a host with `animation` MUST render final states, not transitions. |
+| `reduced_motion` | If true, a host that animates MUST render final states, not transitions. |
 
-A context change (viewport, scale, theme, capabilities, color, cell, reduced
+A context change (viewport, scale, theme, host features, color, cell, reduced
 motion) is delivered as a `context` event with the new context argument. There is
 no separate `resize` event.
 
@@ -373,7 +373,7 @@ pub struct PointerEvent {
 }
 ```
 
-Pointer events exist only when `capabilities.pointer` is true. Press and release
+Pointer events exist only when `host_features.pointer` is true. Press and release
 are reported as `activate` on the target; drag, wheel and multi-touch are out of
 V1.
 
@@ -426,7 +426,7 @@ pub enum ErrorCode {
 - A correlated effect that is denied, unsupported or timed out returns
   `Err { code, .. }`. An uncorrelated effect (`notify`, `clipboard`, `focus`,
   `scroll_to`) cannot report failure; the app SHOULD check
-  `Context.capabilities` first and the host records a diagnostic.
+  `Context.host_features` first and the host records a diagnostic.
 - A host MUST NOT deliver a result after the app is unloaded.
 
 ### Dialogs
@@ -478,44 +478,42 @@ proxy arbitrary HTTP and does not know operation schemas:
 
 ## Host features
 
-`Capabilities` describes what the medium can do. It is **not** an authorization
-grant: platform authority, operation grants and signatures belong to the
-embedder (V2 platform profile). The Rust type is still named `Capabilities`; the
-naming pass may rename it to `Features` (TN.4).
+There are three layers, and only the middle one is a feature flag:
+
+1. **Framework contract.** Kinds, events, effects and layout are mandatory. A
+   host either implements them or is non-conformant; there is no feature flag for
+   `table` or `activate`.
+2. **Host features.** Optional abilities of the medium, advertised in
+   `Context.host_features`. The app adapts to them.
+3. **Embedder/platform.** Identity, grants, signatures, routing, native menus,
+   tray, DnD and deep links belong to the embedder, not to this contract.
 
 ```rust
-pub struct Capabilities {
+pub struct HostFeatures {
     pub hover: bool,
     pub pointer: bool,
-    pub images: bool,
-    pub animation: bool,
     pub clipboard: bool,
     pub dialogs: bool,
-    pub native_menus: bool,
-    pub tray: bool,
-    pub dnd: bool,
-    pub deep_links: bool,
     pub screen_reader: bool,
 }
 ```
 
-| Capability | Web | Desktop | TUI | Meaning |
+| Feature | Web | Desktop | TUI | Meaning |
 | --- | --- | --- | --- | --- |
 | `hover` | yes | yes | no | enter/leave transitions |
 | `pointer` | yes | yes | no | position and movement |
-| `images` | yes | yes | no | image content (V1 has no image kind) |
-| `animation` | yes | yes | no | interpolated transitions |
 | `clipboard` | yes | yes | maybe (OSC 52) | read/write clipboard |
 | `dialogs` | yes | yes | no | host-owned modal dialogs |
-| `native_menus` | no | yes | no | native menu bar/context menus |
-| `tray` | no | yes | no | system tray |
-| `dnd` | no | yes | no | drag and drop |
-| `deep_links` | no | yes | no | route opening from the OS |
 | `screen_reader` | yes | yes | no | an accessibility tree is exposed |
 
 A host feature is a promise. A host that sets one MUST implement it or fail its
-conformance suite. The app checks `Context.capabilities` and adapts; effects are
+conformance suite. The app checks `Context.host_features` and adapts; effects are
 still enforced independently.
+
+`images` and `animation` are not V1 flags: there is no image kind or animation
+primitive yet. They return as additive features when the primitive exists.
+Native menus, tray, DnD and deep links are embedder features; the app does not
+receive their events in V1.
 
 ## Limits
 

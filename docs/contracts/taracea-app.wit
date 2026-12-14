@@ -45,17 +45,11 @@ interface types {
         srgb,
     }
 
-    flags capabilities {
+    flags host-features {
         hover,
         pointer,
-        images,
-        animation,
         clipboard,
         dialogs,
-        native-menus,
-        tray,
-        dnd,
-        deep-links,
         screen-reader,
     }
 
@@ -64,7 +58,7 @@ interface types {
         viewport: size,
         scale: f32,
         theme: theme,
-        capabilities: capabilities,
+        host-features: host-features,
         color: color-profile,
         cell: option<cell-metrics>,
         reduced-motion: bool,

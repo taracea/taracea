@@ -134,7 +134,7 @@ written against these types.
 | # | Stop | What the plan says | Question to answer | OI | Decision |
 | --- | --- | --- | --- | --- | --- |
 | T4.1 | Conventions | Logical units; tree-local `NodeId`; stable `key`; app `action`; UTF-8; ordered children. | Are logical units and a single `f32` box model enough for terminals and retina displays? | — | A / C / D |
-| T4.2 | Context | Platform, viewport, scale, theme, granted capabilities, color profile, cell metrics, reduced motion. | Is anything missing for a real systems tool (locale, contrast, input mode)? | OI-06, OI-46 | A / C / D |
+| T4.2 | Context | Platform, viewport, scale, theme, host features, color profile, cell metrics, reduced motion. | Is anything missing for a real systems tool (locale, contrast, input mode)? | OI-06, OI-46 | A / C / D |
 | T4.3 | Manifest | Removed from the core; the component world is the contract. | Should identity/version/signatures live only in the embedder? | OI-11, OI-49 | A · 2026-12-14: removed |
 | T4.4 | Tree structure | Flat, pre-order, one root, ordered children, validated whole. | Is a flat table the right shape, or do you want a recursive builder at the ABI? | — | A / C / D |
 | T4.5 | Identity | `key` for host state; `action` for app intent; ids are tree-local. | Accept the two-identity model? It is the cost of stable focus and event intent. | OI-05 | A / C / D |
@@ -145,8 +145,8 @@ written against these types.
 | T4.10 | Key chords and pointer | Structured keys with ctrl/alt/shift/meta; enter/leave/move only. | Is hover/move enough for V1, or is drag/selection needed? | OI-47 | A / C / D |
 | T4.11 | Effects | call, focus, scroll_to, notify, clipboard, dialog, schedule. | Are these the right requests, with routing outside the app? | OI-12, OI-14 | A / C / D |
 | T4.12 | Requests and outcomes | App-assigned `u32` request ids; Ok/Err; typed dialogs; opaque `list<u8>` call payloads. | Is an opaque payload right for operations, or should `call` be typed? | OI-48 | A · 2026-12-14: opaque + JSON |
-| T4.13 | Host features | hover, pointer, images, animation, clipboard, dialogs, native menus, tray, DnD, deep links, screen reader. | Is the host-feature list complete for V1, and is "maybe" for TUI clipboard acceptable? | OI-46, OI-51 | A / C / D |
-| T4.14 | Limits and compatibility | Node/depth/string/effect limits; closed sets; additive minors; no variant reuse. | Are the limits and the minor-version rules strict enough to fail closed without freezing progress? | OI-32 | A / C / D |
+| T4.13 | Host features | hover, pointer, clipboard, dialogs, screen reader. | Is the host-feature list complete for V1, and is "maybe" for TUI clipboard acceptable? | OI-46, OI-51 | A · 2026-12-14: five features |
+| T4.14 | Limits and compatibility | Node/depth/string/effect limits; closed sets; additive minors; no variant reuse. | Are the limits and the minor-version rules strict enough to fail closed without freezing progress? | OI-32 | A · 2026-12-14: limits accepted (T3.9) |
 
 ---
 

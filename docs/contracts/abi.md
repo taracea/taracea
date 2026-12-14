@@ -92,7 +92,7 @@ Rules:
 
 | Mode | Runtime | Isolation | Use |
 | --- | --- | --- | --- |
-| Sandboxed | wasmtime, or the browser runtime | capability + limits + wasm sandbox | platforms, third-party apps |
+| Sandboxed | wasmtime, or the browser runtime | host features + limits + wasm sandbox | platforms, third-party apps |
 | Embedded | native link | process trust; data contract still enforced | first-party product builds |
 
 Both modes use the same context, events, updates, limits and validation. Embedded
@@ -106,7 +106,7 @@ The UI core ends at the component world, the tree, the events, the effects, the
 context and the limits. It does **not** own:
 
 - app identity, installation, update or version display;
-- capability or operation grants;
+- operation grants;
 - signatures, hashes or bundle verification;
 - routing or `navigate` between screens or apps.
 

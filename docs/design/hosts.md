@@ -28,7 +28,7 @@ The first host, and the one that keeps the abstraction honest.
   mouse only when the host feature is enabled.
 - **Output**: a cell renderer. `ratatui`'s buffer/backend may be reused, but
   Taracea owns widget semantics and snapping. Text is truncated with ellipsis;
-  images degrade to alt text.
+  there is no image primitive in V1.
 - **Color**: truecolor when `COLORTERM` says so, 256 otherwise, 16 as a floor,
   mono as a profile.
 - **Focus**: visible focus ring in cells; Tab order derived from the tree;
@@ -84,19 +84,18 @@ The test host, and the reason the other hosts can be trusted:
 - no TTY, no browser, no window system;
 - used by the conformance kit, golden trees, effect scripts and fuzzing.
 
-## Capability matrix
+## Host features matrix
 
-| Capability | Web | Desktop | TUI |
+| Feature | Web | Desktop | TUI |
 | --- | --- | --- | --- |
 | hover | yes | yes | no |
 | pointer | yes | yes | no |
-| images | yes | yes | no |
-| animation | yes | yes | no |
 | clipboard | yes | yes | yes (OSC 52) |
 | dialogs | yes | yes | no |
-| native menus | no | yes | no |
-| tray / DnD / deep links | no | yes | no |
-| screen reader tree | ARIA | ARIA (accesskit later) | no |
+| screen reader | ARIA | ARIA (accesskit later) | no |
+
+Native menus, tray, DnD and deep links are host-side shell features; the app does
+not receive their events in V1. Images and animation are not V1 primitives.
 
 ## Degradation rules
 
@@ -106,8 +105,6 @@ thing:
 | Situation | Rule |
 | --- | --- |
 | Unknown kind | reject the tree; never ignore |
-| Image without image support | render alt text or a placeholder |
-| Animation without animation support | render the final state |
 | Hover/pointer without the feature | do not emit the event |
 | Dialog without the feature | inline the dialog content, or fail the effect |
 | Text too wide | ellipsis; wrap only where allowed |

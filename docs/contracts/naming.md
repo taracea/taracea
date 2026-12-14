@@ -98,7 +98,7 @@ registry history; it is not reused.
 | Props | `Props` | `Attrs`, `Attributes` | open | semantic properties |
 | Kind | `Kind` | `Primitive`, `Widget`, `Tag` | open | closed set |
 | Role | `Role` | `A11yRole` | open | closed set |
-| Host features | `Capabilities` | `Features`, `HostFeatures` | open | avoid confusion with platform authority (V2) |
+| Host features | `HostFeatures` | `Capabilities`, `Features` | accepted 2026-12-14 | separates medium features from platform authority |
 | Builder | `Element` | `El`, `Builder`, `Ui` | open | `Element::new` |
 | App method | `view` | `render`, `build` | accepted 2026-12-14 | kind is `container`; no conflict |
 | App method | `update` | `event`, `reduce` | open | ABI export is `event` |

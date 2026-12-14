@@ -237,7 +237,7 @@ The app names semantics, never colors. The host resolves these tokens:
   truecolor, 256, 16 or mono.
 - `color` in `Context` is the profile the app can rely on for text/glyph choices;
   it does not let the app pick colors.
-- `reduced_motion` disables interpolation on hosts with `animation`.
+- `reduced_motion` disables interpolation on hosts that animate.
 - Disabled, selected and focus states are host presentation; the app supplies
   the semantic state, not the style.
 
@@ -306,14 +306,8 @@ Rules:
 | --- | --- | --- | --- |
 | `hover` | yes | yes | no |
 | `pointer` | yes | yes | no |
-| `images` | yes | yes | no |
-| `animation` | yes | yes | no |
 | `clipboard` | yes | yes | maybe (OSC 52) |
 | `dialogs` | yes | yes | no |
-| `native_menus` | no | yes | no |
-| `tray` | no | yes | no |
-| `dnd` | no | yes | no |
-| `deep_links` | no | yes | no |
 | `screen_reader` | yes | yes | no |
 
 Degradation rules:
@@ -321,13 +315,15 @@ Degradation rules:
 | Situation | Rule |
 | --- | --- |
 | unknown kind | reject the tree; never ignore |
-| image without `images` | alt text or placeholder |
-| animation without `animation` | render the final state |
 | hover/pointer without the feature | do not emit the event |
 | dialog without `dialogs` | `Err(NotSupported)`; do not silently inline |
 | text too wide | ellipsis; wrap only where allowed |
 | interactive target smaller than a cell | grow to one cell |
 | clipboard without the feature | diagnostic; the app should have checked |
+
+`images` and `animation` are not V1 features; their degradation rules arrive with
+the primitives. Native menus, tray, DnD and deep links are host-side shell
+features, not app-visible features in V1.
 
 Silent degradation is a conformance failure.
 
