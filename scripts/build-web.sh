@@ -19,9 +19,9 @@ wasm-tools component new \
   -o target/taracea-web-host.component.wasm
 
 rm -rf "$out/app" "$out/host"
-npx --yes @bytecodealliance/jco@1.43.0 transpile \
+bun x @bytecodealliance/jco@1.43.0 transpile \
   target/taracea-files.component.wasm -o "$out/app" --name files
-npx --yes @bytecodealliance/jco@1.43.0 transpile \
+bun x @bytecodealliance/jco@1.43.0 transpile \
   target/taracea-web-host.component.wasm -o "$out/host" --name host
 
 echo "web bindings: $out"

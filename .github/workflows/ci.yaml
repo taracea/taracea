@@ -14,9 +14,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
+      - uses: oven-sh/setup-bun@v2
         with:
-          node-version: 22
+          bun-version: 1.4.5
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -81,7 +81,7 @@ jobs:
         run: ./scripts/build-web.sh
 
       - name: Smoke the wasm app and host
-        run: node scripts/smoke-web.mjs
+        run: bun scripts/smoke-web.mjs
 
       - name: Build web preview
         run: cargo build -p taracea-demo-host --bin taracea-files-web

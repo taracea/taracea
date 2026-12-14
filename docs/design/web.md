@@ -29,7 +29,7 @@ git. The server only serves them and exposes `POST /api/call` for the demo
 `fs.list` broker. `TARACEA_WEB_ADDR` and `TARACEA_WEB_GENERATED` override the
 address and the generated directory.
 
-`node scripts/smoke-web.mjs` exercises the transpiled app and host without a
+`bun scripts/smoke-web.mjs` exercises the transpiled app and host without a
 browser: mount, refresh, navigate and filter through the same event loop the
 client uses.
 
