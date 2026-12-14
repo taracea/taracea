@@ -29,3 +29,7 @@ taracea-wasm = { workspace = true }
 [[bin]]
 name = "taracea-files-tui"
 path = "src/bin/files-tui.rs"
+
+[[bin]]
+name = "taracea-files-wasm-tui"
+path = "src/bin/wasm-tui.rs"

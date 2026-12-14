@@ -200,7 +200,7 @@ fn session<A: App, B: Broker>(
 ) -> Result<(), TerminalError> {
     let mut stdout = io::stdout();
     let _guard = Guard::enter(&mut stdout)?;
-    host.mount(app)?;
+    host.mount_with(app, broker)?;
 
     loop {
         draw(&mut stdout, host.screen(), &status_line(host))?;

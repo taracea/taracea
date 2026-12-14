@@ -8,7 +8,7 @@ use taracea_conformance::FilesApp;
 use taracea_core::prelude::*;
 use taracea_demo_host::{FilesBroker, drive_wasm};
 use taracea_host_tui::TuiHost;
-use taracea_wasm::WasmHost;
+use taracea_wasm::{WasmApp, WasmHost};
 
 static NEXT: AtomicU64 = AtomicU64::new(0);
 
@@ -168,6 +168,59 @@ fn typing_in_the_filter_updates_the_listing() {
     assert_eq!(app.filter(), "be");
     assert!(host.screen().text().contains("beta.txt"));
     assert!(!host.screen().text().contains("alpha.txt"));
+}
+
+#[test]
+fn the_sandboxed_component_runs_in_the_tui_host() {
+    let Ok(wasm) = std::env::var("TARACEA_FILES_WASM") else {
+        eprintln!("TARACEA_FILES_WASM is not set; skipping the sandboxed session");
+        return;
+    };
+    let dir = TempDir::new();
+    std::fs::write(dir.0.join("alpha.txt"), b"alpha").unwrap();
+    let logs = dir.0.join("logs");
+    std::fs::create_dir(&logs).unwrap();
+    std::fs::write(logs.join("inner.txt"), b"inner").unwrap();
+    let broker = FilesBroker::new(&dir.0).unwrap();
+
+    let context = Context::new(Platform::Tui, Size::new(640.0, 384.0));
+    let mut app = WasmApp::from_file(wasm).unwrap();
+    let mut host = TuiHost::new(context).unwrap();
+    host.mount_with(&mut app, &broker).unwrap();
+    assert_eq!(app.error(), None);
+    assert!(
+        host.screen().text().contains("Files · ."),
+        "{}",
+        host.screen().text()
+    );
+
+    let refresh = KeyChord::new(KeyCode::Char('r')).with_modifiers(Modifiers {
+        ctrl: true,
+        ..Modifiers::NONE
+    });
+    host.dispatch_key_with(&mut app, refresh, &broker).unwrap();
+    assert_eq!(app.error(), None);
+    assert!(
+        host.screen().text().contains("alpha.txt"),
+        "{}",
+        host.screen().text()
+    );
+
+    let row = row_with_text(host.tree().unwrap(), "logs/");
+    host.focus_node(row);
+    host.dispatch_key_with(&mut app, KeyChord::new(KeyCode::Enter), &broker)
+        .unwrap();
+    assert_eq!(app.error(), None);
+    assert!(
+        host.screen().text().contains("Files · logs"),
+        "{}",
+        host.screen().text()
+    );
+    assert!(
+        host.screen().text().contains("inner.txt"),
+        "{}",
+        host.screen().text()
+    );
 }
 
 #[test]

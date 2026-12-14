@@ -29,9 +29,12 @@ pub mod bindings {
     });
 }
 
+mod app;
 mod convert;
 
 use bindings::Guest as AppWorld;
+
+pub use app::WasmApp;
 
 /// The concrete WIT package a Taracea app imports.
 pub const ABI_PACKAGE: &str = "taracea:app@1.0.0";

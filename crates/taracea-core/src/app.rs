@@ -31,6 +31,15 @@ pub trait App: Sized {
     /// Creates the initial state.
     fn init(context: &Context) -> Self;
 
+    /// Returns the first update for a freshly constructed app.
+    ///
+    /// Hosts call this once before delivering events. The default projects the
+    /// initial state with no effects; apps that must start work immediately,
+    /// such as a sandboxed guest running its `init`, override it.
+    fn start_update(&mut self, context: &Context) -> Update {
+        Update::new(self.view(context).build(), Effects::none())
+    }
+
     /// Projects the current state into an element.
     fn view(&self, context: &Context) -> Element;
 

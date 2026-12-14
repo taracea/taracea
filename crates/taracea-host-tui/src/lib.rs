@@ -260,9 +260,35 @@ impl TuiHost {
     /// Returns the first invalid tree, effect list or layout failure.
     pub fn mount<A: App>(&mut self, app: &mut A) -> Result<&Screen, TuiError> {
         let context = self.context.clone();
-        let update = Update::new(app.view(&context).build(), Effects::none());
+        let update = app.start_update(&context);
         self.apply_inner(update, true)?;
         self.deliver_pending(app)?;
+        Ok(&self.screen)
+    }
+
+    /// Mounts the first tree and executes its initial `call` effects.
+    ///
+    /// # Errors
+    ///
+    /// Returns the first invalid tree, effect list, layout failure or a call
+    /// cascade that exceeds the budget.
+    pub fn mount_with<A: App, B: Broker>(
+        &mut self,
+        app: &mut A,
+        broker: &B,
+    ) -> Result<&Screen, TuiError> {
+        let previous = self.capture_effects;
+        self.capture_effects = true;
+        let result = self.mount(app);
+        if let Err(error) = result {
+            self.capture_effects = previous;
+            self.effect_queue.clear();
+            return Err(error);
+        }
+        let result = self.deliver_effects(app, broker);
+        self.capture_effects = previous;
+        self.effect_queue.clear();
+        result?;
         Ok(&self.screen)
     }
 
@@ -1625,6 +1651,56 @@ mod tests {
         assert!(host.screen().text().contains("payload"));
         assert_eq!(app.value, "payload");
         assert_eq!(host.effects().len(), 0);
+    }
+
+    #[test]
+    fn mount_with_executes_calls_from_the_first_update() {
+        struct StartCall {
+            value: String,
+        }
+
+        impl App for StartCall {
+            fn init(_context: &Context) -> Self {
+                Self {
+                    value: "waiting".to_owned(),
+                }
+            }
+
+            fn start_update(&mut self, context: &Context) -> Update {
+                let tree = self.view(context).build();
+                Update::new(
+                    tree,
+                    Effects::none().with(Effect::call(3, "demo.start", b"hello".to_vec())),
+                )
+            }
+
+            fn view(&self, _context: &Context) -> Element {
+                Element::new(Kind::Column).child(Element::new(Kind::Text).text(self.value.clone()))
+            }
+
+            fn update(&mut self, event: Event, _context: &Context) -> Effects {
+                if let EventKind::Result = event.kind
+                    && let EventPayload::Result(Outcome::Ok(payload)) = event.payload
+                {
+                    self.value = String::from_utf8_lossy(&payload).into_owned();
+                }
+                Effects::none()
+            }
+        }
+
+        struct Echo;
+        impl Broker for Echo {
+            fn call(&self, request: &CallRequest) -> Outcome {
+                Outcome::Ok(request.params.clone())
+            }
+        }
+
+        let context = context(20, 4);
+        let mut app = StartCall::init(&context);
+        let mut host = TuiHost::new(context).unwrap();
+        host.mount_with(&mut app, &Echo).unwrap();
+        assert_eq!(app.value, "hello");
+        assert!(host.screen().text().contains("hello"));
     }
 
     #[test]

@@ -259,6 +259,34 @@ impl Element {
         Tree { root, nodes }
     }
 
+    /// Rebuilds an element tree from a flattened tree.
+    ///
+    /// A valid tree is pre-order, so building the result reproduces the same
+    /// ids, order and properties. This is the inverse of [`Element::build`]
+    /// for hosts that receive complete snapshots instead of elements.
+    #[must_use]
+    pub fn from_tree(tree: &Tree) -> Self {
+        Self::node_from(tree, tree.root)
+    }
+
+    fn node_from(tree: &Tree, id: NodeId) -> Self {
+        let Some(node) = tree.node(id) else {
+            return Self::new(Kind::Text);
+        };
+        Self {
+            kind: node.kind,
+            key: node.key,
+            role: node.role,
+            state: node.state,
+            props: node.props.clone(),
+            children: node
+                .children
+                .iter()
+                .map(|child| Self::node_from(tree, *child))
+                .collect(),
+        }
+    }
+
     fn push_into(self, nodes: &mut Vec<Node>) -> NodeId {
         let id = NodeId(nodes.len() as u32);
         let Element {
@@ -311,6 +339,23 @@ mod tests {
         assert_eq!(tree.root, NodeId(0));
         assert_eq!(tree.nodes[0].children, vec![NodeId(1), NodeId(2)]);
         assert_eq!(tree.nodes[2].children, vec![NodeId(3), NodeId(4)]);
+    }
+
+    #[test]
+    fn a_round_trip_through_a_tree_preserves_the_element() {
+        let tree = Element::new(Kind::Column)
+            .key(7)
+            .padding(Thickness::uniform(4.0))
+            .child(Element::new(Kind::Heading).text("Files"))
+            .child(
+                Element::new(Kind::Row)
+                    .gap(2.0)
+                    .child(Element::new(Kind::Button).text("Refresh").action(1))
+                    .child(Element::new(Kind::Text).role(Role::Status).text("idle")),
+            )
+            .build();
+        let rebuilt = Element::from_tree(&tree).build();
+        assert_eq!(rebuilt, tree);
     }
 
     #[test]
