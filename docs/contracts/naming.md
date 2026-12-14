@@ -4,7 +4,7 @@ Names are decisions. This registry lists every name that appears in the ABI, the
 Rust API, the WIT and the crates, with its status. A name is not final because a
 document uses it; it is final when this registry says so.
 
-**Status:** draft · 2026-12-14 · target: `taracea:app/guest@1`
+**Status:** ABI closed · 2026-12-14 · Rust/API names close in TN.10 · target: `taracea:app/guest@1`
 
 ## Status
 

@@ -1,9 +1,8 @@
 # Documentation
 
-- [design/](design/README.md) — the design of record for the framework (draft for
-  review).
+- [design/](design/README.md) — the design of record for the framework.
 - [contracts/](contracts/README.md) — normative interfaces: ABI, data, goldens,
-  layout and host (draft for review).
+  layout and host.
   - [review.md](contracts/review.md) — guided review tour, stop by stop.
   - [open-items.md](contracts/open-items.md) — pending decisions with IDs,
     proposals and triggers.

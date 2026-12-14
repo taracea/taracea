@@ -1,6 +1,6 @@
 # Design
 
-**Status:** draft for review · 2026-12-14 · target: `0.1.0` and later
+**Status:** accepted · 2026-12-14 · target: `0.1.0` and later
 
 Taracea is a cross-platform UI framework for systems tools. An app writes its
 interface once in Rust; the terminal, a desktop window and a browser render the

@@ -10,7 +10,7 @@ interface rendered as terminal cells, desktop windows and browser documents.
 
 > Status: `0.0.1` — name-holding release. It publishes the ABI identifier and
 > the version. The framework starts landing in `0.1.0`; the three hosts arrive
-> through `0.4.0`.
+> through `0.5.0`.
 >
 > The published `0.0.1` still reports the historical `taracea:ui@1`; the next
 > release moves to `taracea:app/guest@1`.
@@ -38,16 +38,17 @@ No runtime yet; the packages exist to pin the name and the ABI.
 ## Roadmap
 
 - `0.1.0` — semantic tree, `App` contract, headless host, golden tests.
-- `0.2.0` — shared layout engine and cell snapping; terminal host.
-- `0.3.0` — web host (DOM + ARIA).
-- `0.4.0` — desktop host (native shell + webview).
+- `0.2.0` — shared layout engine and snapping.
+- `0.3.0` — terminal host.
+- `0.4.0` — web host (DOM + ARIA).
+- `0.5.0` — desktop host (native shell + webview).
 
 ## Documentation
 
 - [taracea.github.io](https://taracea.github.io/) — the project site.
-- [docs/design](https://github.com/taracea/taracea/blob/main/docs/design/README.md) — the design of record (draft for review).
-- [docs/contracts](https://github.com/taracea/taracea/blob/main/docs/contracts/README.md) — normative ABI, data, wire, layout and host interfaces.
-- [review tour](https://github.com/taracea/taracea/blob/main/docs/contracts/review.md) and [open items](https://github.com/taracea/taracea/blob/main/docs/contracts/open-items.md) — the plan stop by stop, and every pending decision with an ID.
+- [docs/design](https://github.com/taracea/taracea/blob/main/docs/design/README.md) — the design of record.
+- [docs/contracts](https://github.com/taracea/taracea/blob/main/docs/contracts/README.md) — normative ABI, data, goldens, layout and host interfaces.
+- [review tour](https://github.com/taracea/taracea/blob/main/docs/contracts/review.md) and [open items](https://github.com/taracea/taracea/blob/main/docs/contracts/open-items.md) — the closed review, stop by stop, and every pending decision with an ID.
 - [docs/adr](https://github.com/taracea/taracea/tree/main/docs/adr) — architecture decisions: naming, shared layout, app artifact, desktop strategy, typed WIT ABI.
 - [docs/reference/telar.md](https://github.com/taracea/taracea/blob/main/docs/reference/telar.md) — prior art and what we borrow.
 - [docs/reference/designer-gist.md](https://github.com/taracea/taracea/blob/main/docs/reference/designer-gist.md) — a C# layout gist compared with the core names.

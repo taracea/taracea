@@ -3,7 +3,7 @@
 Normative interfaces between the pieces of Taracea. The [design](../design/README.md)
 explains why; these documents state what must be true.
 
-**Status:** draft for review · 2026-12-14 · target: `taracea:app/guest@1`
+**Status:** accepted · 2026-12-14 · target: `taracea:app/guest@1`
 
 The key words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are used as in RFC 2119.
 A MUST without a conformance test is a TODO, not a contract.
@@ -69,10 +69,10 @@ The Rust types in `taracea-core` MUST match [data.md](data.md) and the WIT
 interface in [`taracea-app.wit`](taracea-app.wit). If they do not, the code is
 wrong.
 
-## Proposed refinements
+## Resolved refinements
 
-The first design summary left several details open. This set of contracts
-resolves them as follows; each item is a proposal for review.
+The first design summary left several details open. This set of contracts resolves
+them as follows; each item was accepted in the review tour.
 
 1. **Core minimum.** The UI core has `init` and `dispatch`, no `describe`, no
    manifest and no grants. The component world is the contract; identity,

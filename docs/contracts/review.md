@@ -4,7 +4,7 @@ A guided pass over the whole plan: the design, the ADRs, the five contracts, the
 roadmap, the risks and the operations. Read it in order; each stop has one
 question and one decision.
 
-**Status:** draft for review · 2026-12-14 · target: `taracea:app/guest@1`
+**Status:** closed · 2026-12-14 · target: `taracea:app/guest@1` · Phase 0 accepted
 
 ## How to use this tour
 
@@ -267,11 +267,14 @@ not architecture, but they can block the plan.
 
 | # | Stop | What the plan says | Question to answer | OI | Decision |
 | --- | --- | --- | --- | --- | --- |
-| T11.1 | Precedence | Contract > conformance suite > design > code. | Do you accept that the contracts, not the design prose, are normative? | — | A / C / D |
-| T11.2 | Documentation hygiene | Indexes, relative links, WIT file, open-items register, this tour. | Is anything missing or hard to find? | — | A / C / D |
-| T11.3 | Acceptance | Accepting P0 closes Phase 0 and unblocks Phase 1. | Do you want to accept P0 as a block, or stop at each stop? | — | A / C / D |
+| T11.1 | Precedence | Contract > conformance suite > design > code. | Do you accept that the contracts, not the design prose, are normative? | — | A · 2026-12-14 |
+| T11.2 | Documentation hygiene | Indexes, relative links, WIT file, open-items register, this tour. | Is anything missing or hard to find? | — | A · 2026-12-14: links and WIT verified |
+| T11.3 | Acceptance | Accepting P0 closes Phase 0 and unblocks Phase 1. | Do you want to accept P0 as a block, or stop at each stop? | — | A · 2026-12-14: closed; TN.10 first |
 
-## Suggested order
+## Original suggested order
+
+The tour closed all three groups on 2026-12-14. The order is kept for future
+reopenings:
 
 1. **P0 first.** T2.1–T2.3, TN.1–TN.9, T3.0, T3.3, T4.2, T4.5, T4.8, T4.9,
    T4.11, T6.2 and T7.6 are the decisions that block Phase 1. Accepting them as a
@@ -281,12 +284,30 @@ not architecture, but they can block the plan.
 3. **P2 last.** Packaging, governance, domains, apps and releases can be decided
    while Phase 1 is in progress.
 
-## What happens after acceptance
+## What happens now
 
-- Accepted contract items are marked in the register, the ADRs are updated, and
-  the conformance tests are scheduled in Phase 1.
-- Accepted ADRs move from `proposed` to `accepted`.
-- Changed items reopen the related contract section; the tour restarts at that
-  stop.
+- Phase 0 is closed: the design, the five contracts, ADRs 0001–0005, the naming
+  pass and the operations decisions are accepted.
+- **TN.10** is the first Phase 1 commit: close the remaining Rust/API names in
+  [naming.md](naming.md) before public types are written.
 - The `scaffold` branch is rewritten against the contracts (OI-37): keep the
   workspace, CI and the taffy layout; drop the byte codec and historical names.
+- Phase 1 starts with the WIT world, `taracea-core`, `taracea-abi` bindings and
+  `taracea-conformance`; tree limits are enforced there.
+- Every accepted contract change gets a changelog entry with the ABI version and
+  a migration note (OI-43).
+
+## Closing summary
+
+- **98 stops** across naming, ABI, data, layout, host, roadmap, risks, operations
+  and closing; each has a recorded decision.
+- **5 contracts** (`abi`, `data`, `goldens`, `layout`, `host`) and **5 ADRs**
+  accepted.
+- **ABI:** typed WIT `taracea:app/guest@1`, world `guest`, `init`/`dispatch`;
+  concrete package `taracea:app@1.0.0`; no byte codec and no `WIRE_VERSION`.
+- **Host:** one shared layout engine, three media, logical command trace, host
+  features limited to `hover`, `pointer`, `clipboard`, `dialogs` and
+  `screen_reader`.
+- **Remaining items** are deferred with triggers or scheduled: TN.10 names,
+  IME/paste/`Context` 1.1/event extensions, TUI clipboard, domains, trademark and
+  derived name reservations. None blocks Phase 1.

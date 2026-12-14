@@ -50,7 +50,7 @@ Silence is not acceptance. A changed decision that is not recorded is drift.
 | OI-10 | Data/WIT | One props struct or a schema per kind? | One WIT record; no presence mask; unknown field names are a schema error. | accepted 2026-12-14 |
 | OI-11 | ABI | Does the app declare capabilities and operations? | No manifest in the UI core; embedder owns grants; V2 platform profile. | rejected for core · V2 |
 | OI-12 | Data | Can the app focus or scroll itself? | Host-owned; `focus` and `scroll_to` effects. | accepted 2026-12-14 |
-| OI-55 | Naming | Are the ABI and public API names final? | Package `taracea:app@1`, world `guest`; the rest is reviewed in `naming.md`. | open |
+| OI-55 | Naming | Are the ABI and public API names final? | ABI names accepted 2026-12-14; Rust/API names close in TN.10, the first Phase 1 commit. | open · TN.10 |
 | OI-58 | Scope | Is the manifest/describe/grants/signatures part of the UI core or the embedder? | Keep the UI core minimal; the embedder owns identity, grants, signatures and routing. | accepted 2026-12-14 |
 
 ### P1 — first host and V1
@@ -316,19 +316,20 @@ change.
 final, or are we still assuming them?
 
 **Proposal.** Treat every public name as a decision. [naming.md](naming.md) is the
-registry; the tour reviews it in TN.1–TN.9. The component form is accepted
+registry; the tour reviewed it in TN.1–TN.9. The component form is accepted
 (T3.1), the package is `taracea:app@1` and the world is `guest` (TN.1/TN.1b,
 2026-12-14). The ABI identifier is the component world
 `taracea:app/guest@1`; `describe` and the manifest are removed by T3.0.
-`init`/`dispatch`, `app.wasm`, the `container` kind and the event/effect names are
-still open.
+`init`/`dispatch`, `app.wasm`, `container`, `activate`, the kind/role/event/effect
+sets and the WIT surface are accepted. The remaining `open` rows are Rust/API
+names; they close in **TN.10**, the first Phase 1 commit, before public types are
+written.
 
 **Why it matters.** Names that cross the ABI are expensive to rename; names that
 only exist in Rust are cheaper. The `view`/`container` conflict is resolved; the
 remaining names are cheaper to change before code.
 
-**Close by.** Accept, change or defer each naming stop in [review.md](review.md);
-mark the name in [naming.md](naming.md).
+**Close by.** TN.10 for Rust/API names. ABI names are final.
 
 ### OI-58 — Core vs platform boundary
 
