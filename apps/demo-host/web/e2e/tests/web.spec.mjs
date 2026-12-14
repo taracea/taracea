@@ -34,26 +34,33 @@ async function settle(page, revision) {
   return frame(page);
 }
 
-function domNodes(page) {
-  return page.evaluate(() =>
-    Array.from(document.querySelectorAll("#stage [data-id]")).map((element) => ({
-      id: Number(element.dataset.id),
-      kind: element.dataset.kind,
-      role: element.dataset.role,
-      label: element.getAttribute("aria-label"),
-      selected: element.getAttribute("aria-selected"),
-      checked: element.getAttribute("aria-checked"),
-      expanded: element.getAttribute("aria-expanded"),
-      lines: Array.from(element.querySelectorAll(":scope > .line")).map(
-        (line) => line.textContent,
-      ),
-    })),
-  );
+// Sample the frame, the DOM and the active descendant in one task: a frame can
+// land between two evaluations, and that would compare different revisions.
+function mirrorSnapshot(page) {
+  return page.evaluate(() => ({
+    state: window.taracea.frame,
+    descendant: document
+      .getElementById("stage")
+      .getAttribute("aria-activedescendant"),
+    dom: Array.from(document.querySelectorAll("#stage [data-id]")).map(
+      (element) => ({
+        id: Number(element.dataset.id),
+        kind: element.dataset.kind,
+        role: element.dataset.role,
+        label: element.getAttribute("aria-label"),
+        selected: element.getAttribute("aria-selected"),
+        checked: element.getAttribute("aria-checked"),
+        expanded: element.getAttribute("aria-expanded"),
+        lines: Array.from(element.querySelectorAll(":scope > .line")).map(
+          (line) => line.textContent,
+        ),
+      }),
+    ),
+  }));
 }
 
 async function expectMirror(page) {
-  const state = await frame(page);
-  const dom = await domNodes(page);
+  const { state, dom, descendant } = await mirrorSnapshot(page);
   expect(dom.map((node) => node.id)).toEqual(state.nodes.map((node) => node.id));
 
   for (const [index, node] of state.nodes.entries()) {
@@ -79,7 +86,6 @@ async function expectMirror(page) {
     );
   }
 
-  const descendant = await page.getAttribute("#stage", "aria-activedescendant");
   if (state.focus == null) {
     expect(descendant).toBe("");
   } else {
@@ -204,6 +210,38 @@ test("the mirror follows focus and text edits", async ({ page }) => {
     ),
   );
   await expectMirror(page);
+});
+
+test("a viewport resize relayouts the DOM", async ({ page }) => {
+  await ready(page);
+  const before = await page.evaluate(() => {
+    const frame = window.taracea.frame;
+    const root = frame.nodes[0];
+    return {
+      id: root.id,
+      width: root.rect.width,
+    };
+  });
+
+  await page.setViewportSize({ width: 900, height: 700 });
+  // The resize event is debounced, and a font-metrics frame can land first, so
+  // wait for the viewport itself instead of any revision bump.
+  await page.waitForFunction(() => window.taracea.frame.viewport.width === 900);
+
+  const after = await page.evaluate((id) => {
+    const frame = window.taracea.frame;
+    const root = frame.nodes[0];
+    const element = document.getElementById(`node-${id}`);
+    return {
+      viewport: frame.viewport.width,
+      rectWidth: root.rect.width,
+      elementWidth: element.style.width,
+    };
+  }, before.id);
+
+  expect(before.width).not.toBe(after.rectWidth);
+  expect(after.viewport).toBe(900);
+  expect(after.elementWidth).toBe(`${Math.max(0, after.rectWidth)}px`);
 });
 
 test("IME composition replaces the preview and keeps the caret", async ({
