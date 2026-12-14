@@ -85,7 +85,7 @@ Silence is not acceptance. A changed decision that is not recorded is drift.
 | OI-48 | Effects | Opaque call params or a typed operation schema? | Opaque bytes; the embedder owns the operation schema and encoding. Reference V1 convention: UTF-8 JSON. | accepted 2026-12-14 |
 | OI-50 | Host | Tab order overrides beyond tree order? | Tree order only in V1; explicit tab order in 1.1. | deferred |
 | OI-51 | Host | Does TUI claim clipboard? | Only when OSC 52 is verified; otherwise false. | deferred 2026-12-14 · Phase 3 |
-| OI-57 | Release | Migrate the published `0.0.1` ABI string to `taracea:app/guest@1`? | Fold into `0.1.0`; `0.0.1` stays historical. | accepted 2026-12-14 |
+| OI-57 | Release | Migrate the published `0.0.1` ABI string to `taracea:app/guest@1`? | Fold into `0.1.0`; `0.0.1` stays historical. | done 2026-12-14 |
 | OI-60 | ABI | Does the produced component preserve the `guest` world name? | Host validates the imported `taracea:app/types@1.0.0` interface and exports; `guest` is a tooling/ABI-family label. | accepted 2026-12-14 |
 | OI-61 | Scope | Is a remote-UI service (the Anthracite model) part of Taracea's runtime? | No: the app runs on the host. A remote projection is an embedder layer built on a host. | accepted 2026-12-14 |
 | OI-59 | Naming | Adopt gist names: `Thickness`, `AxisAlignment`/`ContentAlignment`, `SpaceEvenly`? | Adopted 2026-12-14, including `SpaceEvenly`. | accepted |
@@ -473,10 +473,10 @@ host feature is a property of the medium, not a grant to a connection.
   a candidate for the container kind. `Thickness`, `AxisAlignment`,
   `ContentAlignment` and `SpaceEvenly` were adopted on 2026-12-14 (TN.6b). See
   [the reference](../reference/designer-gist.md).
-- **OI-57 — ABI migration.** `taracea 0.0.1` and `@taracea/core 0.0.1` expose
-  `taracea:ui@1`. The migration folds into `0.1.0`: the new component world is
-  `taracea:app/guest@1`, constants in Rust and npm change, and `0.0.1` stays in
-  registry history. Do not reuse the old string.
+- **OI-57 — ABI migration (done in `0.1.0`).** `taracea 0.0.1` and
+  `@taracea/core 0.0.1` exposed `taracea:ui@1`; `0.1.0` publishes the
+  `taracea:app/guest@1` component world in Rust and npm. `0.0.1` stays in
+  registry history; do not reuse the old string.
 
 ## P2 notes
 

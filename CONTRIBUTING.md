@@ -25,7 +25,7 @@ CI runs the same four commands on every pull request.
   error in review.
 - New primitives need: a `Kind`, a builder, a wire tag, a golden test and a
   documented degradation rule for hosts that cannot implement them.
-- ABI changes are additive. `taracea:ui@1` is immutable; a breaking change is a
+- ABI changes are additive. `taracea:app@1` is immutable; a breaking change is a
   new package version.
 - Commit messages: `type(scope): summary` (`feat`, `fix`, `docs`, `test`,
   `refactor`, `chore`).

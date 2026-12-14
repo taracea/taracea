@@ -81,11 +81,11 @@ actually plan to ship.
 The UI core has no manifest, no grants and no signatures. `Manifest`, `describe`
 and authorization live in the V2 platform profile, not in the core type table.
 
-**Migration.** `taracea 0.0.1` and `@taracea/core 0.0.1` expose the string
-`taracea:ui@1`. The new ABI family is `taracea:app/guest@1`; the Rust `ABI`
-constant may carry that string for diagnostics, but it is not a manifest. A new
-version must be published (OI-57). The old version remains in registry history; it
-is not reused.
+**Migration.** `taracea 0.0.1` and `@taracea/core 0.0.1` exposed the historical
+string `taracea:ui@1`. `0.1.0` publishes `taracea:app/guest@1` in Rust and npm
+(OI-57); the Rust `ABI` constant carries it for diagnostics, and it is not a
+manifest. The old version remains in registry history; the old string is not
+reused.
 
 ## Core types
 

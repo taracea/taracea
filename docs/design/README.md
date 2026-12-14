@@ -89,22 +89,19 @@ ADR, not a requirement for V1.
 
 ## What exists today
 
-- `0.0.1` on [crates.io](https://crates.io/crates/taracea), npm
-  (`@taracea/core`) and GitHub. It publishes the ABI identifier and the version;
-  it contains no framework.
-- `0.1.0` in this repository: `taracea-core`, `taracea-layout`, `taracea-wasm`,
-  `taracea-abi`, `taracea-conformance`, `taracea-headless`,
-  `taracea-host-core`, `taracea-host-tui`, `taracea-host-web`, the `apps/files`
-  component and the `apps/demo-host` embedder. Geometry, snapping, the shared
-  command trace, the sandboxed loader, the terminal cell renderer, focus, a real
-  `fs.list` broker, a sandboxed terminal session, themed truecolor/256/16/mono
-  output, mouse clicks and wheel scrolling are in place. The web preview runs the
-  app and the DOM host as wasm components through `jco`; the server only serves
-  the bindings and the demo broker.
-- The `scaffold` branch holds an early, compiling skeleton: a semantic tree,
-  events, effects, a taffy-based layout engine and a byte codec. It will be
-  rewritten against the contracts: keep the workspace, CI and the taffy layout;
-  drop the byte codec and the historical names.
+- `0.1.0` on [crates.io](https://crates.io/crates/taracea), npm
+  (`@taracea/core`) and GitHub: `taracea-core`, `taracea-layout`,
+  `taracea-wasm`, `taracea-abi`, `taracea-conformance`, `taracea-headless`,
+  `taracea-host-core`, `taracea-host-tui`, `taracea-host-web`,
+  `taracea-host-web-wasm`, `taracea-host-desktop` and the `taracea` facade.
+  Geometry, snapping, the shared command trace, the sandboxed loader, the
+  terminal cell renderer, focus, a real `fs.list` broker, selection and
+  clipboard, horizontal scroll, the DOM renderer, the desktop GTK shell and its
+  wasmtime sandbox are in place. The `apps/files` component and the
+  `apps/demo-host` embedder run on the terminal, browser and desktop hosts from
+  the same artifact.
+- `0.0.1` remains in registry history as the name-holding release with the
+  historical `taracea:ui@1` string.
 - This design, the contracts, and the naming ADR.
 
 ## How this document changes
