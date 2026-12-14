@@ -86,7 +86,7 @@
               "right": 0.0,
               "top": 0.0
             },
-            "shrink": 1.0,
+            "shrink": 0.0,
             "text": "Files",
             "value": null,
             "wrap": false
@@ -127,7 +127,7 @@
               "right": 0.0,
               "top": 0.0
             },
-            "shrink": 1.0,
+            "shrink": 0.0,
             "text": null,
             "value": "",
             "wrap": false
@@ -212,7 +212,7 @@
               "right": 0.0,
               "top": 0.0
             },
-            "shrink": 1.0,
+            "shrink": 0.0,
             "text": "Refresh",
             "value": null,
             "wrap": false
@@ -338,7 +338,7 @@
               "right": 0.0,
               "top": 0.0
             },
-            "shrink": 1.0,
+            "shrink": 0.0,
             "text": "Local",
             "value": null,
             "wrap": false
@@ -379,7 +379,7 @@
               "right": 0.0,
               "top": 0.0
             },
-            "shrink": 1.0,
+            "shrink": 0.0,
             "text": "Remote",
             "value": null,
             "wrap": false
@@ -510,7 +510,7 @@
               "right": 0.0,
               "top": 0.0
             },
-            "shrink": 1.0,
+            "shrink": 0.0,
             "text": "alpha",
             "value": null,
             "wrap": false
@@ -551,7 +551,7 @@
               "right": 0.0,
               "top": 0.0
             },
-            "shrink": 1.0,
+            "shrink": 0.0,
             "text": "5 B",
             "value": null,
             "wrap": false
@@ -636,7 +636,7 @@
               "right": 0.0,
               "top": 0.0
             },
-            "shrink": 1.0,
+            "shrink": 0.0,
             "text": "beta",
             "value": null,
             "wrap": false
@@ -677,7 +677,7 @@
               "right": 0.0,
               "top": 0.0
             },
-            "shrink": 1.0,
+            "shrink": 0.0,
             "text": "4 B",
             "value": null,
             "wrap": false
@@ -762,7 +762,7 @@
               "right": 0.0,
               "top": 0.0
             },
-            "shrink": 1.0,
+            "shrink": 0.0,
             "text": "gamma",
             "value": null,
             "wrap": false
@@ -803,7 +803,7 @@
               "right": 0.0,
               "top": 0.0
             },
-            "shrink": 1.0,
+            "shrink": 0.0,
             "text": "5 B",
             "value": null,
             "wrap": false
@@ -888,7 +888,7 @@
               "right": 0.0,
               "top": 0.0
             },
-            "shrink": 1.0,
+            "shrink": 0.0,
             "text": "item-1",
             "value": null,
             "wrap": false
@@ -929,7 +929,7 @@
               "right": 0.0,
               "top": 0.0
             },
-            "shrink": 1.0,
+            "shrink": 0.0,
             "text": "6 B",
             "value": null,
             "wrap": false
@@ -970,7 +970,7 @@
               "right": 0.0,
               "top": 0.0
             },
-            "shrink": 1.0,
+            "shrink": 0.0,
             "text": "4 items",
             "value": null,
             "wrap": false

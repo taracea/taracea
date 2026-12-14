@@ -27,7 +27,11 @@ impl Element {
     pub fn new(kind: Kind) -> Self {
         let mut props = Props::default();
         match kind {
-            Kind::Button | Kind::TextBox => props.focusable = true,
+            Kind::Button | Kind::TextBox => {
+                props.focusable = true;
+                props.shrink = 0.0;
+            }
+            Kind::Text | Kind::Heading => props.shrink = 0.0,
             Kind::Spacer => {
                 props.grow = 1.0;
                 props.shrink = 1.0;
@@ -313,6 +317,7 @@ mod tests {
     fn applies_kind_defaults() {
         let button = Element::new(Kind::Button).build();
         assert!(button.nodes[0].props.focusable);
+        assert_eq!(button.nodes[0].props.shrink, 0.0);
         assert_eq!(button.nodes[0].role, Role::Button);
 
         let table = Element::new(Kind::Table).build();

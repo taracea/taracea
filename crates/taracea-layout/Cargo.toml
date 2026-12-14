@@ -1,0 +1,22 @@
+[package]
+name = "taracea-layout"
+description = "Shared flex layout and per-media snapping for the Taracea cross-platform UI framework."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+keywords = ["gui", "tui", "wasm", "layout", "flexbox"]
+categories = ["gui"]
+
+[dependencies]
+taracea-core = { workspace = true }
+taffy = { workspace = true }
+unicode-linebreak = { workspace = true }
+unicode-segmentation = { workspace = true }
+unicode-width = { workspace = true }
+
+[package.metadata.docs.rs]
+all-features = true
