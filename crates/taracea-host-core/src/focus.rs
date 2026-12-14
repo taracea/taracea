@@ -8,13 +8,15 @@ use taracea_core::{Node, NodeId, Tree};
 
 /// A stable reference to a focus target across tree updates.
 #[derive(Clone, PartialEq, Eq, Debug)]
-pub(crate) struct FocusAnchor {
-    pub(crate) key: Option<u64>,
-    pub(crate) path: Vec<usize>,
+pub struct FocusAnchor {
+    /// The nearest keyed ancestor's key, when one exists.
+    pub key: Option<u64>,
+    /// Child indices from the anchor node to the target.
+    pub path: Vec<usize>,
 }
 
 /// Parent of every node, with the index in the parent's children.
-pub(crate) fn parents(tree: &Tree) -> Vec<Option<(NodeId, usize)>> {
+pub fn parents(tree: &Tree) -> Vec<Option<(NodeId, usize)>> {
     let mut parents = vec![None; tree.len()];
     for node in &tree.nodes {
         for (index, child) in node.children.iter().enumerate() {
@@ -25,7 +27,7 @@ pub(crate) fn parents(tree: &Tree) -> Vec<Option<(NodeId, usize)>> {
 }
 
 /// Disabled state for every node, inherited from ancestors.
-pub(crate) fn disabled_flags(tree: &Tree) -> Vec<bool> {
+pub fn disabled_flags(tree: &Tree) -> Vec<bool> {
     let mut flags = vec![false; tree.len()];
     let mut stack = vec![(tree.root, false)];
     while let Some((id, inherited)) = stack.pop() {
@@ -42,7 +44,7 @@ pub(crate) fn disabled_flags(tree: &Tree) -> Vec<bool> {
 }
 
 /// Focusable nodes in pre-order, skipping disabled subtrees.
-pub(crate) fn order(tree: &Tree) -> Vec<NodeId> {
+pub fn order(tree: &Tree) -> Vec<NodeId> {
     let disabled = disabled_flags(tree);
     let mut focusable = Vec::new();
     let mut stack = vec![tree.root];
@@ -61,11 +63,7 @@ pub(crate) fn order(tree: &Tree) -> Vec<NodeId> {
 }
 
 /// Builds the anchor of a node in the current tree.
-pub(crate) fn anchor(
-    tree: &Tree,
-    parents: &[Option<(NodeId, usize)>],
-    id: NodeId,
-) -> Option<FocusAnchor> {
+pub fn anchor(tree: &Tree, parents: &[Option<(NodeId, usize)>], id: NodeId) -> Option<FocusAnchor> {
     tree.node(id)?;
     let mut current = id;
     let mut path = Vec::new();
@@ -92,7 +90,7 @@ pub(crate) fn anchor(
 }
 
 /// Resolves an anchor against a tree.
-pub(crate) fn resolve(tree: &Tree, anchor: &FocusAnchor) -> Option<NodeId> {
+pub fn resolve(tree: &Tree, anchor: &FocusAnchor) -> Option<NodeId> {
     let mut current = match anchor.key {
         Some(key) => tree.nodes.iter().find(|node| node.key == Some(key))?.id,
         None => tree.root,
@@ -105,7 +103,7 @@ pub(crate) fn resolve(tree: &Tree, anchor: &FocusAnchor) -> Option<NodeId> {
 }
 
 /// Whether a node can receive focus in a tree with the given disabled flags.
-pub(crate) fn is_focusable(tree: &Tree, id: NodeId, disabled: &[bool]) -> bool {
+pub fn is_focusable(tree: &Tree, id: NodeId, disabled: &[bool]) -> bool {
     tree.node(id)
         .is_some_and(|node: &Node| !disabled[id.index()] && node.props.focusable)
 }

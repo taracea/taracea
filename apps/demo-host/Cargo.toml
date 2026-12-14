@@ -19,11 +19,13 @@ name = "taracea-demo-host"
 path = "src/main.rs"
 
 [dependencies]
-serde_json = "1"
+serde = { workspace = true }
+serde_json = { workspace = true }
 taracea-conformance = { workspace = true }
 taracea-core = { workspace = true }
 taracea-host-core = { workspace = true }
 taracea-host-tui = { workspace = true }
+taracea-host-web = { workspace = true }
 taracea-wasm = { workspace = true }
 
 [[bin]]
@@ -33,3 +35,7 @@ path = "src/bin/files-tui.rs"
 [[bin]]
 name = "taracea-files-wasm-tui"
 path = "src/bin/wasm-tui.rs"
+
+[[bin]]
+name = "taracea-files-web"
+path = "src/bin/web-preview.rs"

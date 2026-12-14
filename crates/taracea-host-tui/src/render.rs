@@ -7,9 +7,9 @@ use taracea_layout::{SnappedLayout, SnappedTextLine};
 use unicode_width::UnicodeWidthChar;
 
 use crate::cell::{Attrs, Screen, Style};
-use crate::focus;
-use crate::scroll::{Clip, ScrollView};
 use crate::theme::Palette;
+use taracea_host_core::focus;
+use taracea_host_core::scroll::{Clip, ScrollView};
 
 /// Paints text and the focus ring for the committed frame.
 pub(crate) fn paint(

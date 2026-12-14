@@ -71,3 +71,21 @@ jobs:
         run: |
           TARACEA_FILES_WASM=$PWD/files.wasm \
             cargo test -p taracea-demo-host --test broker_call
+
+      - name: Build web preview
+        run: cargo build -p taracea-demo-host --bin taracea-files-web
+
+      - name: Smoke the web preview
+        run: |
+          mkdir -p /tmp/taracea-web
+          echo hi > /tmp/taracea-web/a.txt
+          ./target/debug/taracea-files-web /tmp/taracea-web &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for _ in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:5180/health > /dev/null; then break; fi
+            sleep 0.25
+          done
+          curl -fsS http://127.0.0.1:5180/health
+          curl -fsS http://127.0.0.1:5180/api/state > /dev/null
+          curl -fsS http://127.0.0.1:5180/ | grep -q "Taracea"

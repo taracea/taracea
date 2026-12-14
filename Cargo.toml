@@ -11,6 +11,7 @@ members = [
     "crates/taracea-headless",
     "crates/taracea-host-core",
     "crates/taracea-host-tui",
+    "crates/taracea-host-web",
     "crates/taracea-layout",
     "crates/taracea-wasm",
 ]
@@ -32,8 +33,11 @@ taracea-conformance = { version = "0.1.0", path = "crates/taracea-conformance" }
 taracea-headless = { version = "0.1.0", path = "crates/taracea-headless" }
 taracea-host-core = { version = "0.1.0", path = "crates/taracea-host-core" }
 taracea-host-tui = { version = "0.1.0", path = "crates/taracea-host-tui" }
+taracea-host-web = { version = "0.1.0", path = "crates/taracea-host-web" }
 taracea-layout = { version = "0.1.0", path = "crates/taracea-layout" }
 taracea-wasm = { version = "0.1.0", path = "crates/taracea-wasm" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 taffy = "0.16"
 unicode-linebreak = "0.1"
 unicode-segmentation = "1"

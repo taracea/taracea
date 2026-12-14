@@ -9,6 +9,9 @@
 #![warn(missing_docs)]
 #![warn(rustdoc::broken_intra_doc_links)]
 
+pub mod focus;
+pub mod scroll;
+
 use std::collections::HashMap;
 
 use taracea_core::prelude::*;

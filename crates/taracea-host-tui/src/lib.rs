@@ -15,17 +15,14 @@
 #![warn(rustdoc::broken_intra_doc_links)]
 
 mod cell;
-mod focus;
 mod render;
-mod scroll;
 pub mod terminal;
 mod theme;
 
 use taracea_core::prelude::*;
-use taracea_host_core::{Broker, create_all, diff, push_geometry, push_theme};
-
-use crate::focus::FocusAnchor;
-use crate::scroll::ScrollWindow;
+use taracea_host_core::focus::FocusAnchor;
+use taracea_host_core::scroll::ScrollWindow;
+use taracea_host_core::{Broker, create_all, diff, focus, push_geometry, push_theme, scroll};
 use taracea_layout::{
     Layout, LayoutRequest, MonospaceMetrics, SnappedLayout, compute_validated, snap_cells,
 };

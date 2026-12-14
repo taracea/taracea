@@ -1,0 +1,28 @@
+[package]
+name = "taracea-host-web"
+description = "DOM snapshot host for the Taracea cross-platform UI framework."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+keywords = ["gui", "web", "dom", "wasm"]
+categories = ["gui", "web-programming"]
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+serde = { workspace = true }
+taracea-core = { workspace = true }
+taracea-host-core = { workspace = true }
+taracea-layout = { workspace = true }
+unicode-width = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }
+
+[package.metadata.docs.rs]
+all-features = true

@@ -1,0 +1,100 @@
+:root {
+  --surface: #0f1419;
+  --surface-raised: #171d24;
+  --text: #e6edf3;
+  --text-muted: #9aa7b3;
+  --accent: #4c9aff;
+  --accent-text: #08111a;
+  --danger: #ff7b72;
+  --focus: #4c9aff;
+  --selection: #1f3a5f;
+  --disabled: #5c6773;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: var(--surface);
+  color: var(--text);
+}
+
+body {
+  font-family: "DejaVu Sans Mono", "Liberation Mono", "Courier New", monospace;
+  font-size: 13.33px;
+  line-height: 16px;
+  -webkit-font-smoothing: antialiased;
+}
+
+#stage {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  outline: none;
+}
+
+.node {
+  position: absolute;
+  overflow: visible;
+  color: var(--text);
+}
+
+.node.clips {
+  overflow: hidden;
+}
+
+.node.kind-button,
+.node.kind-textbox {
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 16%, transparent);
+}
+
+.node.kind-button {
+  cursor: pointer;
+}
+
+.node.kind-table {
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 12%, transparent);
+}
+
+.node.disabled {
+  cursor: default;
+}
+
+.node.hover {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.node.focus {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.line {
+  position: absolute;
+  overflow: hidden;
+  white-space: pre;
+  pointer-events: none;
+}
+
+.caret {
+  position: absolute;
+  width: 2px;
+  background: var(--text);
+  animation: blink 1s steps(1) infinite;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}

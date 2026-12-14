@@ -14,18 +14,24 @@ use crate::focus::{self, FocusAnchor};
 
 /// A persisted scroll offset for one container.
 #[derive(Clone, Debug)]
-pub(crate) struct ScrollWindow {
-    pub(crate) anchor: FocusAnchor,
-    pub(crate) y: i32,
+pub struct ScrollWindow {
+    /// Identity of the scroll container.
+    pub anchor: FocusAnchor,
+    /// Vertical offset in the snapped unit of the host: cells or pixels.
+    pub y: i32,
 }
 
-/// A cell rectangle used as a clip.
+/// A cell or pixel rectangle used as a clip.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(crate) struct Clip {
-    pub(crate) x0: i32,
-    pub(crate) y0: i32,
-    pub(crate) x1: i32,
-    pub(crate) y1: i32,
+pub struct Clip {
+    /// Left edge, inclusive.
+    pub x0: i32,
+    /// Top edge, inclusive.
+    pub y0: i32,
+    /// Right edge, exclusive.
+    pub x1: i32,
+    /// Bottom edge, exclusive.
+    pub y1: i32,
 }
 
 impl Clip {
@@ -58,7 +64,8 @@ impl Clip {
         }
     }
 
-    pub(crate) fn contains_row(self, y: i32) -> bool {
+    /// Whether a row of the snapped unit lies inside the clip.
+    pub fn contains_row(self, y: i32) -> bool {
         y >= self.y0 && y < self.y1
     }
 }
@@ -84,14 +91,14 @@ impl From<taracea_layout::SnappedRect> for Rect {
 
 /// Per-node offsets and clips for one frame.
 #[derive(Clone, Debug)]
-pub(crate) struct ScrollView {
+pub struct ScrollView {
     offsets: Vec<i32>,
     clips: Vec<Option<Clip>>,
 }
 
 impl ScrollView {
     /// Builds the frame view from the committed windows.
-    pub(crate) fn build(
+    pub fn build(
         tree: &Tree,
         snapped: &SnappedLayout,
         windows: &[ScrollWindow],
@@ -139,28 +146,28 @@ impl ScrollView {
     }
 
     /// The vertical offset applied to a node's content.
-    pub(crate) fn offset(&self, id: NodeId) -> i32 {
+    pub fn offset(&self, id: NodeId) -> i32 {
         self.offsets.get(id.index()).copied().unwrap_or(0)
     }
 
     /// The clip inherited from ancestors, if any.
-    pub(crate) fn clip(&self, id: NodeId) -> Option<Clip> {
+    pub fn clip(&self, id: NodeId) -> Option<Clip> {
         self.clips.get(id.index()).copied().flatten()
     }
 }
 
 /// Whether a node is a scroll container.
-pub(crate) fn is_scroll(node: &Node) -> bool {
+pub fn is_scroll(node: &Node) -> bool {
     node.props.overflow == Overflow::Scroll
 }
 
 /// Whether a node clips its content.
-pub(crate) fn is_clip(node: &Node) -> bool {
+pub fn is_clip(node: &Node) -> bool {
     node.props.overflow != Overflow::Visible
 }
 
 /// The maximum vertical offset for a container, in cells.
-pub(crate) fn max_offset(tree: &Tree, snapped: &SnappedLayout, id: NodeId) -> i32 {
+pub fn max_offset(tree: &Tree, snapped: &SnappedLayout, id: NodeId) -> i32 {
     let Some(node) = tree.node(id) else {
         return 0;
     };
@@ -178,11 +185,7 @@ pub(crate) fn max_offset(tree: &Tree, snapped: &SnappedLayout, id: NodeId) -> i3
 }
 
 /// Finds the nearest scroll container above a node.
-pub(crate) fn nearest(
-    tree: &Tree,
-    parents: &[Option<(NodeId, usize)>],
-    id: NodeId,
-) -> Option<NodeId> {
+pub fn nearest(tree: &Tree, parents: &[Option<(NodeId, usize)>], id: NodeId) -> Option<NodeId> {
     let mut current = id;
     loop {
         let (parent, _) = parents.get(current.index()).copied().flatten()?;
@@ -195,7 +198,7 @@ pub(crate) fn nearest(
 }
 
 /// The persisted offset of a container, if any.
-pub(crate) fn window_y(tree: &Tree, windows: &[ScrollWindow], id: NodeId) -> Option<i32> {
+pub fn window_y(tree: &Tree, windows: &[ScrollWindow], id: NodeId) -> Option<i32> {
     windows
         .iter()
         .find(|window| focus::resolve(tree, &window.anchor) == Some(id))
@@ -214,7 +217,7 @@ fn set_window_y(tree: &Tree, windows: &mut [ScrollWindow], id: NodeId, y: i32) -
 /// Rebuilds the window list for a new tree and clamps every offset.
 ///
 /// Returns the containers whose offset changed.
-pub(crate) fn reconcile(
+pub fn reconcile(
     tree: &Tree,
     snapped: &SnappedLayout,
     windows: &mut Vec<ScrollWindow>,
@@ -247,7 +250,7 @@ pub(crate) fn reconcile(
 /// Reveals a node in its nearest scroll container.
 ///
 /// Returns the changed container and its new offset.
-pub(crate) fn reveal(
+pub fn reveal(
     tree: &Tree,
     snapped: &SnappedLayout,
     windows: &mut [ScrollWindow],
