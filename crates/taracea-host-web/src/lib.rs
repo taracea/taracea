@@ -28,6 +28,7 @@ pub const CELL: CellMetrics = CellMetrics::new(8.0, 16.0);
 
 /// Lines moved by one wheel notch.
 const WHEEL_ROWS: i32 = 3;
+const WHEEL_COLS: i32 = 4;
 
 /// Why the web host rejected a context or update.
 #[derive(Clone, Debug, PartialEq)]
@@ -703,6 +704,27 @@ impl WebHost {
 
     /// Scrolls the nearest scroll container under the pointer.
     pub fn wheel(&mut self, x: f32, y: f32, lines: i32) -> Vec<Event> {
+        self.wheel_at(
+            x,
+            y,
+            0,
+            lines.saturating_mul(WHEEL_ROWS.saturating_mul(self.cell.height as i32)),
+        )
+    }
+
+    /// Scrolls the nearest scroll container horizontally.
+    ///
+    /// `columns` is positive to reveal content further right.
+    pub fn wheel_h(&mut self, x: f32, y: f32, columns: i32) -> Vec<Event> {
+        self.wheel_at(
+            x,
+            y,
+            columns.saturating_mul(WHEEL_COLS.saturating_mul(self.cell.width as i32)),
+            0,
+        )
+    }
+
+    fn wheel_at(&mut self, x: f32, y: f32, dx: i32, dy: i32) -> Vec<Event> {
         self.pointer = Some((x, y));
         let Some(target) = self.hit_test(x, y) else {
             return Vec::new();
@@ -719,22 +741,12 @@ impl WebHost {
         let Some(container) = container else {
             return Vec::new();
         };
-        let max = scroll::max_offset(tree, snapped, container);
-        let current = scroll::window_y(tree, &self.scroll, container).unwrap_or(0);
-        let step = lines.saturating_mul(WHEEL_ROWS.saturating_mul(self.cell.height as i32));
-        let next = (current + step).clamp(0, max);
-        if next == current {
-            return Vec::new();
-        }
-        let Some(index) = self
-            .scroll
-            .iter()
-            .position(|window| focus::resolve(tree, &window.anchor) == Some(container))
+        let Some((container, next_x, next_y)) =
+            scroll::scroll_by(tree, snapped, &mut self.scroll, container, dx, dy)
         else {
             return Vec::new();
         };
-        self.scroll[index].y = next;
-        self.rebuild_scroll_trace(&[(container, next)], false);
+        self.rebuild_scroll_trace(&[(container, next_x, next_y)], false);
         self.hover_events(x, y)
     }
 
@@ -778,6 +790,7 @@ impl WebHost {
                     .copied()
                     .unwrap_or_default();
                 let offset = view.offset(node.id);
+                let offset_x = view.offset_x(node.id);
                 let text = node_text(node);
                 let lines = snapped
                     .text
@@ -792,7 +805,7 @@ impl WebHost {
                                 let slice =
                                     full.get(line.byte_start as usize..line.byte_end as usize)?;
                                 Some(LineState {
-                                    x: line.rect.x,
+                                    x: line.rect.x - offset_x,
                                     y: line.rect.y - offset,
                                     width: line.rect.width,
                                     height: line.rect.height,
@@ -808,7 +821,7 @@ impl WebHost {
                     kind: node.kind.as_str(),
                     role: node.role.as_str(),
                     rect: RectState {
-                        x: rect.x,
+                        x: rect.x - offset_x,
                         y: rect.y - offset,
                         width: rect.width,
                         height: rect.height,
@@ -839,6 +852,7 @@ impl WebHost {
         let tree = self.tree.as_ref()?;
         let snapped = self.snapped.as_ref()?;
         let offset = view.offset(focus);
+        let offset_x = view.offset_x(focus);
         let block = snapped.text.iter().find(|block| block.node == focus)?;
         let line = block.lines.first()?;
         let caret = edit.caret.min(edit.text.len());
@@ -853,7 +867,7 @@ impl WebHost {
         let _ = tree.node(focus)?;
         Some(CaretState {
             node: focus.0,
-            x: line.rect.x + advance.round() as i32,
+            x: line.rect.x - offset_x + advance.round() as i32,
             y: line.rect.y - offset,
             height: if line.rect.height > 0 {
                 line.rect.height
@@ -869,12 +883,13 @@ impl WebHost {
         let (start, end) = edit.selection()?;
         let snapped = self.snapped.as_ref()?;
         let offset = view.offset(focus);
+        let offset_x = view.offset_x(focus);
         let block = snapped.text.iter().find(|block| block.node == focus)?;
         let line = block.lines.first()?;
         let start = clamp_caret(&edit.text, start);
         let end = clamp_caret(&edit.text, end);
-        let x0 = line.rect.x + self.advance(&edit.text[..start]);
-        let x1 = line.rect.x + self.advance(&edit.text[..end]);
+        let x0 = line.rect.x - offset_x + self.advance(&edit.text[..start]);
+        let x1 = line.rect.x - offset_x + self.advance(&edit.text[..end]);
         Some(SelectionState {
             node: focus.0,
             start: start as u32,
@@ -1068,10 +1083,10 @@ impl WebHost {
                 node: next_focus.map(|id| id.0),
             });
         }
-        for (id, y) in &changes {
+        for (id, x, y) in &changes {
             trace.push(Command::Scroll {
                 node: id.0,
-                x: 0.0,
+                x: *x as f32,
                 y: *y as f32,
             });
         }
@@ -1187,19 +1202,20 @@ impl WebHost {
             return true;
         };
         self.scroll[index].y = target;
-        self.rebuild_scroll_trace(&[(container, target)], false);
+        let x = self.scroll[index].x;
+        self.rebuild_scroll_trace(&[(container, x, target)], false);
         self.queue_hover();
         true
     }
 
-    fn reveal_focused(&mut self) -> Option<(NodeId, i32)> {
+    fn reveal_focused(&mut self) -> Option<(NodeId, i32, i32)> {
         let focus = self.focus?;
         let tree = self.tree.as_ref()?;
         let snapped = self.snapped.as_ref()?;
         scroll::reveal(tree, snapped, &mut self.scroll, focus, ScrollAlign::Nearest)
     }
 
-    fn rebuild_scroll_trace(&mut self, changes: &[(NodeId, i32)], focus_changed: bool) {
+    fn rebuild_scroll_trace(&mut self, changes: &[(NodeId, i32, i32)], focus_changed: bool) {
         let (Some(tree), Some(layout)) = (self.tree.as_ref(), self.layout.as_ref()) else {
             return;
         };
@@ -1211,10 +1227,10 @@ impl WebHost {
                 node: self.focus.map(|id| id.0),
             });
         }
-        for (id, y) in changes {
+        for (id, x, y) in changes {
             trace.push(Command::Scroll {
                 node: id.0,
-                x: 0.0,
+                x: *x as f32,
                 y: *y as f32,
             });
         }
@@ -1249,7 +1265,8 @@ impl WebHost {
                 continue;
             };
             let offset = view.offset(node.id);
-            let x0 = rect.x as f32;
+            let offset_x = view.offset_x(node.id);
+            let x0 = (rect.x - offset_x) as f32;
             let y0 = (rect.y - offset) as f32;
             if x < x0 || x >= x0 + rect.width as f32 || y < y0 || y >= y0 + rect.height as f32 {
                 continue;
@@ -1492,10 +1509,10 @@ fn next_boundary(text: &str, caret: usize) -> usize {
     index
 }
 
-fn record_change(changes: &mut Vec<(NodeId, i32)>, change: Option<(NodeId, i32)>) {
-    if let Some((id, y)) = change {
-        changes.retain(|(node, _)| *node != id);
-        changes.push((id, y));
+fn record_change(changes: &mut Vec<(NodeId, i32, i32)>, change: Option<(NodeId, i32, i32)>) {
+    if let Some((id, x, y)) = change {
+        changes.retain(|(node, _, _)| *node != id);
+        changes.push((id, x, y));
     }
 }
 
@@ -1823,6 +1840,53 @@ mod tests {
     fn rejects_a_non_web_context() {
         let context = Context::new(Platform::Tui, Size::new(640.0, 384.0));
         assert_eq!(WebHost::new(context).unwrap_err(), WebError::NotWeb);
+    }
+
+    #[test]
+    fn a_wide_row_scrolls_horizontally() {
+        struct Wide;
+
+        impl App for Wide {
+            fn init(_context: &Context) -> Self {
+                Self
+            }
+
+            fn view(&self, _context: &Context) -> Element {
+                Element::new(Kind::Column).child(
+                    Element::new(Kind::Table).label("wide").child(
+                        Element::new(Kind::Row).child(
+                            Element::new(Kind::Text)
+                                .role(Role::Cell)
+                                .text("x".repeat(400)),
+                        ),
+                    ),
+                )
+            }
+
+            fn update(&mut self, _event: Event, _context: &Context) -> Effects {
+                Effects::none()
+            }
+        }
+
+        let mut host = WebHost::new(context(320.0, 200.0)).unwrap();
+        let mut app = Wide;
+        host.mount(&mut app).unwrap();
+        let table = host
+            .tree()
+            .unwrap()
+            .nodes
+            .iter()
+            .find(|node| node.kind == Kind::Table)
+            .unwrap()
+            .id;
+        let rect = host.state().nodes[table.index()].rect;
+        let x = rect.x as f32 + rect.width as f32 / 2.0;
+        let y = rect.y as f32 + rect.height as f32 / 2.0;
+
+        let before = host.state().nodes[3].lines[0].x;
+        let _ = host.wheel_h(x, y, 1);
+        let after = host.state().nodes[3].lines[0].x;
+        assert!(after < before, "line moved left: {before} -> {after}");
     }
 
     #[test]

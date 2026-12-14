@@ -120,17 +120,19 @@ the host never sees a raw terminal mouse event.
 
 ## Scrolling
 
-A node with `overflow = scroll` owns a vertical, cell-aligned offset. Painting
-translates its descendants and clips them to the container rectangle and every
-ancestor clip. The offset is keyed by identity, clamped when the content shrinks
-and reported as a `scroll` command.
+A node with `overflow = scroll` owns cell-aligned `(x, y)` offsets. Painting
+translates its descendants and clips them to the container rectangle minus the
+offset and every ancestor clip. Offsets are keyed by identity, clamped when the
+content shrinks and reported as a `scroll` command with both axes.
 
-- Focus moves reveal the focused node with `nearest` alignment.
+- Focus moves reveal the focused node with `nearest` alignment (vertical).
 - `scroll_to` effects reveal their target with the requested alignment.
+- The wheel scrolls vertically; `Shift`+wheel scrolls horizontally.
 - `PageUp`/`PageDown` move by one page (the container height minus one row);
   `Home`/`End` go to the start/end.
-- Horizontal offsets are represented and traced but stay zero until a view needs
-  them. Virtualized tables remain deferred.
+- Horizontal extent walks descendants, because a row takes the container width
+  while its cells hold the wide content. Caret-level horizontal reveal inside a
+  textbox and virtualized tables remain deferred.
 
 ## Text editing
 

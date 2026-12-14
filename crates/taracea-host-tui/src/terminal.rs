@@ -265,6 +265,16 @@ fn handle_mouse<A: App, B: Broker>(
                 host.dispatch_with(app, event, broker)?;
             }
         }
+        MouseEventKind::ScrollUp if mouse.modifiers.contains(KeyModifiers::SHIFT) => {
+            for event in host.wheel_h(x, y, -1) {
+                host.dispatch_with(app, event, broker)?;
+            }
+        }
+        MouseEventKind::ScrollDown if mouse.modifiers.contains(KeyModifiers::SHIFT) => {
+            for event in host.wheel_h(x, y, 1) {
+                host.dispatch_with(app, event, broker)?;
+            }
+        }
         MouseEventKind::ScrollUp => {
             for event in host.wheel(x, y, -1) {
                 host.dispatch_with(app, event, broker)?;
