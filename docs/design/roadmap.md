@@ -130,16 +130,16 @@ that remaining debt is recorded in [web.md](web.md#tech-debt).
 **Exit:** the same app runs on all three hosts from the same artifact; shell
 integration tests pass.
 
-**Status:** pending implementation; build and runtime verified in the reference
-container. `wry` 0.53 + `winit` 0.30 compile against `webkit2gtk-4.1` 2.48 and
-`gtk+-3.0` 3.24 (`apk add webkit2gtk-4.1-dev xvfb dbus`), and a minimal window
-creates a WebView, runs page JavaScript and round-trips `window.ipc` under
-`Xvfb` with a `dbus-run-session` bus. On the musl toolchain the binary needs
-dynamic linking (`-C target-feature=-crt-static -L/usr/lib -L/lib`), and the GTK
-loop must be driven from winit's `about_to_wait` with `ControlFlow::Poll` or
-WebKit never loads. The remaining work is the host itself (menus, dialogs, tray,
-drag and drop, deep links, single instance, wasmtime/native-link modes); it
-reuses the web renderer, the shared geometry and the host contracts as-is.
+**Status:** the window shell is done; shell integration and the wasmtime mode
+are pending. `taracea-host-desktop` opens a `winit` + `wry` WebView over the
+shared renderer, and `taracea-files-desktop` serves the same page and broker;
+`scripts/smoke-desktop.sh` boots it under Xvfb and passes when a non-empty frame
+renders. On the musl toolchain the final binary needs dynamic linking
+(`-C target-feature=-crt-static -L/usr/lib -L/lib`), and the GTK loop must be
+driven from winit's `about_to_wait` or WebKit never loads. Remaining: native
+menus, dialogs, tray, drag and drop, deep links, single instance, the
+wasmtime/native-link modes and the dedicated CI job. It reuses the web renderer,
+the shared geometry and the host contracts as-is.
 
 ## Phase 6 — Effects hardening and runtime limits
 

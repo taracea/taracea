@@ -11,6 +11,7 @@
 
 pub mod broker;
 pub mod drive;
+pub mod web;
 
 pub use broker::{AuditEntry, CallBudget, CallGuard, DEFAULT_MAX_IN_FLIGHT, FilesBroker};
 pub use drive::{DriveError, drive_wasm};
