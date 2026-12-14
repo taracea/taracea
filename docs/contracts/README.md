@@ -109,6 +109,12 @@ them as follows; each item was accepted in the review tour.
 
 ## Versioning
 
+**Spelling.** `taracea:app/guest@1` denotes the major-1 ABI family. The concrete
+WIT package is `taracea:app@1.0.0` and the concrete component type is
+`taracea:app/guest@1.0.0`; a host compares the concrete type's major and
+supported minor. `@1` is shorthand in prose, the envelope and the registry, not a
+valid package version on its own.
+
 - **ABI major** (`taracea:app/guest@1`): the semantic contract. Immutable.
   Breaking changes create `taracea:app/guest@2`.
 - **ABI minor** (`1.x`): additive features that a host may or may not support.
@@ -142,8 +148,8 @@ A host is conformant when the suite passes and its host-feature claims are true.
 - [../adr/0005-typed-wit.md](../adr/0005-typed-wit.md) — why the live ABI is
   typed WIT and not a byte frame.
 
-The P0 block gates Phase 1: shared layout, artifact and trust, desktop V1, the
-typed WIT ABI, the core/platform boundary, identity, context delivery, typed
-payloads, text metrics, overflow, props, focus/scroll effects and the naming pass.
-P1 gates the first host and V1; P2 covers packaging, governance, namespaces and
-release.
+The P0 block gates the start of Phase 1 and the decisions that shape the first
+hosts: shared layout, artifact and trust, desktop V1, the typed WIT ABI, the
+core/platform boundary, identity, context delivery, typed payloads, text metrics,
+overflow, props, focus/scroll effects and the naming pass. P1 gates the first host
+and V1; P2 covers packaging, governance, namespaces and release.

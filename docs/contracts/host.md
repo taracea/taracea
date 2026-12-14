@@ -103,9 +103,10 @@ never sees a raw key code, a DOM event or an escape sequence.
 | `Enter` | `submit` with the value | activate the focused node → `activate` |
 | `Space` | insert a space | activate the focused node → `activate` |
 | `Tab` / `Shift+Tab` | move focus (never inserts a tab) | move focus |
-| arrows, `Home`, `End`, `Backspace`, `Delete` | edit / move caret | `key` |
-| unmodified `PageUp`, `PageDown`, `Home`, `End` | `key` | scroll the nearest container, else `key` |
-| `PageUp` etc. with any modifier | edit / move caret | `key` |
+| arrows, `Backspace`, `Delete` | edit / move caret | `key` |
+| `Home`, `End` | edit / move caret | scroll the nearest container, else `key` |
+| `PageUp`, `PageDown` | `key` | scroll the nearest container, else `key` |
+| `Home`, `End`, `PageUp`, `PageDown` + any modifier | edit / move caret | `key` |
 | `Escape` | `key` | `key`; a host dialog consumes it |
 | `F1`..`F24` | `key` | `key` |
 | modifier alone | nothing | nothing |

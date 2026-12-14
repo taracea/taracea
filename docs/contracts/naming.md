@@ -45,7 +45,7 @@ document uses it; it is final when this registry says so.
 | typed WIT | ABI form | OI-04 · 2026-12-14 |
 | ~~`resize` event~~ | contract | replaced by `context` (OI-06, accepted) |
 
-## Open: ABI
+## ABI
 
 | Name | Current | Alternatives | Status | Note |
 | --- | --- | --- | --- | --- |
