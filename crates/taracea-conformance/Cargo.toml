@@ -1,0 +1,18 @@
+[package]
+name = "taracea-conformance"
+description = "Scripted apps, golden JSON and validation harness for Taracea."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+taracea = { workspace = true }
+taracea-core = { workspace = true }
+serde_json = "1"

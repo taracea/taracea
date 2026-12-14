@@ -3,6 +3,7 @@ resolver = "3"
 members = [
     "crates/taracea",
     "crates/taracea-core",
+    "crates/taracea-conformance",
 ]
 
 [workspace.package]
@@ -15,6 +16,7 @@ homepage = "https://taracea.rs"
 authors = ["Juan Chávez <53982463+janitochvvll2311@users.noreply.github.com>"]
 
 [workspace.dependencies]
+taracea = { version = "0.1.0", path = "crates/taracea" }
 taracea-core = { version = "0.1.0", path = "crates/taracea-core" }
 
 [profile.release]
