@@ -1,7 +1,8 @@
 # 0003 — App artifact and trust modes
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2026-12-13
+- **Accepted:** 2026-12-14
 
 ## Context
 

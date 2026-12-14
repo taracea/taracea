@@ -38,7 +38,7 @@ Silence is not acceptance. A changed decision that is not recorded is drift.
 | ID | Area | Question | Current proposal | Status |
 | --- | --- | --- | --- | --- |
 | OI-01 | ADR 0002 | Does the host own all geometry? | Yes: taffy in the host, host metrics, host snap. | accepted 2026-12-14 |
-| OI-02 | ADR 0003 | Wasm only, or wasm plus native link? | Both, same contract; wasm for sandboxing, native link for first-party. | proposed |
+| OI-02 | ADR 0003 | Wasm only, or wasm plus native link? | Both, same contract; wasm for sandboxing, native link for first-party. | accepted 2026-12-14 |
 | OI-03 | ADR 0004 | Desktop V1: native renderer or webview shell? | `winit` + `wry` shell around the web renderer; native GPU later. | proposed |
 | OI-04 | ABI | Is the live boundary typed WIT or versioned bytes? | Bytes behind a minimal WIT shim (`list<u8>`). | proposed |
 | OI-05 | Data | Positional ids, keys, or action ids? | `key` for identity, `action` for intent; ids stay frame-local. | proposed |
