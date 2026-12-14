@@ -312,8 +312,9 @@ final, or are we still assuming them?
 
 **Proposal.** Treat every public name as a decision. [naming.md](naming.md) is the
 registry; the tour reviews it in TN.1–TN.9. The component form is accepted
-(T3.1), but `taracea:ui@1`, `app`, `describe`/`init`/`event`, `app.wasm`, the
-`view` kind and the event/effect names are still open.
+(T3.1) and the package is `taracea:app@1` (TN.1, 2026-12-14), but the world,
+`describe`/`init`/`event`, `app.wasm`, the `view` kind and the event/effect names
+are still open.
 
 **Why it matters.** Names that cross the ABI are expensive to rename; names that
 only exist in Rust are cheaper. The `view` conflict (method vs kind) is the first

@@ -36,6 +36,7 @@ document uses it; it is final when this registry says so.
 | `@taracea/core` | npm | T1.2 · 2026-12-14 |
 | `taracea` org | GitHub | T1.2 · 2026-12-14 |
 | component wasm | artifact form | T3.1 · 2026-12-14 |
+| `taracea:app@1` | WIT package | TN.1 · 2026-12-14 |
 | ~~`resize` event~~ | wire | replaced by `context` (OI-06, proposed) |
 
 ## Open: ABI
