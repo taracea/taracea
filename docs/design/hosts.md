@@ -131,8 +131,11 @@ last valid frame stays on screen and later calls fail with `unloaded`. An invali
 update is fatal too, so no partial tree is ever rendered. `WasmHost::resources`,
 `is_poisoned` and `unload_reason` expose the configuration and the diagnostic.
 
-Call-concurrency budgets and the fuzzing pass are still pending; they belong to
-the same runtime layer.
+Call-concurrency budgets live in the reference embedder (`CallBudget` in
+`docs/design/broker.md`). A fixed-seed fuzz pass (`apps/demo-host/tests/fuzz.rs`)
+feeds malformed trees, events, broker payloads and mutated components; every
+failure is a typed error, never a panic. Coverage-guided fuzzing remains
+optional.
 
 ## Host features matrix
 

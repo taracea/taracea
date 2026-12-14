@@ -150,10 +150,11 @@ fuel-exhausted instance fails closed.
 **Status:** exit criterion met. The broker records a bounded audit trail with the
 outcome code for every call and enforces a concurrent-call budget
 (`docs/design/broker.md`); the browser client times out and cancels in-flight
-calls with explicit `timeout`/`cancelled` results; and wasmtime runs with
+calls with explicit `timeout`/`cancelled` results; wasmtime runs with
 host-configured fuel, memory and an epoch execution deadline, poisoning the
-instance on exhaustion, a timeout or a fatal guest error. Still open inside this
-phase: the fuzzing pass.
+instance on exhaustion, a timeout or a fatal guest error; and a fixed-seed fuzz
+pass covers the validator, events, broker payloads and mutated components.
+Coverage-guided fuzzing remains optional rather than blocking.
 
 ## Phase 7 — Tooling and packaging
 

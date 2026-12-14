@@ -94,6 +94,11 @@ jobs:
           TARACEA_FILES_WASM=$PWD/files.wasm \
             cargo test -p taracea-demo-host --test parity
 
+      - name: Fuzz the input surfaces
+        run: |
+          TARACEA_DEMO_WASM=$PWD/app.wasm \
+            cargo test -p taracea-demo-host --test fuzz
+
       - name: Build web bindings
         run: ./scripts/build-web.sh
 
