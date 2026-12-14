@@ -99,15 +99,19 @@ A native GPU host is a later, additive target:
   accessibility tree, and the same `taracea-layout` geometry.
 - It must pass the same primitive and geometry suites before it ships.
 
-**Status:** pending implementation; the build and a runtime smoke test are
-verified. The reference container has `webkit2gtk-4.1` 2.48 and `gtk+-3.0` 3.24,
-`wry` 0.53 + `winit` 0.30 compile, and a minimal window runs a WebView, executes
-page JavaScript and round-trips `window.ipc` under `Xvfb` with a
-`dbus-run-session` bus. Two environment notes: on musl the binary needs
-`-C target-feature=-crt-static -L/usr/lib -L/lib`, and the GTK loop must be
-driven from winit's `about_to_wait` (`gtk::main_iteration_do`) with
-`ControlFlow::Poll` or WebKit never loads. The remaining work is the host itself:
-menus, native dialogs, tray, drag and drop, deep links, single instance and the
+**Status:** the shell is implemented, the rest is pending. `taracea-host-desktop`
+opens a `winit` + `wry` window over the shared web renderer, and
+`taracea-files-desktop` serves the same page and broker on an ephemeral loopback
+port. `scripts/smoke-desktop.sh` boots it headless (Xvfb plus a session bus) and
+passes only when the app has rendered a non-empty frame. The crate's `desktop`
+feature keeps `wry`/GTK out of the portable CI jobs; the browser-facing docs
+remain the source of truth for the renderer.
+
+Two environment notes: on musl the final binary needs dynamic linking
+(`-C target-feature=-crt-static -L/usr/lib -L/lib`, applied by the smoke script
+to the bin only), and the GTK loop must be driven from winit's `about_to_wait`
+(`gtk::main_iteration_do`) or WebKit never loads. Remaining work: native menus,
+dialogs, tray, drag and drop, deep links, single instance, and the
 wasmtime/native-link modes. Keep the contracts and the web renderer as the
 starting point; macOS/Windows use their native WebView.
 

@@ -11,6 +11,10 @@ authors.workspace = true
 publish = false
 default-run = "taracea-demo-host"
 
+[features]
+default = []
+desktop = ["dep:taracea-host-desktop", "taracea-host-desktop/desktop"]
+
 [lib]
 path = "src/lib.rs"
 
@@ -24,6 +28,7 @@ serde_json = { workspace = true }
 taracea-conformance = { workspace = true }
 taracea-core = { workspace = true }
 taracea-host-core = { workspace = true }
+taracea-host-desktop = { workspace = true, optional = true }
 taracea-host-tui = { workspace = true }
 taracea-wasm = { workspace = true }
 
@@ -42,3 +47,8 @@ path = "src/bin/wasm-tui.rs"
 [[bin]]
 name = "taracea-files-web"
 path = "src/bin/web-preview.rs"
+
+[[bin]]
+name = "taracea-files-desktop"
+path = "src/bin/files-desktop.rs"
+required-features = ["desktop"]

@@ -1,0 +1,21 @@
+[package]
+name = "taracea-host-desktop"
+description = "Desktop host: a winit + wry shell around the Taracea web renderer."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+
+[features]
+default = []
+desktop = ["dep:winit", "dep:wry", "dep:gtk"]
+
+[dependencies]
+winit = { version = "0.30", optional = true }
+wry = { version = "0.53", optional = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = { version = "0.18", optional = true }
