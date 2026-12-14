@@ -90,7 +90,7 @@ Silence is not acceptance. A changed decision that is not recorded is drift.
 | OI-35 | Governance | Single lead or group from day one? | Single lead; two owners on every registry; written path to co-maintainers. | open |
 | OI-36 | Product | Which apps prove V1? | A file browser (TUI-first) and a service dashboard (web-first). | proposed |
 | OI-37 | Delivery | Adopt, rewrite or discard `scaffold`? | Decide after P0; keep it as reference until then. | open |
-| OI-38 | Namespace | Buy `taracea.rs` and `taracea.dev`? | Buy when payment is available; Pages works without them. | open |
+| OI-38 | Namespace | Buy `taracea.rs` and `taracea.dev`? | Deferred 2026-12-14; trigger: before announcing `0.1.0` or the first public app. | deferred |
 | OI-39 | Namespace | npm root packument? | Verified 2026-12-14: packument, `/latest` and `npm view` return `0.0.1`; scoped name stays. | done |
 | OI-40 | CI | Conformance matrix and fuzzing? | Add workspace CI now; conformance and fuzz in Phase 1. | open |
 | OI-41 | Release | Cadence and versioning after `0.0.1`? | `0.1.0` after Phase 1; minor per phase; no breaking within a major. | open |
@@ -383,8 +383,9 @@ change.
 - **OI-37 — Scaffold.** Keep it as reference until P0 is accepted. Then choose:
   adopt the tree/layout/wire pieces, rewrite against the contracts, or discard.
   It is not a commitment today.
-- **OI-38 — Domains.** `taracea.rs` and `taracea.dev` need payment. Pages works on
-  `taracea.github.io`; adding a CNAME later is cheap.
+- **OI-38 — Domains.** Deferred 2026-12-14. Trigger: before announcing `0.1.0` or
+  the first public app. `.rs` is canonical and `.dev` redirects; Pages works on
+  `taracea.github.io` until then, and adding a CNAME is cheap.
 - **OI-39 — npm root.** Verified 2026-12-14: the packument, `/latest` and
   `npm view @taracea/core` all return `0.0.1`. Propagation is done; the scoped
   name is final.
