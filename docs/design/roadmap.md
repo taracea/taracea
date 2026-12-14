@@ -115,8 +115,9 @@ covered by `apps/demo-host/tests/parity.rs` for both the native and the sandboxe
 app, and the browser mirror, aria snapshot and axe checks run in Playwright.
 Text input uses a hidden element for native IME composition with the host-owned
 caret, and layout uses canvas-measured advances and font box with a deterministic
-fallback. Known tech debt: the DOM mirror uses `div` + ARIA for every node;
-native semantic elements wait for focus/IME/ARIA coverage. See [web.md](web.md).
+fallback. The DOM mirror uses native `<button>`, `<h2>` and `<output>` (with
+`tabindex="-1"` and a CSS reset) while tables and textboxes keep ARIA `div`s;
+that remaining debt is recorded in [web.md](web.md#tech-debt).
 
 ## Phase 5 — Desktop host
 

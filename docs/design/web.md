@@ -320,19 +320,20 @@ interfaces and `validate` checks the binary. The generated `.d.ts` files in
 
 ## Tech debt
 
-- **Every DOM node is a `div` with an ARIA role.** This is deliberate in the
-  parity slice: the host owns focus, key routing, hit testing, clipping and
-  scrolling, and a uniform `div` tree cannot steal focus or add browser
-  activation behavior that the TUI does not have. The semantic role, label,
-  state and `aria-activedescendant` still expose the tree to assistive
-  technology.
-  - What it gives up: native button/form behavior, native text selection and
-    copy, `input` composition semantics, and some screen-reader affordances that
-    come from real elements.
-  - When to revisit: after Playwright/axe cover parity, and when the host can
-    prove that role-preserving elements (`button`, `h2`, `table`/`tr`/`td`,
-    `input`) do not steal focus or diverge from the terminal. Keep the semantic
-    tree as the source of truth either way.
+- **Tables and textboxes stay ARIA `div`s.** Buttons and tabs are real
+  `<button>`, headings are `<h2>` and status lines are `<output>`; all of them
+  carry `tabindex="-1"` and a CSS reset so the host keeps focus, key routing,
+  hit testing, clipping and scrolling.
+  - Why the remaining `div`s: a real table needs `table`/`tbody`/`tr`/`td`
+    structure, which fights absolute positioning and the flat semantic tree; a
+    real `input` would replace the host-owned edit surface and the hidden IME
+    element.
+  - What it gives up until then: native table navigation and native input
+    composition semantics. Selection, copy, cut and paste are already
+    host-owned.
+  - When to revisit: when a table renderer that keeps host geometry exists, and
+    when the text editing model can delegate to a native input without losing
+    parity.
   - Not a V1 blocker. The app and the host contracts do not depend on the tag
     name.
 

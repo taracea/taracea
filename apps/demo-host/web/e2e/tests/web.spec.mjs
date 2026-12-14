@@ -139,6 +139,52 @@ test("a pending call can be cancelled", async ({ page }) => {
   await expectMirror(page);
 });
 
+test("semantic elements carry the roles", async ({ page }) => {
+  await ready(page);
+  const nodes = await page.evaluate(() =>
+    window.taracea.frame.nodes.map((node) => {
+      const element = document.getElementById(`node-${node.id}`);
+      return {
+        role: node.role,
+        tag: element.tagName.toLowerCase(),
+        tabindex: element.getAttribute("tabindex"),
+      };
+    }),
+  );
+  const buttons = nodes.filter(
+    (node) => node.role === "button" || node.role === "tab",
+  );
+  expect(buttons.length).toBeGreaterThan(0);
+  for (const node of buttons) {
+    expect(node.tag).toBe("button");
+    expect(node.tabindex).toBe("-1");
+  }
+  for (const node of nodes.filter((node) => node.role === "heading")) {
+    expect(node.tag).toBe("h2");
+  }
+  for (const node of nodes.filter((node) => node.role === "status")) {
+    expect(node.tag).toBe("output");
+  }
+});
+
+test("clicking a native button keeps host focus", async ({ page }) => {
+  await ready(page);
+  const id = await page.evaluate(
+    () =>
+      window.taracea.frame.nodes.find(
+        (node) => node.role === "button" && node.text === "Refresh",
+      )?.id,
+  );
+  expect(id).toBeTruthy();
+  await page.locator(`#node-${id}`).click();
+  await page.waitForFunction(
+    (wanted) => window.taracea.frame.focus === wanted,
+    id,
+  );
+  const active = await page.evaluate(() => document.activeElement?.id);
+  expect(["stage", "ime"]).toContain(active);
+});
+
 test("the mirror follows focus and text edits", async ({ page }) => {
   await ready(page);
   const initial = await frame(page);
