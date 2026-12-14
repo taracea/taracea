@@ -115,7 +115,7 @@ every host and every app changes.
 | T3.1 | Artifact | A component world `taracea:app/component@1`; `app.wasm` built by the tool. | Is a component the artifact, or do you want a plain wasm module fallback? | OI-44 | A · 2026-12-14 · names → TN.1–TN.3 |
 | T3.2 | WIT surface | `init(context)`, `dispatch(context, event)`; typed records; `list<u8>` only for opaque call payloads. | Are two calls enough for the UI contract? | OI-55 | A / C / D |
 | T3.3 | Typed WIT vs bytes | Typed `taracea:app/component@1`; generated bindings; no hand-written codec. | Accept the typed schema, or keep a byte codec? | OI-04 | A · 2026-12-14: typed WIT |
-| T3.4 | Lifecycle | Validate component world → instantiate → init → dispatch…; one call at a time. | Is a single app instance per screen enough, or do you need concurrent instances per host? | OI-45 | A / C / D |
+| T3.4 | Lifecycle | Validate component world → instantiate → init → dispatch…; one call at a time. | Is a single app instance per screen enough, or do you need concurrent instances per host? | OI-45 | A · 2026-12-14 |
 | T3.5 | Trust modes | Sandboxed wasm and embedded native link; same validation and effect broker. | Does embedded mode need the typed boundary, or is the Rust trait enough if it validates identically? | OI-02 | A / C / D |
 | T3.6 | Errors | `err`, trap, fuel, memory and timeout are fatal; effect failures are results. | Is unloading on the first app error too strict, or the right fail-closed policy? | OI-45 | A / C / D |
 | T3.7 | Determinism and ownership | No clock, RNG or I/O; no retained host memory; no re-entry. | Is equal-update replay a requirement for V1, or only for the conformance kit? | OI-40 | A / C / D |

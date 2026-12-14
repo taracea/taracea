@@ -79,7 +79,7 @@ Silence is not acceptance. A changed decision that is not recorded is drift.
 | OI-32 | ABI | Exact minor or range? | Host accepts major `1` and the minors it supports. | proposed |
 | OI-33 | ABI | Manifest caching and re-describe? | No manifest in the core; V2 platform profile only. | deferred |
 | OI-44 | ABI | Component only, or a plain wasm module fallback? | Component only in V1; `jco` for web; a plain module is a separate profile. | accepted 2026-12-14 |
-| OI-45 | ABI/Host | One instance per screen, and what on a fatal error? | One instance per screen; a host may run several; fatal error unloads, no auto-restart. | proposed |
+| OI-45 | ABI/Host | One instance per screen, and what on a fatal error? | One instance per screen; a host may run several; fatal error unloads, no auto-restart. | accepted 2026-12-14 |
 | OI-46 | Data | Is `Context` complete (locale, contrast, input mode, capabilities)? | Keep the current fields; add locale/contrast/input mode in 1.1. | open |
 | OI-47 | Data | Is the event set complete (selection, scroll, command palette, drag)? | Keep the current set; selection/scroll/drag are later. | open |
 | OI-48 | Effects | Opaque call params or a typed operation schema? | Opaque bytes with a JSON convention for V1. | proposed |

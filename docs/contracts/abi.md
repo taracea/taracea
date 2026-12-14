@@ -76,6 +76,9 @@ Rules:
 - The host MUST NOT call `dispatch` before `init`.
 - The host MUST call at most one of `init` or `dispatch` at a time per instance.
   An app instance is single-threaded; concurrency is one instance per task.
+- A host MAY run several instances, each serialized. V1 composes one instance per
+  screen; split panes or multiple apps in one screen are a host feature, not a
+  core contract.
 - The host MUST validate the component world `taracea:app/component@1` before
   `init`. A different world, a different major or a malformed component is fatal.
 - The host MUST mount a tree only after validating it completely. A tree that
