@@ -302,6 +302,10 @@ impl WebHost {
         self.snapped = Some(snapped);
         self.rebuild_scroll_trace(&changes, false);
         self.queue_hover();
+        // A resize changes the frame without an app update, so it must advance
+        // the revision: the browser mirror deduplicates frames by revision and
+        // would otherwise drop every relayout.
+        self.revision = self.revision.wrapping_add(1);
         Ok(())
     }
 
@@ -1924,6 +1928,26 @@ mod tests {
 
         let after = host.state().nodes[1].lines[0].width;
         assert!(after > before, "measured W is wider: {before} -> {after}");
+    }
+
+    #[test]
+    fn a_resize_advances_the_revision_and_keeps_focus() {
+        let mut host = WebHost::new(context(320.0, 200.0)).unwrap();
+        let mut app = Static { element: buttons() };
+        host.mount(&mut app).unwrap();
+        let _ = host.key(KeyChord::new(KeyCode::Tab));
+        let focus = host.focused();
+        assert!(focus.is_some(), "tab focuses the first widget");
+        let revision = host.revision();
+
+        host.resize(Size::new(480.0, 240.0)).unwrap();
+
+        assert!(
+            host.revision() > revision,
+            "the mirror must see the new geometry"
+        );
+        assert_eq!(host.focused(), focus);
+        assert_eq!(host.state().viewport.width, 480.0);
     }
 
     #[test]
