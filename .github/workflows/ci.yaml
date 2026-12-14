@@ -144,3 +144,19 @@ jobs:
           done
           cd apps/demo-host/web/e2e
           TARACEA_CHANNEL=chrome bun run test
+
+      - name: Smoke the call budget
+        run: |
+          mkdir -p /tmp/taracea-budget
+          TARACEA_CALL_BUDGET=0 ./target/debug/taracea-files-web /tmp/taracea-budget &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for _ in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:5180/health > /dev/null; then break; fi
+            sleep 0.25
+          done
+          curl -fsS -X POST http://127.0.0.1:5180/api/call \
+            -H 'content-type: application/json' \
+            -d '{"request":9,"op":"fs.list","params":[123,34,112,97,116,104,34,58,34,46,34,125]}' \
+            | grep -q '"code":"denied"'
+          curl -fsS http://127.0.0.1:5180/api/audit | grep -q '"request":9'

@@ -34,7 +34,11 @@ const WORKER: &str = include_str!("../../web/worker.js");
 
 fn main() -> Result<(), Box<dyn Error>> {
     let root = std::env::args().nth(1).unwrap_or_else(|| ".".to_owned());
-    let broker = FilesBroker::new(root)?;
+    let budget = std::env::var("TARACEA_CALL_BUDGET")
+        .ok()
+        .and_then(|value| value.parse::<usize>().ok())
+        .unwrap_or(taracea_demo_host::DEFAULT_MAX_IN_FLIGHT);
+    let broker = FilesBroker::with_budget(&root, budget)?;
     let generated = std::env::var("TARACEA_WEB_GENERATED")
         .map(PathBuf::from)
         .unwrap_or_else(|_| PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/web/generated")));
@@ -49,6 +53,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let listener = TcpListener::bind(&address)?;
     println!("Taracea WebUI on http://{address}");
     println!("broker root: {}", server.broker.root().display());
+    println!("call budget: {}", server.broker.budget().max());
     println!("generated:   {}", server.generated.display());
     for stream in listener.incoming() {
         match stream {
