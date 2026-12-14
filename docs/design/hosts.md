@@ -42,6 +42,12 @@ The first host, and the one that keeps the abstraction honest.
 Performance budget: a 200×60 frame in one pass, no per-cell allocation in the hot
 loop.
 
+The first slice lives in `taracea-host-tui`: a reusable cell buffer, ellipsis
+truncation, wide-glyph continuation cells, focus order and keyed focus
+preservation, Tab/Enter/Space routing and ANSI frames. The backend, scrolling,
+text editing, colour profiles, the status line and the shared trace are the next
+slice; see [tui.md](tui.md).
+
 ## Web (`web`)
 
 - **Artifact**: the Rust core compiled to a WebAssembly component. The web host

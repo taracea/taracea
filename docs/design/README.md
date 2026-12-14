@@ -79,6 +79,7 @@ ADR, not a requirement for V1.
 | [contracts/review.md](../contracts/review.md) | The guided review tour and the decision still open at each stop. |
 | [layout.md](layout.md) | The shared engine, text metrics, snapping and parity. |
 | [hosts.md](hosts.md) | The host contract and the terminal, web, desktop and headless hosts. |
+| [tui.md](tui.md) | The terminal renderer, focus and key routing in `taracea-host-tui`. |
 | [roadmap.md](roadmap.md) | Phases, exit criteria and status. |
 | [risks.md](risks.md) | Risks, mitigations and the decisions still open. |
 | [../reference/telar.md](../reference/telar.md) | Prior art: what Telar got right and where Taracea differs. |
@@ -89,9 +90,10 @@ ADR, not a requirement for V1.
   (`@taracea/core`) and GitHub. It publishes the ABI identifier and the version;
   it contains no framework.
 - `0.1.0` in this repository: `taracea-core`, `taracea-layout`, `taracea-wasm`,
-  `taracea-abi`, `taracea-conformance`, `taracea-headless` and the demo
-  component. Geometry, snapping, the `bounds`/`text` trace and the sandboxed
-  loader are in place.
+  `taracea-abi`, `taracea-conformance`, `taracea-headless`,
+  `taracea-host-tui` and the demo component. Geometry, snapping, the
+  `bounds`/`text` trace, the sandboxed loader, the terminal cell renderer and
+  focus are in place.
 - The `scaffold` branch holds an early, compiling skeleton: a semantic tree,
   events, effects, a taffy-based layout engine and a byte codec. It will be
   rewritten against the contracts: keep the workspace, CI and the taffy layout;
