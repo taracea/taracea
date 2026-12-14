@@ -25,7 +25,8 @@ primitive commands. The trace is compared in CI; drift is a diff.
 The first host, and the one that keeps the abstraction honest.
 
 - **Input**: `crossterm` events mapped to semantic events; portable key chords;
-  mouse only when the host feature is enabled.
+  `IXON`/`ISIG` disabled or documented; mouse only when the host feature is
+  enabled.
 - **Output**: a cell renderer. `ratatui`'s buffer/backend may be reused, but
   Taracea owns widget semantics and snapping. Text is truncated with ellipsis;
   there is no image primitive in V1.
@@ -90,7 +91,7 @@ The test host, and the reason the other hosts can be trusted:
 | --- | --- | --- | --- |
 | hover | yes | yes | no |
 | pointer | yes | yes | no |
-| clipboard | yes | yes | yes (OSC 52) |
+| clipboard | yes | yes | maybe (OSC 52) |
 | dialogs | yes | yes | no |
 | screen reader | ARIA | ARIA (accesskit later) | no |
 
@@ -106,7 +107,7 @@ thing:
 | --- | --- |
 | Unknown kind | reject the tree; never ignore |
 | Hover/pointer without the feature | do not emit the event |
-| Dialog without the feature | inline the dialog content, or fail the effect |
+| Dialog without the feature | `Err(NotSupported)`; do not silently inline |
 | Text too wide | ellipsis; wrap only where allowed |
 | Interactive target smaller than a cell | grow to one cell |
 

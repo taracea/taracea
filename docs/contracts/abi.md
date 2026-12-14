@@ -187,12 +187,19 @@ partially rendered.
 
 The host checks, in order:
 
-1. the component world is `taracea:app/guest@1`;
+1. the component's package namespace is `taracea:app`, its world is `guest`, and
+   the package major is `1`;
 2. the package version is a supported minor of major `1`.
 
 Any mismatch is fatal before `init`. The host MUST NOT guess, coerce or partially
 support an unknown version. The component type is authoritative; there is no
 manifest string and no wire version.
+
+`taracea:app/guest@1` names the major-1 ABI family. WIT package versions are
+semver, so the concrete package is `taracea:app@1.0.0` and the concrete component
+type is `taracea:app/guest@1.0.0`; `@1` is prose and envelope shorthand, not a
+valid package version on its own. The host compares the concrete type's major and
+supported minor.
 
 `taracea:app/guest@1` is immutable. Additive schema changes are a new minor;
 a host advertises the minors it supports. Removing or renaming a type or field,

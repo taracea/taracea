@@ -23,7 +23,9 @@ A golden file wraps one typed value with the contract it belongs to:
 | `value` | The typed value, projected as JSON. |
 
 There is no separate golden version. The `abi` string carries the package/world
-version; a change to the schema changes the projection and the golden.
+version; a change to the schema changes the projection and the golden. `@1` names
+the major family; the concrete package is `taracea:app@1.0.0` and the concrete
+component type is `taracea:app/guest@1.0.0`. The suite pins the minor it tests.
 
 ## Projection rules
 

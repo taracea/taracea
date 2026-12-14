@@ -42,15 +42,15 @@ Silence is not acceptance. A changed decision that is not recorded is drift.
 | OI-02 | ADR 0003 | Wasm only, or wasm plus native link? | Both, same contract; wasm for sandboxing, native link for first-party. | accepted 2026-12-14 |
 | OI-03 | ADR 0004 | Desktop V1: native renderer or webview shell? | `winit` + `wry` shell around the web renderer; native GPU later. | accepted 2026-12-14 |
 | OI-04 | ABI | Is the live boundary typed WIT or versioned bytes? | Typed `taracea:app/guest@1`; `list<u8>` only for opaque call payloads. | accepted 2026-12-14 |
-| OI-05 | Data | Positional ids, keys, or action ids? | `key` for identity, `action` for intent; ids stay tree-local. | proposed |
+| OI-05 | Data | Positional ids, keys, or action ids? | `key` for identity, `action` for intent; ids stay tree-local. | accepted 2026-12-14 |
 | OI-06 | Data | When does the app see context? | On every call; a `context` event replaces `resize`. | proposed |
 | OI-07 | Data | Opaque string payloads or typed payloads? | Typed: text, key chord, pointer, result. | proposed |
 | OI-08 | Layout | Who breaks text lines? | Host shapes clusters; engine breaks and returns line boxes. | accepted 2026-12-14 |
-| OI-09 | Data/Host | How do tables scroll? | `overflow` prop; `Table` defaults to scroll; host owns offsets. | proposed |
+| OI-09 | Data/Host | How do tables scroll? | `overflow` prop; `Table` defaults to scroll; host owns offsets. | accepted 2026-12-14 |
 | OI-10 | Data/WIT | One props struct or a schema per kind? | One WIT record; no presence mask; unknown field names are a schema error. | proposed |
 | OI-11 | ABI | Does the app declare capabilities and operations? | No manifest in the UI core; embedder owns grants; V2 platform profile. | rejected for core · V2 |
-| OI-12 | Data | Can the app focus or scroll itself? | Host-owned; `focus` and `scroll_to` effects. | proposed |
-| OI-55 | Naming | Are the ABI and public API names final? | Package `taracea:app@1`, world `component`; the rest is reviewed in `naming.md`. | open |
+| OI-12 | Data | Can the app focus or scroll itself? | Host-owned; `focus` and `scroll_to` effects. | accepted 2026-12-14 |
+| OI-55 | Naming | Are the ABI and public API names final? | Package `taracea:app@1`, world `guest`; the rest is reviewed in `naming.md`. | open |
 | OI-58 | Scope | Is the manifest/describe/grants/signatures part of the UI core or the embedder? | Keep the UI core minimal; the embedder owns identity, grants, signatures and routing. | accepted 2026-12-14 |
 
 ### P1 — first host and V1
@@ -59,12 +59,12 @@ Silence is not acceptance. A changed decision that is not recorded is drift.
 | --- | --- | --- | --- | --- |
 | OI-13 | Effects | How does an app learn which operations were granted? | V2 platform profile; in V1 a denial is a `Denied` result. | deferred |
 | OI-14 | Effects | Does `navigate` stay in the app ABI? | No; routing is embedder-owned. | rejected |
-| OI-15 | Text | Who owns undo/redo? | App-owned; no undo in V1; host-local undo rejected. | deferred |
-| OI-16 | Text | How much editing is in V1? | Selection and clipboard in V1; password and max-length later. | proposed |
+| OI-15 | Text | Who owns undo/redo? | App-owned; no undo in V1; host-local undo rejected; host delivers the chord. | accepted 2026-12-14 |
+| OI-16 | Text | How much editing is in V1? | Selection and clipboard in V1; password and max-length later. | accepted 2026-12-14 |
 | OI-17 | A11y | Heading levels and richer state? | Heading level 2 fixed in V1; add `level` in 1.1. | deferred |
-| OI-18 | A11y/Table | Column model or flex rows? | Explicit roles and flex rows; no column model in V1. | proposed |
-| OI-19 | Host | Keyboard scrolling: host or app? | Host-owned inside a scroll container; otherwise app key event. | open |
-| OI-20 | Host | Scrollbar: overlay or reserved space? | Overlay in V1. | proposed |
+| OI-18 | A11y/Table | Column model or flex rows? | Explicit roles and flex rows; no column model in V1. | accepted 2026-12-14 |
+| OI-19 | Host | Keyboard scrolling: host or app? | Host consumes unmodified PageUp/PageDown/Home/End in a scroll container; modifiers are `key`. | accepted 2026-12-14 |
+| OI-20 | Host | Scrollbar: overlay or reserved space? | Overlay in V1. | accepted 2026-12-14 |
 | OI-21 | Host | Virtualization and `visible_range`? | Defer to V1.1. | deferred |
 | OI-22 | Layout | Border/panel primitive? | Defer; needs a host-supplied border metric. | deferred |
 | OI-23 | Layout | Text alignment and tab stops? | Defer. | deferred |
@@ -363,7 +363,8 @@ and every host must verify both the component type and the manifest.
   effect. The embedder may dispose and reinitialize the app; the UI core does not
   know about routes.
 - **OI-15 — Undo/redo.** The app owns the value, so a host-local undo stack would
-  diverge. V1 has no undo; an app that wants it models a history and uses effects.
+  diverge. The host delivers `Ctrl+Z`/`Ctrl+Shift+Z` as `key`; an app that wants
+  undo models a history over the values it receives.
 - **OI-16 — Text editing scope.** V1: caret, selection, copy/cut/paste, IME
   commit. Not V1: password fields, max length, rich text, drop.
 - **OI-17 — Heading levels.** V1 maps `heading` to level 2. Add `level: 1..=6` in
@@ -371,9 +372,10 @@ and every host must verify both the component type and the manifest.
 - **OI-18 — Table semantics.** V1 is a column of flex rows with explicit
   `row`/`columnheader`/`rowheader`/`cell` roles. No column widths, sorting or
   header inference. A real grid is a later primitive.
-- **OI-19 — Keyboard scrolling.** Proposed: host consumes PageUp/PageDown/Home/End
-  only when focus is inside a scroll container; otherwise they are app key events.
-  The alternative is a `scroll` effect and app-owned keys.
+- **OI-19 — Keyboard scrolling.** The host consumes unmodified PageUp/PageDown/
+  Home/End when focus is inside a scroll container and outside a text input;
+  with a modifier they are app key events. The app still uses `scroll_to` for a
+  specific reveal.
 - **OI-20 — Scrollbar.** Overlay in V1; it does not consume cells or logical
   space. Reserved gutters would change geometry, so they need a contract change.
 - **OI-21 — Virtualization.** Deferred to V1.1 with `visible_range`; V1 renders the

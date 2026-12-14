@@ -84,6 +84,9 @@ Consequences:
   conformance suite documents this as the cost of not keying.
 - Widget state (focus, scroll, selection, caret) is keyed by identity and dropped
   with it.
+- A focusable or scrolled node SHOULD have a `key`. The conformance suite emits a
+  warning when such a node has siblings and no key; the tree stays valid. Making
+  the key mandatory is a later, stricter rule.
 - A tree is mounted only after it passes [data.md](data.md#tree) validation and
   the [limits](data.md#limits). A rejected tree leaves the previous frame intact
   and unloads the app.
@@ -101,7 +104,8 @@ never sees a raw key code, a DOM event or an escape sequence.
 | `Space` | insert a space | activate the focused node → `activate` |
 | `Tab` / `Shift+Tab` | move focus (never inserts a tab) | move focus |
 | arrows, `Home`, `End`, `Backspace`, `Delete` | edit / move caret | `key` |
-| `PageUp`, `PageDown` | `key` | `key` |
+| unmodified `PageUp`, `PageDown`, `Home`, `End` | `key` | scroll the nearest container, else `key` |
+| `PageUp` etc. with any modifier | edit / move caret | `key` |
 | `Escape` | `key` | `key`; a host dialog consumes it |
 | `F1`..`F24` | `key` | `key` |
 | modifier alone | nothing | nothing |
@@ -117,6 +121,24 @@ Canonicalization:
 - Key repeat MAY repeat text editing and arrow movement. It MUST NOT repeat
   activation, `submit` or focus traversal.
 - `key` events are only for chords the host does not consume.
+
+Reserved chords:
+
+- Each host publishes the chords it cannot deliver. A reserved chord is never a
+  `key` event; the host documents it and the app offers an alternative.
+- Web: the browser owns `Ctrl`/`Cmd` with `R`, `W`, `T`, `N` and `L`, and often
+  `K`. A web host does not claim them.
+- TUI: the host disables `IXON` and `ISIG`, or documents them, so `Ctrl+S`,
+  `Ctrl+Q` and `Ctrl+Z` reach the app.
+- Desktop: OS and embedder global shortcuts are shell behavior, not app `key`
+  events.
+
+Keyboard scrolling:
+
+- Unmodified `PageUp`, `PageDown`, `Home` and `End` scroll the nearest container
+  when focus is outside a text input; with any modifier they are `key` events.
+- The host emits `scroll` for the resulting offset change.
+- `scroll_to`, not a key event, is how the app requests a specific reveal.
 
 Activation:
 
@@ -207,9 +229,11 @@ The app owns the value; the host owns the editing session.
   V1 inputs are single-line.
 - The host clamps the caret when the app returns a shorter value.
 - The host implements select-all, copy, cut and paste with the platform
-  clipboard, subject to the `clipboard` feature.
-- Undo/redo is not part of V1: the value lives in the app, and a host-local undo
-  stack would diverge from app state. This is an open item.
+  clipboard, subject to the `clipboard` feature. These four are the only host
+  editing shortcuts.
+- Undo/redo are not host shortcuts: `Ctrl+Z` and `Ctrl+Shift+Z` are delivered as
+  `key` so the app, which owns the value, implements history. A host-local stack
+  would diverge from app state.
 - Web/desktop use a hidden input or textarea for IME and composition; the DOM
   mirror receives only committed text. TUI terminals commit text before the host
   sees it; the host inserts the characters it receives.
@@ -330,9 +354,8 @@ Silent degradation is a conformance failure.
 ## Performance
 
 - TUI budget: a 200×60 frame in one pass; no per-cell allocation in the hot loop.
-- Pixel budget: a 4096-node panel at 60 Hz when only small subtrees change;
-  V1 may recompute the whole tree and is expected to stay within one frame for
-  dense systems panels.
+- Pixel budget: a 4096-node panel recomputes in at most 16 ms on the reference
+  machine; 60 Hz with dirty subtrees is Phase 6 work, not a V1 requirement.
 - Diffing is keyed; a frame that recreates every widget because identities are
   unstable is a bug, not a performance tuning problem.
 - Layout and text shaping are cached per frame; the host does not re-shape the
@@ -347,6 +370,8 @@ Silent degradation is a conformance failure.
 - [ ] Tab order is pre-order, wraps, and skips disabled subtrees.
 - [ ] Text editing commits `change`, submits on `Enter`, and never leaks
       composition.
+- [ ] Undo/redo reach the app as `key` chords; the host has no local history.
+- [ ] Reserved chords are documented and never delivered as `key`.
 - [ ] Pointer events appear only with the feature.
 - [ ] `context` is delivered for every viewport/scale/theme/host-feature change.
 - [ ] `scroll` state survives a keyed update and clamps on shrink.
@@ -363,11 +388,7 @@ Silent degradation is a conformance failure.
 
 ## Open items
 
-- Scrollbar layout: overlay vs reserved cells; V1 proposes overlay.
-- Keyboard scrolling beyond `scroll_to` (PageUp/PageDown/Home/End) and whether it
-  is host-owned or an app key event.
 - Table virtualization and `visible_range`, deferred to V1.1.
-- Undo/redo ownership for text inputs.
 - Heading levels and richer table semantics.
 - IME edge cases on Linux terminals and web workers.
 - Native GPU host: `vello` + `parley` + `accesskit`, behind an ADR.

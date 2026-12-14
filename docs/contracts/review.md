@@ -193,18 +193,18 @@ input, focus, scrolling, theme, effects and accessibility.
 
 | # | Stop | What the plan says | Question to answer | OI | Decision |
 | --- | --- | --- | --- | --- | --- |
-| T7.1 | Responsibilities | Host owns geometry, input, focus, scroll, selection, IME, theme, a11y and effects. | Accept that the app cannot query geometry or perform any of these directly? | OI-01 | A / C / D |
-| T7.2 | Command trace | Nine logical ops; one paint per frame; logical bounds; shared across hosts. | Is the trace the right conformance surface, or do you want a lower-level display list? | — | A / C / D |
-| T7.3 | Identity and diffing | Keyed identity, positional fallback, remove/create/update/move, state by key. | Is the unkeyed fallback acceptable, or should every focusable node require a key? | OI-05 | A / C / D |
-| T7.4 | Input normalization | Editing keys consumed; shortcuts as chords; activation; pointer; context. | Does the key table match the tools you want to build (Ctrl+R, Ctrl+K, Esc)? | — | A / C / D |
-| T7.5 | Focus | Tab order is pre-order; autofocus first; focus effect; blur/focus events; focus ring. | Is tree-order focus enough, or do you need explicit tab order in V1? | OI-50 | A / C / D |
-| T7.6 | Scrolling | `overflow`; table defaults to scroll; host offsets; `scroll_to`; overlay scrollbars. | Is host-owned scrolling enough without `visible_range`, wheel and keyboard details? | OI-09, OI-19, OI-20, OI-21 | A / C / D |
-| T7.7 | Text editing and IME | App owns value; host owns caret, selection, composition and clipboard. | Is V1 editing (selection + clipboard, no undo/password) enough for a file browser? | OI-15, OI-16, OI-28, OI-29 | A / C / D |
-| T7.8 | Theme | Ten semantic tokens; host resolves light/dark/terminal and color depth. | Is the token set enough, and should the app ever influence density or contrast? | OI-52 | A / C / D |
-| T7.9 | Effects | Immediate effects before paint; async after; broker, timeout, diagnostics. | Is the effect order and failure policy what you want for dialogs and long operations? | OI-12, OI-13 | A / C / D |
-| T7.10 | Accessibility | Roles, labels, state; ARIA on web/desktop; status line on TUI. | Is role/label/state plus a TUI status line a credible V1 accessibility story? | OI-17, OI-18 | A / C / D |
-| T7.11 | Host features and degradation | Explicit matrix; unknown kind rejects; no silent fallback. | Are the degradation rules strict enough, and is TUI clipboard "maybe" honest? | OI-51 | A / C / D |
-| T7.12 | Performance and conformance | 200×60 TUI in one pass; 4096 nodes; keyed diff; host checklist. | Are the budgets realistic for the systems tools you have in mind? | — | A / C / D |
+| T7.1 | Responsibilities | Host owns geometry, input, focus, scroll, selection, IME, theme, a11y and effects. | Accept that the app cannot query geometry or perform any of these directly? | OI-01 | A · 2026-12-14 |
+| T7.2 | Command trace | Nine logical ops; one paint per frame; logical bounds; shared across hosts. | Is the trace the right conformance surface, or do you want a lower-level display list? | — | A · 2026-12-14 |
+| T7.3 | Identity and diffing | Keyed identity, positional fallback, remove/create/update/move, state by key. | Is the unkeyed fallback acceptable, or should every focusable node require a key? | OI-05 | A · 2026-12-14: fallback + warning |
+| T7.4 | Input normalization | Editing keys consumed; shortcuts as chords; activation; pointer; context. | Does the key table match the tools you want to build (Ctrl+R, Ctrl+K, Esc)? | — | A · 2026-12-14: reserved chords documented |
+| T7.5 | Focus | Tab order is pre-order; autofocus first; focus effect; blur/focus events; focus ring. | Is tree-order focus enough, or do you need explicit tab order in V1? | OI-50 | A · 2026-12-14 |
+| T7.6 | Scrolling | `overflow`; table defaults to scroll; host offsets; `scroll_to`; overlay scrollbars. | Is host-owned scrolling enough without `visible_range`, wheel and keyboard details? | OI-09, OI-19, OI-20, OI-21 | A · 2026-12-14: host-owned keys in V1 |
+| T7.7 | Text editing and IME | App owns value; host owns caret, selection, composition and clipboard. | Is V1 editing (selection + clipboard, no undo/password) enough for a file browser? | OI-15, OI-16, OI-28, OI-29 | A · 2026-12-14: undo is an app chord |
+| T7.8 | Theme | Ten semantic tokens; host resolves light/dark/terminal and color depth. | Is the token set enough, and should the app ever influence density or contrast? | OI-52 | A · 2026-12-14 |
+| T7.9 | Effects | Immediate effects before paint; async after; broker, timeout, diagnostics. | Is the effect order and failure policy what you want for dialogs and long operations? | OI-12, OI-13 | A · 2026-12-14 |
+| T7.10 | Accessibility | Roles, labels, state; ARIA on web/desktop; status line on TUI. | Is role/label/state plus a TUI status line a credible V1 accessibility story? | OI-17, OI-18 | A · 2026-12-14 |
+| T7.11 | Host features and degradation | Explicit matrix; unknown kind rejects; no silent fallback. | Are the degradation rules strict enough, and is TUI clipboard "maybe" honest? | OI-51 | A · 2026-12-14 |
+| T7.12 | Performance and conformance | 200×60 TUI in one pass; 4096 nodes; keyed diff; host checklist. | Are the budgets realistic for the systems tools you have in mind? | — | A · 2026-12-14: 16 ms full recompute |
 
 ---
 
