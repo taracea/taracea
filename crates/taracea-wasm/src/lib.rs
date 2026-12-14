@@ -18,7 +18,7 @@ use std::path::Path;
 use taracea_core::prelude::*;
 use wasmtime::component::types::ComponentItem;
 use wasmtime::component::{Component, Linker};
-use wasmtime::{Engine, Store};
+use wasmtime::{Config, Engine, Store, StoreLimits, StoreLimitsBuilder};
 
 /// Host bindings generated from the canonical WIT.
 #[allow(missing_docs)] // generated bindings are documented by the WIT file
@@ -70,6 +70,10 @@ pub enum WasmError {
     InvalidUpdate(String),
     /// The host called `init`/`dispatch` in the wrong order.
     InvalidCall(&'static str),
+    /// The guest exhausted a runtime limit such as fuel or memory.
+    Resource(String),
+    /// The instance was unloaded after a fatal error.
+    Unloaded,
 }
 
 impl fmt::Display for WasmError {
@@ -89,18 +93,53 @@ impl fmt::Display for WasmError {
             Self::Guest { call, message } => write!(f, "{call} failed: {message}"),
             Self::InvalidUpdate(message) => write!(f, "invalid update: {message}"),
             Self::InvalidCall(message) => write!(f, "invalid call: {message}"),
+            Self::Resource(message) => write!(f, "runtime limit: {message}"),
+            Self::Unloaded => f.write_str("the guest instance is unloaded"),
         }
     }
 }
 
 impl std::error::Error for WasmError {}
 
+/// Runtime resource limits for a sandboxed instance.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Resources {
+    /// Fuel budget reset before every `init`/`dispatch`; `None` disables fuel
+    /// metering.
+    pub fuel: Option<u64>,
+    /// Maximum linear memory in bytes; `None` leaves it to the runtime.
+    pub memory: Option<usize>,
+}
+
+impl Resources {
+    /// The V1 sandbox: 50 million fuel per call and 256 MiB of memory.
+    #[must_use]
+    pub const fn new() -> Self {
+        Self {
+            fuel: Some(50_000_000),
+            memory: Some(256 * 1024 * 1024),
+        }
+    }
+}
+
+impl Default for Resources {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+struct StoreData {
+    limits: StoreLimits,
+}
+
 /// A sandboxed app component instantiated in wasmtime.
 pub struct WasmHost {
-    store: Store<()>,
-    app: AppWorld,
+    store: Option<Store<StoreData>>,
+    app: Option<AppWorld>,
     limits: Limits,
+    resources: Resources,
     started: bool,
+    poisoned: Option<String>,
 }
 
 impl WasmHost {
@@ -133,21 +172,58 @@ impl WasmHost {
     /// Returns an error for a malformed component, an unsupported import, a
     /// missing export or a failed instantiation.
     pub fn with_limits(bytes: &[u8], limits: Limits) -> Result<Self, WasmError> {
-        let engine = Engine::default();
+        Self::with_resources(bytes, limits, Resources::default())
+    }
+
+    /// Loads a component from memory with custom update limits and runtime
+    /// resources.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for a malformed component, an unsupported import, a
+    /// missing export, a failed instantiation or a memory budget the runtime
+    /// refuses.
+    pub fn with_resources(
+        bytes: &[u8],
+        limits: Limits,
+        resources: Resources,
+    ) -> Result<Self, WasmError> {
+        let mut config = Config::new();
+        if resources.fuel.is_some() {
+            config.consume_fuel(true);
+        }
+        let engine = Engine::new(&config).map_err(|error| WasmError::Decode(error.to_string()))?;
         let component = Component::from_binary(&engine, bytes)
             .map_err(|error| WasmError::Decode(error.to_string()))?;
         validate_component(&engine, &component)?;
 
-        let mut store = Store::new(&engine, ());
+        let store_limits = match resources.memory {
+            Some(bytes) => StoreLimitsBuilder::new().memory_size(bytes).build(),
+            None => StoreLimits::default(),
+        };
+        let mut store = Store::new(
+            &engine,
+            StoreData {
+                limits: store_limits,
+            },
+        );
+        store.limiter(|data| &mut data.limits);
+        if let Some(fuel) = resources.fuel {
+            store
+                .set_fuel(fuel)
+                .map_err(|error| WasmError::Resource(error.to_string()))?;
+        }
         let linker = Linker::new(&engine);
-        let app = AppWorld::instantiate(&mut store, &component, &linker)
-            .map_err(|error| WasmError::Instantiate(error.to_string()))?;
+        let app =
+            AppWorld::instantiate(&mut store, &component, &linker).map_err(classify_instantiate)?;
 
         Ok(Self {
-            store,
-            app,
+            store: Some(store),
+            app: Some(app),
             limits,
+            resources,
             started: false,
+            poisoned: None,
         })
     }
 
@@ -157,25 +233,61 @@ impl WasmHost {
         &self.limits
     }
 
+    /// The runtime resources configured for this instance.
+    #[must_use]
+    pub const fn resources(&self) -> Resources {
+        self.resources
+    }
+
+    /// Whether a fatal error unloaded the instance.
+    #[must_use]
+    pub fn is_poisoned(&self) -> bool {
+        self.poisoned.is_some()
+    }
+
+    /// The reason the instance was unloaded, if it was.
+    #[must_use]
+    pub fn unload_reason(&self) -> Option<&str> {
+        self.poisoned.as_deref()
+    }
+
     /// Starts the app and returns its first update.
     ///
     /// # Errors
     ///
-    /// Returns a guest error or an update that violates the contract.
+    /// Returns a guest error, an exhausted resource or an update that violates
+    /// the contract. Any of them unloads the instance.
     pub fn init(&mut self, context: &Context) -> Result<Update, WasmError> {
         if self.started {
             return Err(WasmError::InvalidCall("init was already called"));
         }
+        self.check_loaded()?;
+        self.reset_fuel()?;
         let wit = convert::context_to_wit(context);
-        let update = self
-            .app
-            .call_init(&mut self.store, wit)
-            .map_err(|error| WasmError::Instantiate(error.to_string()))?
-            .map_err(|message| WasmError::Guest {
-                call: "init",
-                message,
-            })?;
-        let update = self.accept(update)?;
+        let outcome = {
+            let (Some(store), Some(app)) = (self.store.as_mut(), self.app.as_ref()) else {
+                return Err(WasmError::Unloaded);
+            };
+            app.call_init(store, wit)
+        };
+        let update = match outcome {
+            Ok(Ok(update)) => update,
+            Ok(Err(message)) => {
+                self.poison(&message);
+                return Err(WasmError::Guest {
+                    call: "init",
+                    message,
+                });
+            }
+            Err(error) => return Err(self.fatal("init", error)),
+        };
+        let update = match self.accept(update) {
+            Ok(update) => update,
+            Err(error) => {
+                self.poison(&error.to_string());
+                return Err(error);
+            }
+        };
         self.started = true;
         Ok(update)
     }
@@ -184,22 +296,69 @@ impl WasmHost {
     ///
     /// # Errors
     ///
-    /// Returns a guest error or an update that violates the contract.
+    /// Returns a guest error, an exhausted resource or an update that violates
+    /// the contract. Any of them unloads the instance.
     pub fn dispatch(&mut self, context: &Context, event: &Event) -> Result<Update, WasmError> {
+        self.check_loaded()?;
         if !self.started {
             return Err(WasmError::InvalidCall("dispatch was called before init"));
         }
+        self.reset_fuel()?;
         let wit_context = convert::context_to_wit(context);
         let wit_event = convert::event_to_wit(event);
-        let update = self
-            .app
-            .call_dispatch(&mut self.store, wit_context, &wit_event)
-            .map_err(|error| WasmError::Instantiate(error.to_string()))?
-            .map_err(|message| WasmError::Guest {
-                call: "dispatch",
-                message,
-            })?;
-        self.accept(update)
+        let outcome = {
+            let (Some(store), Some(app)) = (self.store.as_mut(), self.app.as_ref()) else {
+                return Err(WasmError::Unloaded);
+            };
+            app.call_dispatch(store, wit_context, &wit_event)
+        };
+        let update = match outcome {
+            Ok(Ok(update)) => update,
+            Ok(Err(message)) => {
+                self.poison(&message);
+                return Err(WasmError::Guest {
+                    call: "dispatch",
+                    message,
+                });
+            }
+            Err(error) => return Err(self.fatal("dispatch", error)),
+        };
+        match self.accept(update) {
+            Ok(update) => Ok(update),
+            Err(error) => {
+                self.poison(&error.to_string());
+                Err(error)
+            }
+        }
+    }
+
+    fn check_loaded(&self) -> Result<(), WasmError> {
+        if self.poisoned.is_some() {
+            Err(WasmError::Unloaded)
+        } else {
+            Ok(())
+        }
+    }
+
+    fn reset_fuel(&mut self) -> Result<(), WasmError> {
+        if let (Some(store), Some(fuel)) = (self.store.as_mut(), self.resources.fuel) {
+            store
+                .set_fuel(fuel)
+                .map_err(|error| WasmError::Resource(error.to_string()))?;
+        }
+        Ok(())
+    }
+
+    fn fatal(&mut self, call: &'static str, error: wasmtime::Error) -> WasmError {
+        let error = classify_call(call, error);
+        self.poison(&error.to_string());
+        error
+    }
+
+    fn poison(&mut self, reason: &str) {
+        self.store = None;
+        self.app = None;
+        self.poisoned = Some(reason.to_owned());
     }
 
     fn accept(&self, update: bindings::taracea::app::types::Update) -> Result<Update, WasmError> {
@@ -220,8 +379,38 @@ impl fmt::Debug for WasmHost {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("WasmHost")
             .field("limits", &self.limits)
+            .field("resources", &self.resources)
+            .field("poisoned", &self.poisoned)
             .finish_non_exhaustive()
     }
+}
+
+fn classify_instantiate(error: wasmtime::Error) -> WasmError {
+    let message = error.to_string();
+    if is_memory_limit(&message) {
+        WasmError::Resource(message)
+    } else {
+        WasmError::Instantiate(message)
+    }
+}
+
+fn classify_call(call: &'static str, error: wasmtime::Error) -> WasmError {
+    if error
+        .downcast_ref::<wasmtime::Trap>()
+        .is_some_and(|trap| *trap == wasmtime::Trap::OutOfFuel)
+    {
+        return WasmError::Resource("out of fuel".to_owned());
+    }
+    let message = error.to_string();
+    if is_memory_limit(&message) {
+        return WasmError::Resource(message);
+    }
+    WasmError::Guest { call, message }
+}
+
+fn is_memory_limit(message: &str) -> bool {
+    let lower = message.to_ascii_lowercase();
+    lower.contains("memory") && (lower.contains("limit") || lower.contains("exceed"))
 }
 
 fn validate_component(engine: &Engine, component: &Component) -> Result<(), WasmError> {
