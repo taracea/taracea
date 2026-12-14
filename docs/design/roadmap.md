@@ -11,13 +11,15 @@ expensive to reverse.
 - This directory, reviewed and accepted.
 - [`docs/contracts/`](../contracts/README.md): ABI, data, wire, layout and host,
   reviewed and accepted.
+- [Open-items register](../contracts/open-items.md) reviewed: every P0 item
+  accepted or explicitly deferred with a trigger.
 - ADRs 0002–0004: layout ownership, app artifact and trust modes, desktop
   strategy.
 - Names secured: crates.io `taracea`, npm `@taracea/core`, GitHub `taracea`,
   GitHub Pages.
 
-**Exit:** the design and the contracts are accepted and no open decision blocks
-Phase 1.
+**Exit:** the design and the contracts are accepted, and no P0 item in the
+[open-items register](../contracts/open-items.md) is still open.
 
 ## Phase 1 — Contract and headless host
 
@@ -37,7 +39,7 @@ matches tree and effects against golden JSON; malformed payloads fail closed.
 - `taracea-layout` over taffy with host-provided shaped-text and chrome metrics.
 - Pixel and cell snapping rules.
 - Golden geometry for the same trees in both profiles.
-- Dirty-subtree recomputation (can slip to Phase 3 if needed).
+- Dirty-subtree recomputation (optional; V1 may recompute the whole tree).
 
 **Exit:** the same demo produces exact golden rectangles for pixels and cells;
 the terminal snap never produces a zero-size interactive target.
@@ -46,7 +48,8 @@ the terminal snap never produces a zero-size interactive target.
 
 The first real renderer.
 
-- Cell renderer, borders, text truncation and wrapping.
+- Cell renderer, text truncation and wrapping. Borders only if OI-22 lands;
+  otherwise panels use spacing and headings.
 - Focus ring, Tab order, portable key chords.
 - Table and tabs primitives.
 - Truecolor / 256 / 16 / mono profiles.
@@ -112,6 +115,7 @@ command; the signed artifact loads in all hosts.
 | Naming and namespaces | done |
 | Design of record | in review |
 | Contracts (ABI, data, wire, layout, host) | in review |
+| Review tour and open-items register | in review |
 | `scaffold` branch (tree, layout, wire) | draft, not a commitment |
 | crates.io / npm / GitHub / Pages | done |
 | Hosts, conformance, tooling | planned |

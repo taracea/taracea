@@ -131,17 +131,14 @@ and covers:
 
 A host is conformant when the suite passes and its capability claims are true.
 
-## Open items
+## Review and open items
 
-These are not settled by the contracts yet:
+- [open-items.md](open-items.md) — the register of every pending decision, with
+  IDs, proposals, alternatives and triggers.
+- [review.md](review.md) — the guided tour of the whole plan, stop by stop, with
+  an accept/change/defer decision per stop.
 
-- whether `navigate` survives V1 or belongs entirely to the embedder's router;
-- how an app discovers which operations were granted (a denied `call` result is
-  the current answer);
-- undo/redo ownership in text inputs;
-- a border/panel primitive, which needs a host-supplied border metric before it
-  can share geometry;
-- tab-order overrides beyond tree order;
-- whether props use a presence mask (proposed) or fixed fields;
-- a typed-WIT ABI as a later alternative; it would be a new package version and
-  an ADR, not a silent fork.
+The P0 block gates Phase 1: shared layout, artifact and trust, desktop V1, the
+byte ABI, identity, context delivery, typed payloads, text metrics, overflow,
+props, the manifest and focus/scroll effects. P1 gates the first host and V1;
+P2 covers packaging, governance, namespaces and release.

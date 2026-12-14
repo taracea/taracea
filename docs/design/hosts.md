@@ -43,8 +43,9 @@ loop.
 
 ## Web (`web`)
 
-- **Artifact**: the Rust core compiled to WebAssembly. A component uses `jco` to
-  generate JS bindings; a plain module uses `wasm-bindgen`. The host hides which.
+- **Artifact**: the Rust core compiled to a WebAssembly component. The web host
+  uses `jco` to generate JS bindings. A plain `wasm-bindgen` module is not part
+  of the V1 contract; if it is ever supported, it is a separate profile (OI-44).
 - **Render**: a DOM mirror of the tree, absolutely positioned from the computed
   rectangles. Text lives in real elements for selection and accessibility.
 - **Accessibility**: ARIA from `role`, `label` and state. The semantic tree is the

@@ -1,0 +1,260 @@
+# Review tour
+
+A guided pass over the whole plan: the design, the ADRs, the five contracts, the
+roadmap, the risks and the operations. Read it in order; each stop has one
+question and one decision.
+
+**Status:** draft for review · 2026-12-14 · target: `taracea:ui@1`
+
+## How to use this tour
+
+Mark every row:
+
+- **A** — accept as written;
+- **C** — change; write the change in one sentence;
+- **D** — defer; write the phase or trigger.
+
+A row without an `OI` is informational or already decided; it needs no mark. Every
+decision row points to the [open-items register](open-items.md), which holds the
+alternatives and consequences.
+
+Reply with the changed stops only, for example:
+
+```text
+T4.4 C: events should carry the old value too
+T7.6 D: keyboard scrolling after V1
+```
+
+Silence is pending, not acceptance.
+
+## Itinerary
+
+| Part | What it decides | Stops |
+| --- | --- | --- |
+| 1 | Name and namespace | T1.1–T1.3 |
+| 2 | The three ADRs | T2.1–T2.3 |
+| 3 | The app ↔ host ABI | T3.1–T3.11 |
+| 4 | The data model | T4.1–T4.14 |
+| 5 | The byte spelling | T5.1–T5.7 |
+| 6 | Shared geometry | T6.1–T6.8 |
+| 7 | The host interpreter | T7.1–T7.12 |
+| 8 | The roadmap | T8.1–T8.10 |
+| 9 | Risks and pivots | T9.1–T9.7 |
+| 10 | Operations and release | T10.1–T10.7 |
+| 11 | Closing the review | T11.1–T11.3 |
+
+---
+
+## Part 1 — Name and namespace
+
+**What this part decides.** Whether the identity of the project is stable enough
+to stop revisiting. The name is already accepted; the remaining risk is namespace
+and domain.
+
+| # | Stop | What the plan says | Question to answer | OI | Decision |
+| --- | --- | --- | --- | --- | --- |
+| T1.1 | Name **Taracea** | Marquetry: many materials, one precise surface. ADR 0001 accepted. | Is the name final, including the Spanish meaning and the English pronunciation? | — | A |
+| T1.2 | Namespaces | crates.io `taracea`, npm `@taracea/core`, GitHub `taracea`, Pages. | Is the scoped npm name acceptable long-term, or do you want the unscoped name revisited if npm frees it? | OI-39 | A / C / D |
+| T1.3 | Domains | `taracea.rs` and `taracea.dev` are not bought; Pages works without them. | Buy both when payment is available, one, or neither? | OI-38 | A / C / D |
+
+---
+
+## Part 2 — The three ADRs
+
+**What this part decides.** The three decisions that would be expensive to
+reverse after code exists: where geometry lives, how the app is packaged, and
+what desktop V1 is.
+
+| # | Stop | What the plan says | Question to answer | OI | Decision |
+| --- | --- | --- | --- | --- | --- |
+| T2.1 | Shared layout in the host | One taffy engine in the host; metrics from the host; snapping per medium. | Accept the bet that parity is worth a positioned DOM and manual text/IME work? | OI-01 | A / C / D |
+| T2.2 | App artifact and trust | Wasm component by default; native link for first-party; same data contract. | Are both modes first-class, or is wasm the only supported artifact for V1? | OI-02 | A / C / D |
+| T2.3 | Desktop V1 | Native shell (`winit` + `wry`) around the web renderer; native GPU later. | Is a WebView acceptable for the first desktop release? | OI-03 | A / C / D |
+
+---
+
+## Part 3 — ABI: app ↔ host
+
+**What this part decides.** The exact surface a host can rely on: three calls, a
+manifest, two trust modes and a fatal-error policy. If this is wrong, every host
+and every app changes.
+
+| # | Stop | What the plan says | Question to answer | OI | Decision |
+| --- | --- | --- | --- | --- | --- |
+| T3.1 | Artifact | A component world `taracea:ui/app@1`; `app.wasm` built by the tool. | Is a component the artifact, or do you want a plain wasm module fallback? | OI-44 | A / C / D |
+| T3.2 | WIT surface | `describe`, `init(context)`, `event(context, event)`; all payloads are `list<u8>`. | Is three calls enough, or does `describe` belong outside the component? | OI-11 | A / C / D |
+| T3.3 | Bytes vs typed WIT | Versioned bytes behind a minimal WIT shim; one contract for wasm and native link. | Accept the manual codec for one contract, or prefer typed WIT and generated bindings? | OI-04 | A / C / D |
+| T3.4 | Lifecycle | Describe → validate manifest → grant → init → event…; one call at a time. | Is a single app instance per screen enough, or do you need concurrent instances per host? | OI-45 | A / C / D |
+| T3.5 | Trust modes | Sandboxed wasm and embedded native link; same validation and effect broker. | Does embedded mode need the byte codec, or is the Rust trait enough if it validates identically? | OI-02 | A / C / D |
+| T3.6 | Errors | `err`, trap, fuel, memory and timeout are fatal; effect failures are results. | Is unloading on the first app error too strict, or the right fail-closed policy? | OI-45 | A / C / D |
+| T3.7 | Determinism and ownership | No clock, RNG or I/O; no retained input buffers; no re-entry. | Is byte-identical replay a requirement for V1, or only for the conformance kit? | OI-40 | A / C / D |
+| T3.8 | Manifest and grants | App declares capabilities and operations; host grants a subset; `Context` shows granted capabilities. | Does the app need to know granted operations up front, or is `Denied` on call enough? | OI-11, OI-13 | A / C / D |
+| T3.9 | Limits and versions | Frame 1 MiB, 4096 nodes, depth 64, 64 KiB strings; exact wire version 1. | Are these the right V1 defaults, and is exact-version negotiation enough? | OI-32 | A / C / D |
+| T3.10 | Native link | Same Rust `App` trait; the host still validates trees, limits and effects. | Accept that native link is a trust-mode change, not a semantics change? | OI-02 | A / C / D |
+| T3.11 | Conformance checklist | Lifecycle, determinism, limits, unknown tags, traps, grants, native equivalence. | Is anything missing before this becomes the acceptance suite for every host? | — | A / C / D |
+
+---
+
+## Part 4 — Data: context, tree, events, effects
+
+**What this part decides.** The vocabulary. Every host, app, builder and test is
+written against these types.
+
+| # | Stop | What the plan says | Question to answer | OI | Decision |
+| --- | --- | --- | --- | --- | --- |
+| T4.1 | Conventions | Logical units; frame-local `NodeId`; stable `key`; app `action`; UTF-8; ordered children. | Are logical units and a single `f32` box model enough for terminals and retina displays? | — | A / C / D |
+| T4.2 | Context | Platform, viewport, scale, theme, granted capabilities, color profile, cell metrics, reduced motion. | Is anything missing for a real systems tool (locale, contrast, input mode)? | OI-06, OI-46 | A / C / D |
+| T4.3 | Manifest | Name, semver, ABI, requested capabilities, sorted operations. | Is the app version enough, or do you want a content hash/signature in the manifest? | OI-11, OI-49 | A / C / D |
+| T4.4 | Tree structure | Flat, pre-order, one root, ordered children, validated whole. | Is a flat table the right shape, or do you want a recursive builder at the ABI? | — | A / C / D |
+| T4.5 | Identity | `key` for host state; `action` for app intent; ids are frame-local. | Accept the two-identity model? It is the cost of stable focus and event intent. | OI-05 | A / C / D |
+| T4.6 | Kinds | view, row, column, spacer, text, heading, button, text-input, table, tabs. | Is this the right V1 primitive set, or is a `panel`/`scroll` kind needed first? | — | A / C / D |
+| T4.7 | Roles and state | Twelve roles; `checked`, `expanded`, `selected`; heading level 2. | Is the role set enough for tables, tabs and forms, and is fixed level 2 acceptable? | OI-17 | A / C / D |
+| T4.8 | Props | Text/value/label/action; grow/shrink/basis; padding/gap; align/justify/wrap; min/max; disabled/focusable/autofocus; overflow. | Is this the full V1 prop set, and is one struct the right schema? | OI-09, OI-10 | A / C / D |
+| T4.9 | Events | press, change, submit, focus, blur, key, pointer, context, result; typed payload. | Does the event set cover real tools (selection, scroll, dialog, command palette)? | OI-07, OI-47 | A / C / D |
+| T4.10 | Key chords and pointer | Structured keys with ctrl/alt/shift/meta; enter/leave/move only. | Is hover/move enough for V1, or is drag/selection needed? | OI-47 | A / C / D |
+| T4.11 | Effects | call, focus, scroll_to, notify, clipboard, dialog, schedule, navigate. | Are these the right requests, and should `navigate` stay in the app ABI? | OI-12, OI-14 | A / C / D |
+| T4.12 | Requests and outcomes | App-assigned `u32` request ids; Ok/Err; typed dialogs; opaque call bytes. | Is opaque bytes right for operations, or should `call` carry a typed payload too? | OI-48 | A / C / D |
+| T4.13 | Capabilities | hover, pointer, images, animation, clipboard, dialogs, native menus, tray, DnD, deep links, screen reader. | Is the capability list complete for V1, and is "maybe" for TUI clipboard acceptable? | OI-46, OI-51 | A / C / D |
+| T4.14 | Limits and compatibility | Frame/node/depth/string/effect limits; closed sets; additive minors; no tag reuse. | Are the limits and the minor-version rules strict enough to fail closed without freezing progress? | OI-32 | A / C / D |
+
+---
+
+## Part 5 — Wire: the byte spelling
+
+**What this part decides.** Whether two independent implementations can read the
+same bytes and reject the same garbage.
+
+| # | Stop | What the plan says | Question to answer | OI | Decision |
+| --- | --- | --- | --- | --- | --- |
+| T5.1 | Frame | `u16` wire version, `u8` message kind, body; four message kinds. | Is a frame header enough, or do you want a magic/checksum for stored goldens? | OI-53 | A / C / D |
+| T5.2 | Primitives and canonical rules | LEB128, finite `f32`, length-prefixed UTF-8, option tags, closed enum tags. | Are minimal varints and canonical floats worth the decoder strictness? | — | A / C / D |
+| T5.3 | Context and event | Fixed field order; event payload depends on kind; key/pointer/outcome encodings. | Is a kind-dependent payload clear enough for independent decoders? | — | A / C / D |
+| T5.4 | Update, tree and state | Node table, pre-order, key presence, state bits, props mask, children. | Is encoding the redundant node id worth the validation, or should it be implicit? | — | A / C / D |
+| T5.5 | Props, effects and manifest | Props bits 0–19; eight effects; typed dialogs; sorted manifest. | Is the presence mask the right trade-off versus fixed fields? | OI-10 | A / C / D |
+| T5.6 | Limits and errors | Checked lengths before allocation; ten error variants; no partial decode. | Does the error taxonomy give a host enough to diagnose a bad artifact? | — | A / C / D |
+| T5.7 | Versioning and vectors | Tags never reused; exact version 1; one smoke vector; suite owns the rest. | Is exact-version matching acceptable for V1, or do you want a supported range now? | OI-32 | A / C / D |
+
+---
+
+## Part 6 — Layout: shared geometry
+
+**What this part decides.** The boxes. This is the part that makes "one interface,
+three media" true or false.
+
+| # | Stop | What the plan says | Question to answer | OI | Decision |
+| --- | --- | --- | --- | --- | --- |
+| T6.1 | Inputs and viewport | Tree, logical viewport, metrics; no colors, fonts or cells in the engine. | Is a logical viewport plus host metrics enough for TUI, web and desktop? | — | A / C / D |
+| T6.2 | Metrics | Host shapes grapheme clusters and supplies chrome; engine owns line breaking. | Accept that the host does not break lines and must paint the engine's line boxes? | OI-08 | A / C / D |
+| T6.3 | Box model | Outer rect = content + padding; no borders or margins; root is the viewport. | Is border-box semantics with no margins enough for dense panels? | — | A / C / D |
+| T6.4 | Style derivation | Kind defaults plus prop overrides; table is a column of rows; tabs is a row. | Is the kind-to-flex mapping predictable enough, or do you want a stricter table/tabs layout? | — | A / C / D |
+| T6.5 | Algorithm and text breaking | Build taffy, measure, compute, re-break at final width; UAX #14. | Is engine-owned UAX #14 the right call for CJK, URLs and long identifiers? | OI-23 | A / C / D |
+| T6.6 | Output | Rect per node; text block with line boxes, byte ranges and baseline; overflow flag. | Does the host get everything it needs to paint without re-measuring? | — | A / C / D |
+| T6.7 | Snapping | Pixel edges round; terminal floor/ceil; one-cell minimum for interactive targets. | Are these the right snapping rules for crisp pixels and usable TUI targets? | OI-25, OI-26 | A / C / D |
+| T6.8 | Parity, determinism and performance | Structural parity; epsilon `0.01`; pinned engine versions; 4096 nodes. | Is structural parity plus golden geometry enough, or do you want pixel goldens too? | OI-24 | A / C / D |
+
+---
+
+## Part 7 — Host: the interpreter
+
+**What this part decides.** What a host must do to be trusted: widget lifecycle,
+input, focus, scrolling, theme, effects and accessibility.
+
+| # | Stop | What the plan says | Question to answer | OI | Decision |
+| --- | --- | --- | --- | --- | --- |
+| T7.1 | Responsibilities | Host owns geometry, input, focus, scroll, selection, IME, theme, a11y and effects. | Accept that the app cannot query geometry or perform any of these directly? | OI-01 | A / C / D |
+| T7.2 | Command trace | Nine logical ops; one paint per frame; logical bounds; shared across hosts. | Is the trace the right conformance surface, or do you want a lower-level display list? | — | A / C / D |
+| T7.3 | Identity and diffing | Keyed identity, positional fallback, remove/create/update/move, state by key. | Is the unkeyed fallback acceptable, or should every focusable node require a key? | OI-05 | A / C / D |
+| T7.4 | Input normalization | Editing keys consumed; shortcuts as chords; activation; pointer; context. | Does the key table match the tools you want to build (Ctrl+R, Ctrl+K, Esc)? | — | A / C / D |
+| T7.5 | Focus | Tab order is pre-order; autofocus first; focus effect; blur/focus events; focus ring. | Is tree-order focus enough, or do you need explicit tab order in V1? | OI-50 | A / C / D |
+| T7.6 | Scrolling | `overflow`; table defaults to scroll; host offsets; `scroll_to`; overlay scrollbars. | Is host-owned scrolling enough without `visible_range`, wheel and keyboard details? | OI-09, OI-19, OI-20, OI-21 | A / C / D |
+| T7.7 | Text editing and IME | App owns value; host owns caret, selection, composition and clipboard. | Is V1 editing (selection + clipboard, no undo/password) enough for a file browser? | OI-15, OI-16, OI-28, OI-29 | A / C / D |
+| T7.8 | Theme | Ten semantic tokens; host resolves light/dark/terminal and color depth. | Is the token set enough, and should the app ever influence density or contrast? | OI-52 | A / C / D |
+| T7.9 | Effects | Immediate effects before paint; async after; broker, grants, timeouts, diagnostics. | Is the effect order and failure policy what you want for dialogs and long operations? | OI-12, OI-13, OI-14 | A / C / D |
+| T7.10 | Accessibility | Roles, labels, state; ARIA on web/desktop; status line on TUI. | Is role/label/state plus a TUI status line a credible V1 accessibility story? | OI-17, OI-18 | A / C / D |
+| T7.11 | Capabilities and degradation | Explicit matrix; unknown kind rejects; no silent fallback. | Are the degradation rules strict enough, and is TUI clipboard "maybe" honest? | OI-51 | A / C / D |
+| T7.12 | Performance and conformance | 200×60 TUI in one pass; 4096 nodes; keyed diff; host checklist. | Are the budgets realistic for the systems tools you have in mind? | — | A / C / D |
+
+---
+
+## Part 8 — Roadmap
+
+**What this part decides.** The order of work and what "done" means for each
+phase. The phases are gated by exit criteria, not dates.
+
+| # | Stop | What the plan says | Question to answer | OI | Decision |
+| --- | --- | --- | --- | --- | --- |
+| T8.1 | Phase 0 — Decide | Design, contracts, ADRs and namespaces accepted. | Is anything besides the P0 register missing before code starts? | — | A / C / D |
+| T8.2 | Phase 1 — Contract and headless | WIT, core, ABI, spec, demo; golden trees and effects; fail closed. | Is the manifest part of Phase 1, or should it wait for Phase 6? | OI-11 | A / C / D |
+| T8.3 | Phase 2 — Shared layout | Taffy, shaped metrics, pixel/cell snap, golden geometry; dirty subtrees optional. | Is full recompute acceptable for V1, with dirty subtrees later? | OI-08, OI-24 | A / C / D |
+| T8.4 | Phase 3 — Terminal host | Cell renderer, focus, tables/tabs, color profiles, ANSI snapshots. | Is the file browser the right first proof, and are borders required here? | OI-22 | A / C / D |
+| T8.5 | Phase 4 — Web host | DOM mirror, ARIA, IME, Playwright, axe, worker mode. | Is the same artifact on web and TUI the right exit, or is a web-first app needed? | — | A / C / D |
+| T8.6 | Phase 5 — Desktop host | winit + wry shell, native menus/dialogs/tray/DnD, wasmtime/native link. | Is a WebView shell plus host-side OS integration the right desktop V1? | OI-03, OI-31 | A / C / D |
+| T8.7 | Phase 6 — Effects and limits | Broker, async results, denial semantics, fuel/epoch/memory limits under fuzzing. | Should effects and limits move earlier, before the web host? | OI-13 | A / C / D |
+| T8.8 | Phase 7 — Tooling | `cargo taracea`, hot reload, inspector, signed artifacts. | Is the toolchain in scope for V1, or can it follow the first host? | OI-34 | A / C / D |
+| T8.9 | Phase 8 — After V1 | Native GPU, virtualization, animation, i18n/bidi, dynamic components, hot reload state. | Is this the right after-V1 list, and is anything missing that would change V1? | OI-21, OI-27, OI-30 | A / C / D |
+| T8.10 | Status and V1 DoD | One view, one signed artifact, three hosts, navigation and mutation, all suites green. | Is this the right bar for calling V1 done? | — | A / C / D |
+
+---
+
+## Part 9 — Risks and pivot triggers
+
+**What this part decides.** Which risks are acceptable and which would force a
+design change. The mitigations are already in the contracts; this is the sanity
+check.
+
+| # | Stop | What the plan says | Question to answer | OI | Decision |
+| --- | --- | --- | --- | --- | --- |
+| T9.1 | Platform divergence | One engine, one primitive contract, shared trace and geometry goldens. | Is the trace + goldens enough to keep three hosts from becoming three products? | — | A / C / D |
+| T9.2 | Web text, selection and IME | Real text elements, hidden input, ARIA; CSS provider only as a fallback. | What real text-editing case would make you switch web to a CSS provider? | OI-08, OI-28 | A / C / D |
+| T9.3 | Desktop is web in a window | Accept for V1; native GPU host when latency or OS integration demands it. | Is the trigger explicit enough to prevent "we will fix it later" drift? | OI-30 | A / C / D |
+| T9.4 | Terminal fidelity | Color profiles, `unicode-width`, golden corpus, documented degradation. | Are CJK/emoji widths and color depth the real TUI risks, or is input the bigger one? | — | A / C / D |
+| T9.5 | Wasm overhead | Native link for first-party; wasm for isolation. | Is native link an acceptable escape hatch, or does wasm need a hard latency budget? | OI-02 | A / C / D |
+| T9.6 | Bus factor and scope | One lead, second registry owner, narrow V1, no registry or editor. | Is a single lead with a second owner realistic for the first year? | OI-35 | A / C / D |
+| T9.7 | Pivot triggers | CSS provider, native-link default, or drop a primitive that cannot fit cells. | Are these the right three triggers, and is there a fourth you would add? | — | A / C / D |
+
+---
+
+## Part 10 — Operations and release
+
+**What this part decides.** How the work is delivered and who owns it. These are
+not architecture, but they can block the plan.
+
+| # | Stop | What the plan says | Question to answer | OI | Decision |
+| --- | --- | --- | --- | --- | --- |
+| T10.1 | `scaffold` branch | Keep as reference until P0; then adopt, rewrite or discard. | Which path do you want after the review? | OI-37 | A / C / D |
+| T10.2 | Package layout | Facade plus core, layout, abi, spec; publish in dependency order. | Is five crates the right shape for the first release? | OI-34 | A / C / D |
+| T10.3 | CI and conformance | Workspace CI now; conformance matrix and fuzzing in Phase 1. | Is there a CI gate you want before any framework code lands? | OI-40 | A / C / D |
+| T10.4 | Governance | Single lead, second owner on every registry, path to co-maintainers. | Do you want a second owner named now, or after the first host? | OI-35 | A / C / D |
+| T10.5 | First apps | File browser (TUI-first) and service dashboard (web-first). | Are these the right proof apps, or is there a more urgent internal tool? | OI-36 | A / C / D |
+| T10.6 | Domains and npm | Domains pending payment; scoped npm stays; root packument pending propagation. | Buy the domains now, later, or never? | OI-38, OI-39 | A / C / D |
+| T10.7 | Releases, security, changelog | `0.1.0` after Phase 1; one minor per phase; audit before a platform. | Is this cadence right, and do you want an ABI changelog from day one? | OI-41, OI-42, OI-43 | A / C / D |
+
+---
+
+## Part 11 — Closing the review
+
+| # | Stop | What the plan says | Question to answer | OI | Decision |
+| --- | --- | --- | --- | --- | --- |
+| T11.1 | Precedence | Contract > conformance suite > design > code. | Do you accept that the contracts, not the design prose, are normative? | — | A / C / D |
+| T11.2 | Documentation hygiene | Indexes, relative links, WIT file, open-items register, this tour. | Is anything missing or hard to find? | — | A / C / D |
+| T11.3 | Acceptance | Accepting P0 closes Phase 0 and unblocks Phase 1. | Do you want to accept P0 as a block, or stop at each stop? | — | A / C / D |
+
+## Suggested order
+
+1. **P0 first.** T2.1–T2.3, T3.3, T3.8, T4.2, T4.5, T4.8, T4.9, T4.11, T6.2 and
+   T7.6 are the decisions that block Phase 1. Accepting them as a block is the
+   fastest path; changing one may cascade.
+2. **P1 next.** The first host and the V1 definition require T6.7, T7.3–T7.7 and
+   T7.10. Deferring them is fine if the trigger is written down.
+3. **P2 last.** Packaging, governance, domains, apps and releases can be decided
+   while Phase 1 is in progress.
+
+## What happens after acceptance
+
+- Accepted contract items are marked in the register, the ADRs are updated, and
+  the conformance tests are scheduled in Phase 1.
+- Accepted ADRs move from `proposed` to `accepted`.
+- Changed items reopen the related contract section; the tour restarts at that
+  stop.
+- The `scaffold` branch is then reviewed against the contracts (OI-37) and either
+  adopted, rewritten or discarded.

@@ -4,6 +4,9 @@
   review).
 - [contracts/](contracts/README.md) — normative interfaces: ABI, data, wire,
   layout and host (draft for review).
+  - [review.md](contracts/review.md) — guided review tour, stop by stop.
+  - [open-items.md](contracts/open-items.md) — pending decisions with IDs,
+    proposals and triggers.
 - [adr/](adr/) — architecture decisions:
   - [0001 — Name: Taracea](adr/0001-naming.md) (accepted)
   - [0002 — Shared layout in the host](adr/0002-shared-layout.md) (proposed)

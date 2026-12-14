@@ -1,0 +1,427 @@
+# Open items register
+
+Everything that is not closed yet, with an owner-facing decision. The [review
+tour](review.md) walks the whole plan in order; this register is the
+authoritative list behind it.
+
+**Status:** 2026-12-14 · target: `taracea:ui@1`
+
+## How to read this
+
+| Status | Meaning |
+| --- | --- |
+| `proposed` | An ADR or contract contains a recommendation; it needs accept/change. |
+| `open` | No recommendation yet, or the recommendation is not written down. |
+| `deferred` | Deliberately after V1, with a trigger and a phase. |
+| `done` | Closed; evidence is linked. |
+
+| Priority | Meaning |
+| --- | --- |
+| `P0` | Gates Phase 1. Do not write framework code until these are accepted or explicitly deferred. |
+| `P1` | Gates the first real host or the V1 definition of done. |
+| `P2` | Product, operations, governance or after-V1 work. |
+
+An item closes in one of three ways:
+
+- **accept** — the proposal becomes normative; update the ADR/contract and add a
+  conformance test;
+- **change** — rewrite the proposal, re-review, then accept;
+- **defer** — record the phase and the trigger that reopens it.
+
+Silence is not acceptance. A changed decision that is not recorded is drift.
+
+## Summary
+
+### P0 — gates Phase 1
+
+| ID | Area | Question | Current proposal | Status |
+| --- | --- | --- | --- | --- |
+| OI-01 | ADR 0002 | Does the host own all geometry? | Yes: taffy in the host, host metrics, host snap. | proposed |
+| OI-02 | ADR 0003 | Wasm only, or wasm plus native link? | Both, same contract; wasm for sandboxing, native link for first-party. | proposed |
+| OI-03 | ADR 0004 | Desktop V1: native renderer or webview shell? | `winit` + `wry` shell around the web renderer; native GPU later. | proposed |
+| OI-04 | ABI | Is the live boundary typed WIT or versioned bytes? | Bytes behind a minimal WIT shim (`list<u8>`). | proposed |
+| OI-05 | Data | Positional ids, keys, or action ids? | `key` for identity, `action` for intent; ids stay frame-local. | proposed |
+| OI-06 | Data | When does the app see context? | On every call; a `context` event replaces `resize`. | proposed |
+| OI-07 | Data | Opaque string payloads or typed payloads? | Typed: text, key chord, pointer, result. | proposed |
+| OI-08 | Layout | Who breaks text lines? | Host shapes clusters; engine breaks and returns line boxes. | proposed |
+| OI-09 | Data/Host | How do tables scroll? | `overflow` prop; `Table` defaults to scroll; host owns offsets. | proposed |
+| OI-10 | Data/Wire | One props struct or a schema per kind? | One typed struct; wire presence mask; unknown bits fail. | proposed |
+| OI-11 | ABI | Does the app declare capabilities and operations? | `describe` manifest; host grants a subset. | proposed |
+| OI-12 | Data | Can the app focus or scroll itself? | Host-owned; `focus` and `scroll_to` effects. | proposed |
+
+### P1 — first host and V1
+
+| ID | Area | Question | Current proposal | Status |
+| --- | --- | --- | --- | --- |
+| OI-13 | Effects | How does an app learn which operations were granted? | Keep `Denied` on call for V1; add introspection later only if needed. | open |
+| OI-14 | Effects | Does `navigate` stay in the app ABI? | Keep it embedder-level; the app may be dropped. | proposed |
+| OI-15 | Text | Who owns undo/redo? | App-owned; no undo in V1; host-local undo rejected. | deferred |
+| OI-16 | Text | How much editing is in V1? | Selection and clipboard in V1; password and max-length later. | proposed |
+| OI-17 | A11y | Heading levels and richer state? | Heading level 2 fixed in V1; add `level` in 1.1. | deferred |
+| OI-18 | A11y/Table | Column model or flex rows? | Explicit roles and flex rows; no column model in V1. | proposed |
+| OI-19 | Host | Keyboard scrolling: host or app? | Host-owned inside a scroll container; otherwise app key event. | open |
+| OI-20 | Host | Scrollbar: overlay or reserved space? | Overlay in V1. | proposed |
+| OI-21 | Host | Virtualization and `visible_range`? | Defer to V1.1. | deferred |
+| OI-22 | Layout | Border/panel primitive? | Defer; needs a host-supplied border metric. | deferred |
+| OI-23 | Layout | Text alignment and tab stops? | Defer. | deferred |
+| OI-24 | Layout | Cross-architecture float determinism? | Compare with `0.01` logical-unit epsilon. | open |
+| OI-25 | Layout | Terminal baseline? | Host profile; default near 80% of cell height. | open |
+| OI-26 | Layout | Fractional scale and browser zoom? | Round snapped edges; keep logical layout exact. | open |
+| OI-27 | Layout | Bidi and complex scripts? | Phase 8. | deferred |
+| OI-28 | Text | IME edge cases? | Phase 4/5; no composition events. | open |
+| OI-29 | Security | Paste limits and clipboard sandboxing? | Plain text, 1 MiB cap; no HTML. | open |
+| OI-30 | Desktop | Native GPU host trigger? | Latency, GPU-heavy views or missing OS integration; new ADR. | deferred |
+| OI-31 | Desktop | Native menu/tray/DnD/deep-link events? | Host-side in V1; event schema later. | deferred |
+| OI-32 | Wire | Exact version or range? | Exact `1` in V1; range later. | proposed |
+| OI-33 | ABI | Manifest caching and re-describe? | Cache by artifact hash; `describe` idempotent. | proposed |
+| OI-44 | ABI | Component only, or a plain wasm module fallback? | Component only in V1; `jco` for web; a plain module is a separate profile. | proposed |
+| OI-45 | ABI/Host | One instance per screen, and what on a fatal error? | One instance per screen; a host may run several; fatal error unloads, no auto-restart. | proposed |
+| OI-46 | Data | Is `Context` complete (locale, contrast, input mode, capabilities)? | Keep the current fields; add locale/contrast/input mode in 1.1. | open |
+| OI-47 | Data | Is the event set complete (selection, scroll, command palette, drag)? | Keep the current set; selection/scroll/drag are later. | open |
+| OI-48 | Effects | Opaque call params or a typed operation schema? | Opaque bytes with a JSON convention for V1. | proposed |
+| OI-50 | Host | Tab order overrides beyond tree order? | Tree order only in V1; explicit tab order in 1.1. | deferred |
+| OI-51 | Host | Does TUI claim clipboard? | Only when OSC 52 is verified; otherwise false. | open |
+
+### P2 — product, operations, governance
+
+| ID | Area | Question | Current proposal | Status |
+| --- | --- | --- | --- | --- |
+| OI-34 | Packaging | One crate or facade plus four? | Facade plus `core`, `layout`, `abi`, `spec`; publish in order. | proposed |
+| OI-35 | Governance | Single lead or group from day one? | Single lead; two owners on every registry; written path to co-maintainers. | open |
+| OI-36 | Product | Which apps prove V1? | A file browser (TUI-first) and a service dashboard (web-first). | proposed |
+| OI-37 | Delivery | Adopt, rewrite or discard `scaffold`? | Decide after P0; keep it as reference until then. | open |
+| OI-38 | Namespace | Buy `taracea.rs` and `taracea.dev`? | Buy when payment is available; Pages works without them. | open |
+| OI-39 | Namespace | npm root packument? | Verify `@taracea/core` propagation; scoped name stays. | open |
+| OI-40 | CI | Conformance matrix and fuzzing? | Add workspace CI now; conformance and fuzz in Phase 1. | open |
+| OI-41 | Release | Cadence and versioning after `0.0.1`? | `0.1.0` after Phase 1; minor per phase; no breaking within a major. | open |
+| OI-42 | Security | Audit cadence? | Revisit at each phase exit; external audit before a platform launch. | open |
+| OI-43 | Docs | ABI changelog and migration notes? | One changelog per accepted contract change. | proposed |
+| OI-49 | ABI | Manifest integrity and signatures? | Phase 7 signed artifact; manifest hash/signature then. | deferred |
+| OI-52 | Theme | Can the app influence density, contrast or colors? | No; host tokens only. Revisit for high-contrast if needed. | deferred |
+| OI-53 | Wire | Frame magic/checksum for stored files? | No magic in V1; the transport frames it; goldens start with the version. | deferred |
+
+## P0 in detail
+
+### OI-01 — Shared layout in the host
+
+**Question.** Does one engine compute all geometry, or does each host use its
+native layout?
+
+**Proposal.** `taracea-layout` over taffy runs in the host, with host metrics and
+host snapping. The app never measures or queries geometry. See
+[ADR 0002](../adr/0002-shared-layout.md).
+
+**Alternative.** CSS for web, Yoga or a terminal grid for TUI, a native toolkit
+for desktop. It is cheaper per host and guarantees drift.
+
+**If changed.** The parity suite, DOM mirror, focus preservation and the V1
+promise all change. This is the load-bearing bet; a reversal is a new ADR, not an
+edit.
+
+**Close by.** Accept ADR 0002.
+
+### OI-02 — App artifact and trust modes
+
+**Question.** Is the app always wasm, or is native link a first-class mode?
+
+**Proposal.** Both, behind the same data contract. Sandboxed wasm for platforms
+and third parties; native link for first-party product builds. See
+[ADR 0003](../adr/0003-app-artifact.md).
+
+**Alternative.** Wasm only (permanent sandbox tax on desktop) or native only (no
+browser, no platform isolation). Two contracts is the worst option.
+
+**If changed.** The ABI, the host runtime and the tooling shrink or grow; the
+security story changes most.
+
+**Close by.** Accept ADR 0003.
+
+### OI-03 — Desktop V1
+
+**Question.** Is the first desktop host a native renderer or a native shell
+around the web renderer?
+
+**Proposal.** `winit` + `wry` window with the same DOM renderer; native menus,
+dialogs, tray, DnD and deep links in the shell. A native GPU host is later. See
+[ADR 0004](../adr/0004-desktop-v1.md).
+
+**Alternative.** Native renderer first (months of text/IME/a11y before a desktop
+release) or native toolkit wrappers (three widget sets, three behaviors).
+
+**If changed.** The desktop schedule and the web host's scope change together.
+
+**Close by.** Accept ADR 0004.
+
+### OI-04 — Bytes behind WIT, or typed WIT
+
+**Question.** Is the live ABI a typed WIT world or a versioned byte frame behind a
+minimal WIT shim?
+
+**Proposal.** Bytes. WIT exposes `describe`, `init` and `event` with `list<u8>`;
+[data.md](data.md) and [wire.md](wire.md) define the contents. One contract serves
+wasm and native link, and the decoder is the limit boundary and the fuzz target.
+
+**Alternative.** Put the tree, events and effects in WIT and generate bindings
+with `wit-bindgen`/`jco`. It is the idiomatic wasm choice and removes the manual
+codec; it complicates native link and moves byte-level validation into generated
+code.
+
+**If changed.** Rewrite [abi.md](abi.md), [wire.md](wire.md) and the scaffold; the
+data model in [data.md](data.md) survives.
+
+**Close by.** Accept and record **ADR 0005 — Byte ABI behind WIT**, or reject and
+write the typed-WIT ADR.
+
+### OI-05 — Identity and intent
+
+**Question.** How does the host preserve focus/scroll across frames, and how does
+the app know which button was pressed?
+
+**Proposal.** `Node.key` is a stable identity; `Props.action` is the app intent;
+`NodeId` is frame-local. Events echo node, key and action. See
+[data.md](data.md#identity).
+
+**Alternative.** Stable app-assigned node ids (more app bookkeeping, still no
+intent) or positional diffing (focus breaks when a row is inserted).
+
+**If changed.** The builder, event matching and every host diff change. This is
+the most expensive P0 detail to reverse after code exists.
+
+**Close by.** Accept the identity sections of [data.md](data.md) and update the
+scaffold builder.
+
+### OI-06 — Context on every call
+
+**Question.** How does the app see viewport, theme, scale and capabilities?
+
+**Proposal.** `init(context)` and `event(context, event)`; a `context` event is
+emitted when any field changes. `resize` is not a separate event. See
+[data.md](data.md#context).
+
+**Alternative.** Context only at init plus a `resize` event; the app caches and
+patches it.
+
+**If changed.** The ABI signatures and every app's update function change.
+
+**Close by.** Accept [data.md](data.md#context) and [data.md](data.md#events).
+
+### OI-07 — Typed payloads
+
+**Question.** Does an event carry one string or a typed payload?
+
+**Proposal.** Typed: text, key chord, pointer or result. The wire still spells
+each variant; the app does not parse a string. See [data.md](data.md#events).
+
+**Alternative.** A string payload with app-level parsing, or one CBOR blob per
+event. Flexible, but every app re-implements parsing and version checks.
+
+**If changed.** Event constructors, wire tags and every app's match arms change.
+
+**Close by.** Accept [data.md](data.md#events) and [wire.md](wire.md#event).
+
+### OI-08 — Text metrics and line boxes
+
+**Question.** Who breaks text lines, and what does the engine return?
+
+**Proposal.** The host shapes grapheme clusters and supplies chrome; the engine
+owns UAX #14 line breaking and returns `TextLine` boxes. The host paints those
+ranges and never re-breaks. See [layout.md](layout.md#metrics) and
+[layout.md](layout.md#text-breaking).
+
+**Alternative.** The host breaks text and returns a height. It is simpler per
+host and drifts immediately between proportional and monospace fonts.
+
+**If changed.** The layout trait, every host's text path and the parity suite
+change.
+
+**Close by.** Accept [layout.md](layout.md#metrics).
+
+### OI-09 — Overflow and table scrolling
+
+**Question.** How does a table with more rows than space scroll?
+
+**Proposal.** `overflow = visible | clip | scroll` on containers; `Table` defaults
+to `scroll`; the host owns offsets and `scroll_to`; the engine never clips. See
+[data.md](data.md#props) and [host.md](host.md#scrolling).
+
+**Alternative.** Always clip (unusable tables), a separate scroll kind (more
+primitives), or app-managed offsets (the app would need geometry it cannot see).
+
+**If changed.** Props, wire bits, host state and keyboard scrolling change.
+
+**Close by.** Accept `overflow` in [data.md](data.md#props) and
+[wire.md](wire.md#props).
+
+### OI-10 — Props schema
+
+**Question.** One typed props struct for all kinds, or a schema per kind?
+
+**Proposal.** One struct for V1; the wire uses a presence mask and rejects unknown
+bits. Split per kind only when a kind needs exclusive fields. See
+[data.md](data.md#props) and [wire.md](wire.md#props).
+
+**Alternative.** Per-kind enums (precise, more code) or fixed fields (no mask,
+larger frames).
+
+**If changed.** The Rust types, the wire codec and every builder change.
+
+**Close by.** Accept [data.md](data.md#props).
+
+### OI-11 — Manifest and grants
+
+**Question.** Does an app declare what it needs, and does the host grant it?
+
+**Proposal.** `describe` returns a manifest with name, version, ABI, requested
+capabilities and operations. The host validates, grants a subset, and advertises
+the granted capabilities in `Context`. An ungranted call returns `Denied`. See
+[abi.md](abi.md#manifest-and-grants).
+
+**Alternative.** No manifest: every effect is attempted and fails at runtime. Less
+ABI surface, worse least-privilege and auditability.
+
+**If changed.** `describe`, the manifest codec, host installation and the effect
+broker change.
+
+**Close by.** Accept [abi.md](abi.md#manifest-and-grants) and the manifest in
+[data.md](data.md#manifest).
+
+### OI-12 — Focus and scroll effects
+
+**Question.** Can the app focus a node or scroll it into view?
+
+**Proposal.** Host owns both; the app requests `focus { node }` and
+`scroll_to { node, align }`. No result. `navigate` is resolved separately in
+OI-14. See [data.md](data.md#effects).
+
+**Alternative.** App-managed focus (diverges per platform) or no scroll request
+(the app cannot reveal an error field).
+
+**If changed.** Focus preservation, form validation and the host effect queue
+change.
+
+**Close by.** Accept [data.md](data.md#effects).
+
+## P1 notes
+
+- **OI-13 — Grant discovery.** Today the only signal is a `Denied` result. Keep
+  that for V1; add `Context.granted_operations` only if a real app needs to
+  pre-flight a menu.
+- **OI-14 — `navigate`.** Keep it as an embedder-level request with no result and
+  no promise that the app survives. An app that must survive uses internal
+  screens; a host that navigates disposes and reinitializes.
+- **OI-15 — Undo/redo.** The app owns the value, so a host-local undo stack would
+  diverge. V1 has no undo; an app that wants it models a history and uses effects.
+- **OI-16 — Text editing scope.** V1: caret, selection, copy/cut/paste, IME
+  commit. Not V1: password fields, max length, rich text, drop.
+- **OI-17 — Heading levels.** V1 maps `heading` to level 2. Add `level: 1..=6` in
+  1.1; it is additive, but it changes the a11y goldens.
+- **OI-18 — Table semantics.** V1 is a column of flex rows with explicit
+  `row`/`columnheader`/`rowheader`/`cell` roles. No column widths, sorting or
+  header inference. A real grid is a later primitive.
+- **OI-19 — Keyboard scrolling.** Proposed: host consumes PageUp/PageDown/Home/End
+  only when focus is inside a scroll container; otherwise they are app key events.
+  The alternative is a `scroll` effect and app-owned keys.
+- **OI-20 — Scrollbar.** Overlay in V1; it does not consume cells or logical
+  space. Reserved gutters would change geometry, so they need a contract change.
+- **OI-21 — Virtualization.** Deferred to V1.1 with `visible_range`; V1 renders the
+  whole table under the node limit.
+- **OI-22 — Borders.** Deferred. A border needs a host-supplied border metric
+  before it can share geometry; otherwise pixels and cells diverge.
+- **OI-23 — Text alignment.** Deferred; V1 is left-aligned. Tab stops are also
+  later.
+- **OI-24 — Float epsilon.** `0.01` logical units is the proposal. Validate on
+  x86_64, aarch64 and wasm before freezing the golden suite.
+- **OI-25 — Terminal baseline.** Proposal: host profile, default 0.8 × cell
+  height. It affects text line boxes, so it must be in the profile.
+- **OI-26 — Fractional scale.** Snap physical edges with `round`; keep logical
+  layout exact. Browser zoom must re-layout, not scale a cached bitmap.
+- **OI-27 — Bidi.** Deferred to Phase 8. V1 is LTR and must say so, not misorder
+  text silently.
+- **OI-28 — IME.** Web/desktop use hidden inputs; TUI sees committed characters.
+  Linux terminals and web workers are the risky cases; test them in Phase 4/5.
+- **OI-29 — Paste.** Plain text only, 1 MiB cap, no HTML. The host records a
+  diagnostic when it truncates.
+- **OI-30 — Native GPU host.** Trigger: unacceptable input latency, GPU-heavy
+  views or OS integration a WebView cannot provide. New ADR, same layout.
+- **OI-31 — Native shell events.** V1 keeps menus, tray, DnD and deep links
+  host-side; an app event schema is later.
+- **OI-32 — Wire versions.** Accept exactly `1` in V1; a range (`1..=N`) arrives
+  with the second wire version.
+- **OI-33 — Manifest caching.** Cache by artifact hash; `describe` is idempotent
+  and side-effect free. Re-describe only on a new artifact.
+- **OI-44 — Artifact form.** V1 is component-only; the host hides whether `jco`
+  or wasmtime is used. A plain module would be a second profile, not a fallback.
+- **OI-45 — Instances and fatal errors.** One app instance per screen; a host may
+  run several, serialized. A fatal error unloads the instance; V1 does not
+  auto-restart or restore state.
+- **OI-46 — Context completeness.** Locale, contrast and input mode are real
+  needs; add them as additive context fields in 1.1. V1 has `reduced_motion` and
+  `color`.
+- **OI-47 — Event completeness.** The V1 set is activation, edit, focus, key,
+  pointer, context and result. Selection ranges, scroll offsets, drag and command
+  palette are later; apps compose them from keys and effects.
+- **OI-48 — Operation payloads.** Opaque bytes keep the framework out of
+  operation schemas; JSON is the convention. A typed schema belongs to the
+  broker, not the core ABI.
+- **OI-50 — Tab order.** Tree order only in V1. An explicit `tab_index` prop and
+  host state are additive in 1.1.
+- **OI-51 — TUI clipboard.** Claim it only when OSC 52 is verified in the target
+  terminal; otherwise `false` and the app falls back.
+
+## P2 notes
+
+- **OI-34 — Packaging.** Facade `taracea` plus `taracea-core`, `taracea-layout`,
+  `taracea-abi` and `taracea-spec`; publish in dependency order. This matches the
+  scaffold.
+- **OI-35 — Governance.** Single lead for now, but a second owner on crates.io,
+  npm and GitHub, and a written path to co-maintainers. Bus factor is a named
+  risk.
+- **OI-36 — First apps.** A file browser (TUI-first) and a service dashboard
+  (web-first) exercise tables, navigation, effects and focus. They are also the
+  demo artifacts for the conformance kit.
+- **OI-37 — Scaffold.** Keep it as reference until P0 is accepted. Then choose:
+  adopt the tree/layout/wire pieces, rewrite against the contracts, or discard.
+  It is not a commitment today.
+- **OI-38 — Domains.** `taracea.rs` and `taracea.dev` need payment. Pages works on
+  `taracea.github.io`; adding a CNAME later is cheap.
+- **OI-39 — npm root.** The scoped package is published; re-check the root
+  packument once propagation completes. The scoped name is the long-term choice
+  regardless.
+- **OI-40 — CI.** Workspace CI is green for `0.0.1`. Phase 1 adds the conformance
+  matrix, byte-identical replay and decoder fuzzing; no host is trusted before
+  that.
+- **OI-41 — Releases.** `0.1.0` after Phase 1; one minor per phase; no breaking
+  changes inside a major. The ABI major and the crate version are separate.
+- **OI-42 — Security.** Revisit at every phase exit; an external audit belongs
+  before a platform that hosts third-party apps.
+- **OI-43 — Changelog.** Every accepted contract change gets an entry with the
+  wire/ABI version and a migration note.
+- **OI-49 — Manifest integrity.** Signed artifacts are Phase 7; a manifest hash
+  or signature belongs there. V1 trusts the artifact source.
+- **OI-52 — Theme influence.** The app names semantics; the host owns density,
+  contrast and colors. A high-contrast theme is a host token, not an app prop.
+- **OI-53 — Frame magic.** No magic in V1; the WIT list, the `Vec<u8>` or the file
+  length frames it, and goldens start with the wire version. A checksum is a
+  tooling concern.
+
+## Done
+
+| Item | Evidence |
+| --- | --- |
+| Name **Taracea** | [ADR 0001](../adr/0001-naming.md) |
+| crates.io `taracea 0.0.1` | <https://crates.io/crates/taracea> · docs.rs green |
+| npm `@taracea/core 0.0.1` | <https://www.npmjs.com/package/@taracea/core> |
+| GitHub org and repo | <https://github.com/taracea/taracea> |
+| CI, release `v0.0.1`, Dependabot, secret scanning | repository settings |
+| GitHub Pages | <https://taracea.github.io/> |
+| Design of record | [docs/design](../design/README.md) |
+| Normative contracts (draft) | [docs/contracts](README.md) |
+| Session in `/projects/taracea`, `main` clean | git |
+
+## Review cadence
+
+- P0 before any Phase 1 code.
+- P1 before the first host ships.
+- P2 before a public release.
+- Every phase exit re-reads this register; a deferred item either stays deferred
+  with a trigger or becomes P0 for the next phase.

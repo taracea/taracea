@@ -35,9 +35,11 @@
 ## Open decisions
 
 ADRs 0002–0004 are proposed. The interface details for items 1–6 are now written
-out in [`docs/contracts/`](../contracts/README.md); the contracts are the detailed
-review. This list keeps the product, scope and governance calls; accepting an
-item moves it into an ADR or a contract update.
+out in [`docs/contracts/`](../contracts/README.md); the authoritative list with
+IDs, alternatives and triggers is the
+[open-items register](../contracts/open-items.md). This list keeps the product,
+scope and governance calls; accepting an item moves it into an ADR or a contract
+update.
 
 1. **App artifact.** Wasm always, or native-link as a first-class mode?
    *Recommendation:* both, behind the same contract (ADR 0003). Sandboxed wasm for

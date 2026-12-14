@@ -73,6 +73,7 @@ ADR, not a requirement for V1.
 | --- | --- |
 | [contract.md](contract.md) | Overview of the app artifact, trust model and data flow; links to the normative contracts. |
 | [contracts/](../contracts/README.md) | Normative ABI, data, wire, layout and host interfaces. |
+| [contracts/review.md](../contracts/review.md) | The guided review tour and the decision still open at each stop. |
 | [layout.md](layout.md) | The shared engine, text metrics, snapping and parity. |
 | [hosts.md](hosts.md) | The host contract and the terminal, web, desktop and headless hosts. |
 | [roadmap.md](roadmap.md) | Phases, exit criteria and status. |
