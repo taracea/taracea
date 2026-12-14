@@ -6,7 +6,9 @@ The app and the host meet on one immutable ABI family:
 This page is the overview. The normative definitions live in
 [`docs/contracts/`](../contracts/README.md): [ABI](../contracts/abi.md),
 [data](../contracts/data.md), [goldens](../contracts/goldens.md),
-[layout](../contracts/layout.md) and [host](../contracts/host.md).
+[layout](../contracts/layout.md) and [host](../contracts/host.md). The scope
+boundary is in [scope.md](scope.md): Intents, capability grants, operation
+schemas and payload encodings belong to the embedder.
 
 ## The app artifact
 
@@ -19,9 +21,8 @@ app/
   app.wasm        # built artifact
 ```
 
-The host validates the component's namespace, world and major, then calls
-`init(context)` for the first tree and `dispatch(context, event)` for every
-normalized input. Each call returns
+The host validates the component type, then calls `init(context)` for the first
+tree and `dispatch(context, event)` for every normalized input. Each call returns
 a `tree` plus `effects`. There is no manifest in the UI core: identity, grants and
 signatures belong to the embedder.
 

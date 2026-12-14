@@ -53,6 +53,7 @@ No runtime yet; the packages exist to pin the name and the ABI.
 
 - [taracea.github.io](https://taracea.github.io/) — the project site.
 - [docs/design](https://github.com/taracea/taracea/blob/main/docs/design/README.md) — the design of record.
+- [scope](https://github.com/taracea/taracea/blob/main/docs/design/scope.md) — what belongs to the UI framework and what belongs to the embedder.
 - [docs/contracts](https://github.com/taracea/taracea/blob/main/docs/contracts/README.md) — normative ABI, data, goldens, layout and host interfaces.
 - [review tour](https://github.com/taracea/taracea/blob/main/docs/contracts/review.md) and [open items](https://github.com/taracea/taracea/blob/main/docs/contracts/open-items.md) — the closed review, stop by stop, and every pending decision with an ID.
 - [docs/adr](https://github.com/taracea/taracea/tree/main/docs/adr) — architecture decisions: naming, shared layout, app artifact, desktop strategy, typed WIT ABI.

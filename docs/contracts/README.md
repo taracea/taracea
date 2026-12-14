@@ -5,6 +5,10 @@ explains why; these documents state what must be true.
 
 **Status:** accepted · 2026-12-14 · target: `taracea:app/guest@1`
 
+Scope is fixed in [the design's scope page](../design/scope.md): the UI core is
+not an app platform, and Intents, grants, operation schemas and payload encodings
+belong to the embedder.
+
 The key words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are used as in RFC 2119.
 A MUST without a conformance test is a TODO, not a contract.
 
@@ -110,10 +114,12 @@ them as follows; each item was accepted in the review tour.
 ## Versioning
 
 **Spelling.** `taracea:app/guest@1` denotes the major-1 ABI family. The concrete
-WIT package is `taracea:app@1.0.0` and the concrete component type is
-`taracea:app/guest@1.0.0`; a host compares the concrete type's major and
-supported minor. `@1` is shorthand in prose, the envelope and the registry, not a
-valid package version on its own.
+WIT package is `taracea:app@1.0.0`. The toolchain may expose the produced
+component as `root:component` importing `taracea:app/types@1.0.0`; the `guest`
+world name is a tooling and ABI-family label. A host validates the imported
+interface package, its major and supported minor, and the exported `init` and
+`dispatch` signatures. `@1` is shorthand in prose, the envelope and the registry,
+not a valid package version on its own.
 
 - **ABI major** (`taracea:app/guest@1`): the semantic contract. Immutable.
   Breaking changes create `taracea:app/guest@2`.

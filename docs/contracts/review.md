@@ -144,8 +144,8 @@ written against these types.
 | T4.9 | Events | activate, change, submit, focus, blur, key, pointer, context, result; typed payload. | Does the event set cover real tools (selection, scroll, dialog, command palette)? | OI-07, OI-47 | A / C / D |
 | T4.10 | Key chords and pointer | Structured keys with ctrl/alt/shift/meta; enter/leave/move only. | Is hover/move enough for V1, or is drag/selection needed? | OI-47 | A / C / D |
 | T4.11 | Effects | call, focus, scroll_to, notify, clipboard, dialog, schedule. | Are these the right requests, with routing outside the app? | OI-12, OI-14 | A / C / D |
-| T4.12 | Requests and outcomes | App-assigned `u32` request ids; Ok/Err; typed dialogs; opaque `list<u8>` call payloads. | Is an opaque payload right for operations, or should `call` be typed? | OI-48 | A · 2026-12-14: opaque + JSON |
-| T4.13 | Host features | hover, pointer, clipboard, dialogs, screen reader. | Is the host-feature list complete for V1, and is "maybe" for TUI clipboard acceptable? | OI-46, OI-51 | A · 2026-12-14: five features |
+| T4.12 | Requests and outcomes | App-assigned `u32` request ids; Ok/Err; typed dialogs; opaque `list<u8>` call payloads. | Is an opaque payload right for operations, or should `call` be typed? | OI-48 | A · 2026-12-14: opaque; embedder owns encoding; reference JSON |
+| T4.13 | Host features | hover, pointer, clipboard, dialogs, screen reader. | Is the host-feature list complete for V1, and is "maybe" for TUI clipboard acceptable? | OI-46, OI-51 | A · 2026-12-14: five medium features; Intents out of scope |
 | T4.14 | Limits and compatibility | Node/depth/string/effect limits; closed sets; additive minors; no variant reuse. | Are the limits and the minor-version rules strict enough to fail closed without freezing progress? | OI-32 | A · 2026-12-14: limits accepted (T3.9) |
 
 ---

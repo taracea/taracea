@@ -18,14 +18,15 @@ A golden file wraps one typed value with the contract it belongs to:
 
 | Field | Meaning |
 | --- | --- |
-| `abi` | The world that produced the value; a mismatch is a failing test. |
+| `abi` | The ABI family that produced the value; a mismatch is a failing test. |
 | `kind` | `context`, `event`, `update` or `tree`. |
 | `value` | The typed value, projected as JSON. |
 
-There is no separate golden version. The `abi` string carries the package/world
-version; a change to the schema changes the projection and the golden. `@1` names
-the major family; the concrete package is `taracea:app@1.0.0` and the concrete
-component type is `taracea:app/guest@1.0.0`. The suite pins the minor it tests.
+There is no separate golden version. The `abi` string carries the ABI family; a
+change to the schema changes the projection and the golden. `@1` names the major
+family; the concrete package is `taracea:app@1.0.0`. The produced component may
+expose `root:component` importing `taracea:app/types@1.0.0`; the suite pins the
+minor it tests.
 
 ## Projection rules
 

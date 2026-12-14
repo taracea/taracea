@@ -79,10 +79,10 @@ Rules:
 - A host MAY run several instances, each serialized. V1 composes one instance per
   screen; split panes or multiple apps in one screen are a host feature, not a
   core contract.
-- The host MUST validate the component's namespace (`taracea:app`), world
-  (`guest`) and major (`1`) before `init`. A different world or major, or a
-  malformed component, is fatal. The concrete type is
-  `taracea:app/guest@1.0.0`.
+- The host MUST validate the component's imported `taracea:app/types` interface,
+  its major and supported minor, and the exported `init`/`dispatch` signatures
+  before `init`. A different interface, unknown major or malformed component is
+  fatal.
 - The host MUST mount a tree only after validating it completely. A tree that
   fails validation is never partially rendered.
 - The host MAY drop an instance at any time. App state is not durable; durable
@@ -189,19 +189,21 @@ partially rendered.
 
 The host checks, in order:
 
-1. the component's package namespace is `taracea:app`, its world is `guest`, and
-   the package major is `1`;
-2. the package version is a supported minor of major `1`.
+1. the component imports the `taracea:app/types` interface with major `1`;
+2. the interface version is a supported minor of major `1`;
+3. the component exports `init` and `dispatch` with the typed signatures.
 
 Any mismatch is fatal before `init`. The host MUST NOT guess, coerce or partially
 support an unknown version. The component type is authoritative; there is no
 manifest string and no wire version.
 
 `taracea:app/guest@1` names the major-1 ABI family. WIT package versions are
-semver, so the concrete package is `taracea:app@1.0.0` and the concrete component
-type is `taracea:app/guest@1.0.0`; `@1` is prose and envelope shorthand, not a
-valid package version on its own. The host compares the concrete type's major and
-supported minor.
+semver, so the concrete package is `taracea:app@1.0.0`. The toolchain may present
+the produced component as `root:component` importing
+`taracea:app/types@1.0.0`; the `guest` world name is a tooling and ABI-family
+label, not a separate runtime check. The host validates the imported interface
+and the exported signatures, then compares the interface's major and supported
+minor.
 
 `taracea:app/guest@1` is immutable. Additive schema changes are a new minor;
 a host advertises the minors it supports. Removing or renaming a type or field,
@@ -233,8 +235,8 @@ The trait is an ergonomic face, not a weaker contract.
 
 ## Conformance checklist
 
-- [ ] The component is in the `taracea:app` namespace, world `guest`, major `1`
-      (concrete type `taracea:app/guest@1.0.0`); a different world or major is
+- [ ] The component imports `taracea:app/types` major `1`, a supported minor,
+      and exports `init`/`dispatch` with the typed signatures; anything else is
       rejected before `init`.
 - [ ] `init` is called exactly once; `dispatch` before `init` is a host bug.
 - [ ] The same scripted sequence produces equal updates twice.

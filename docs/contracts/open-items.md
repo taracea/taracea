@@ -82,11 +82,11 @@ Silence is not acceptance. A changed decision that is not recorded is drift.
 | OI-45 | ABI/Host | One instance per screen, and what on a fatal error? | One instance per screen; a host may run several; fatal error unloads, no auto-restart. | accepted 2026-12-14 |
 | OI-46 | Data | Is `Context` complete (locale, contrast, input mode, host features)? | Keep the current fields; add locale/contrast/input mode in 1.1. | deferred 2026-12-14 |
 | OI-47 | Data | Is the event set complete (selection, scroll, command palette, drag)? | Keep the current set; selection/scroll/drag are later. | deferred 2026-12-14 |
-| OI-48 | Effects | Opaque call params or a typed operation schema? | Opaque bytes with a JSON convention for V1. | accepted 2026-12-14 |
+| OI-48 | Effects | Opaque call params or a typed operation schema? | Opaque bytes; the embedder owns the operation schema and encoding. Reference V1 convention: UTF-8 JSON. | accepted 2026-12-14 |
 | OI-50 | Host | Tab order overrides beyond tree order? | Tree order only in V1; explicit tab order in 1.1. | deferred |
 | OI-51 | Host | Does TUI claim clipboard? | Only when OSC 52 is verified; otherwise false. | deferred 2026-12-14 · Phase 3 |
 | OI-57 | Release | Migrate the published `0.0.1` ABI string to `taracea:app/guest@1`? | Fold into `0.1.0`; `0.0.1` stays historical. | accepted 2026-12-14 |
-| OI-60 | ABI | Does the produced component preserve the `guest` world name? | `wit-bindgen` + `wasm-tools` produce `root:component` with an import of `taracea:app/types@1.0.0`; decide what the host validates. | open |
+| OI-60 | ABI | Does the produced component preserve the `guest` world name? | Host validates the imported `taracea:app/types@1.0.0` interface and exports; `guest` is a tooling/ABI-family label. | accepted 2026-12-14 |
 | OI-59 | Naming | Adopt gist names: `Thickness`, `AxisAlignment`/`ContentAlignment`, `SpaceEvenly`? | Adopted 2026-12-14, including `SpaceEvenly`. | accepted |
 
 ### P2 — product, operations, governance
@@ -374,7 +374,7 @@ toolchain supports it.
 
 **Recommendation.** (a) for V1: validate the concrete interface package, major and
 exported signatures; keep `taracea:app/guest@1` as the ABI family in docs and
-goldens. Decide before the first wasm host.
+goldens. **Accepted 2026-12-14.**
 
 ## P1 notes
 
@@ -439,8 +439,9 @@ goldens. Decide before the first wasm host.
   pointer, context and result. Selection ranges, scroll offsets, drag and command
   palette are later; apps compose them from keys and effects.
 - **OI-48 — Operation payloads.** Opaque bytes keep the framework out of
-  operation schemas; JSON is the convention. A typed schema belongs to the
-  broker, not the core ABI.
+  operation schemas and encodings. The reference V1 convention is UTF-8 JSON,
+  but the broker owns the choice; a typed schema belongs to the embedder, not the
+  core ABI.
 - **OI-50 — Tab order.** Tree order only in V1. An explicit `tab_index` prop and
   host state are additive in 1.1.
 - **OI-51 — TUI clipboard.** Claim it only when OSC 52 is verified in the target

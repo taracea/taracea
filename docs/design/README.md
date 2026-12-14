@@ -71,6 +71,7 @@ ADR, not a requirement for V1.
 
 | Document | What it settles |
 | --- | --- |
+| [scope.md](scope.md) | In/out of scope: UI framework core versus embedder/platform. |
 | [contract.md](contract.md) | Overview of the app artifact, trust model and data flow; links to the normative contracts. |
 | [contracts/](../contracts/README.md) | Normative ABI, data, goldens, layout and host interfaces. |
 | [contracts/review.md](../contracts/review.md) | The guided review tour and the decision still open at each stop. |

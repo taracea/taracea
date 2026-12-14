@@ -21,8 +21,9 @@ no hand-written byte codec.
   was just produced; it is not an identity across updates.
 - **`key`** is an app-chosen `u64` stable identity. It is what the host uses for
   focus, scroll and selection across updates.
-- **`action`** is an app-chosen `u32` intent. It is echoed by activation events;
-  it is not interpreted by the host.
+- **`action`** is an app-chosen `u32` for UI events. It is echoed by activation
+  events; it is not interpreted by the host. It is **not** an Android-style
+  Intent and has no routing or capability semantics.
 - Strings are UTF-8. The only control character allowed in content is `\n`
   (hard line break). Text MUST NOT contain `\t` or other control characters.
 - Lists are ordered. Children are in visual order.
@@ -470,8 +471,9 @@ proxy arbitrary HTTP and does not know operation schemas:
 
 - `op` is a dotted name such as `fs.list` or `services.status`.
 - `params` and `Ok.payload` are opaque bytes; the broker and the app agree on
-  their schema. JSON is the recommended V1 encoding for human-debuggable
-  operations.
+  their schema and encoding. The core does not require an encoding. The
+  reference V1 convention is UTF-8 JSON, one value per payload; a broker that
+  agrees on CBOR or another encoding is still conformant.
 - The embedder's broker decides whether an operation is allowed; a denied
   operation fails with `Denied`. The UI core does not declare grants.
 - An unknown operation fails with `NotFound`.
@@ -496,8 +498,10 @@ There are three layers, and only the middle one is a feature flag:
    `table` or `activate`.
 2. **Host features.** Optional abilities of the medium, advertised in
    `Context.host_features`. The app adapts to them.
-3. **Embedder/platform.** Identity, grants, signatures, routing, native menus,
-   tray, DnD and deep links belong to the embedder, not to this contract.
+3. **Embedder/platform.** Identity, grants, signatures, routing, Intents,
+   native menus, tray, DnD and deep links belong to the embedder, not to this
+   contract. `HostFeatures` is not an authority grant and not a service
+   registry.
 
 ```rust
 pub struct HostFeatures {

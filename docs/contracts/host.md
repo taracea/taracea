@@ -320,6 +320,8 @@ Broker rules:
 - The embedder decides which operations an app may call; the UI core has no
   manifest and no grants. A denial is `Denied`; an unknown operation is
   `NotFound`.
+- The payload encoding is the embedder's concern. The reference V1 convention is
+  UTF-8 JSON; the host does not decode either side.
 - A call timeout is `Err(Timeout)`; unloading the app cancels pending calls and
   drops their results.
 - The host limits concurrent calls per app; excess calls queue or fail.
