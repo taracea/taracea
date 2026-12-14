@@ -425,6 +425,38 @@ window.addEventListener("keydown", (event) => {
   ) {
     return;
   }
+  const hotkey = (event.ctrlKey || event.metaKey) && !event.altKey;
+  const key = event.key.toLowerCase();
+  if (hotkey && (key === "x" || key === "v")) {
+    event.preventDefault();
+    if (key === "x") {
+      enqueue(async () => {
+        // Wait for the pending selection commands to commit first.
+        const selection = lastFrame?.selection?.text;
+        if (!selection) return;
+        render(await command("cut"));
+        try {
+          await navigator.clipboard.writeText(selection);
+        } catch (error) {
+          console.warn("taracea: clipboard write failed", error);
+        }
+      });
+      return;
+    }
+    enqueue(async () => {
+      let text = "";
+      try {
+        text = await navigator.clipboard.readText();
+      } catch (error) {
+        console.warn("taracea: clipboard read failed", error);
+        return;
+      }
+      if (text) {
+        render(await command("paste", text));
+      }
+    });
+    return;
+  }
   const input = mapKey(event);
   if (!input) return;
   event.preventDefault();

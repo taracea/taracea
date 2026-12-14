@@ -132,6 +132,8 @@ interface host {
     composition-start: func() -> step;
     composition-update: func(text: string) -> step;
     composition-end: func(text: string) -> step;
+    paste: func(text: string) -> step;
+    cut: func() -> step;
     pointer: func(x: f32, y: f32) -> step;
     click: func(x: f32, y: f32) -> step;
     wheel: func(x: f32, y: f32, lines: s32) -> step;

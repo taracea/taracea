@@ -553,6 +553,53 @@ impl WebHost {
         events
     }
 
+    /// Inserts pasted text at the caret, replacing the selection.
+    ///
+    /// Line breaks become spaces, the payload is capped at the paste limit, and
+    /// the app receives a single `change` event.
+    #[must_use]
+    pub fn paste(&mut self, text: &str) -> Vec<Event> {
+        let Some(focused) = self.focus else {
+            return Vec::new();
+        };
+        let is_textbox = self
+            .tree
+            .as_ref()
+            .and_then(|tree| tree.node(focused))
+            .is_some_and(|node| node.kind == Kind::TextBox);
+        if !is_textbox {
+            return Vec::new();
+        }
+        let inserted = taracea_host_core::paste::sanitize(text);
+        if inserted.is_empty() {
+            return Vec::new();
+        }
+        let Some(edit) = self.edit.as_mut() else {
+            return Vec::new();
+        };
+        edit.delete_selection();
+        edit.text.insert_str(edit.caret, &inserted);
+        edit.caret += inserted.len();
+        edit.selection_anchor = edit.caret;
+        let value = edit.text.clone();
+        self.change_event(focused, value)
+    }
+
+    /// Deletes the selection and returns the `change` event.
+    pub fn cut(&mut self) -> Vec<Event> {
+        let Some(focused) = self.focus else {
+            return Vec::new();
+        };
+        let Some(edit) = self.edit.as_mut() else {
+            return Vec::new();
+        };
+        if !edit.delete_selection() {
+            return Vec::new();
+        }
+        let value = edit.text.clone();
+        self.change_event(focused, value)
+    }
+
     fn composition_apply(&mut self, text: &str) -> Vec<Event> {
         let Some(focused) = self.focus else {
             return Vec::new();
@@ -1813,6 +1860,61 @@ mod tests {
 
         let after = host.state().nodes[1].lines[0].width;
         assert!(after > before, "measured W is wider: {before} -> {after}");
+    }
+
+    #[test]
+    fn paste_replaces_the_selection_and_cut_deletes_it() {
+        struct Field {
+            value: String,
+        }
+        impl App for Field {
+            fn init(_context: &Context) -> Self {
+                Self {
+                    value: String::new(),
+                }
+            }
+            fn view(&self, _context: &Context) -> Element {
+                Element::new(Kind::Column).child(
+                    Element::new(Kind::TextBox)
+                        .key(1)
+                        .value(self.value.clone())
+                        .action(4)
+                        .autofocus(true),
+                )
+            }
+            fn update(&mut self, event: Event, _context: &Context) -> Effects {
+                if event.kind == EventKind::Change
+                    && let EventPayload::Text(text) = event.payload
+                {
+                    self.value = text;
+                }
+                Effects::none()
+            }
+        }
+
+        let mut host = WebHost::new(context(320.0, 200.0)).unwrap();
+        let mut app = Field {
+            value: String::new(),
+        };
+        host.mount(&mut app).unwrap();
+        let ctrl_a = KeyChord::new(KeyCode::Char('a')).with_modifiers(Modifiers {
+            ctrl: true,
+            ..Modifiers::NONE
+        });
+        let _ = host.key(ctrl_a);
+
+        for event in host.paste("a\nb") {
+            host.dispatch(&mut app, event).unwrap();
+        }
+        assert_eq!(app.value, "a b");
+        assert_eq!(host.state().selection, None);
+
+        let _ = host.key(ctrl_a);
+        for event in host.cut() {
+            host.dispatch(&mut app, event).unwrap();
+        }
+        assert_eq!(app.value, "");
+        assert!(host.cut().is_empty(), "nothing left to cut");
     }
 
     #[test]

@@ -160,6 +160,20 @@ impl web::Guest for Component {
         })
     }
 
+    fn paste(text: String) -> web::Step {
+        with_host(|host| {
+            let events = host.paste(&text);
+            action_step(host, events)
+        })
+    }
+
+    fn cut() -> web::Step {
+        with_host(|host| {
+            let events = host.cut();
+            action_step(host, events)
+        })
+    }
+
     fn click(x: f32, y: f32) -> web::Step {
         with_host(|host| {
             let events = host.click(x, y);
