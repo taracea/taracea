@@ -50,6 +50,7 @@ Silence is not acceptance. A changed decision that is not recorded is drift.
 | OI-11 | ABI | Does the app declare capabilities and operations? | `describe` manifest; host grants a subset. | proposed |
 | OI-12 | Data | Can the app focus or scroll itself? | Host-owned; `focus` and `scroll_to` effects. | proposed |
 | OI-55 | Naming | Are the ABI and public API names final? | Component form accepted; names are reviewed in `naming.md`. | open |
+| OI-58 | Scope | Is the manifest/describe/grants/signatures part of the UI core or the embedder? | Keep the UI core minimal; the embedder owns identity, grants, signatures and routing. | open |
 
 ### P1 — first host and V1
 

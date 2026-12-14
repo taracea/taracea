@@ -46,7 +46,7 @@ document uses it; it is final when this registry says so.
 | --- | --- | --- | --- | --- |
 | Package | `taracea:app@1` | `taracea:ui@1`, `taracea:runtime@1`, `taracea:framework@1` | accepted 2026-12-14 | framework of apps, not only UI |
 | World | `component` | `app`, `guest`, `ui` | accepted 2026-12-14 | full name `taracea:app/component@1` |
-| ABI identifier | `taracea:app/component@1` | `taracea:app@1` | open | used by the manifest and the `ABI` constant |
+| ABI identifier | `taracea:app/component@1` | `taracea:app@1` | blocked by OI-58 | used by the manifest and the `ABI` constant; if the manifest leaves the core, the component type is the identifier |
 | Export 1 | `describe` | `manifest`, `metadata`, `info` | open | returns the manifest |
 | Export 2 | `init` | `start`, `create`, `open` | open | returns the first update |
 | Export 3 | `event` | `update`, `dispatch`, `send` | open | takes context + event, returns update |

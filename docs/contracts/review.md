@@ -34,7 +34,7 @@ Silence is pending, not acceptance.
 | 1 | Name and namespace | T1.1–T1.3 |
 | 2 | The three ADRs | T2.1–T2.3 |
 | 2.5 | Names across the ABI and API | TN.1–TN.9 |
-| 3 | The app ↔ host ABI | T3.1–T3.11 |
+| 3 | The app ↔ host ABI | T3.0–T3.11 |
 | 4 | The data model | T4.1–T4.14 |
 | 5 | The byte spelling | T5.1–T5.7 |
 | 6 | Shared geometry | T6.1–T6.8 |
