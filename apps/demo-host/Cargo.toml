@@ -25,7 +25,6 @@ taracea-conformance = { workspace = true }
 taracea-core = { workspace = true }
 taracea-host-core = { workspace = true }
 taracea-host-tui = { workspace = true }
-taracea-host-web = { workspace = true }
 taracea-wasm = { workspace = true }
 
 [[bin]]

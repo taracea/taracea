@@ -193,6 +193,59 @@ impl WebHost {
         Ok(())
     }
 
+    /// Mounts an update without an app reference.
+    ///
+    /// The wasm wrapper uses this when the JavaScript host owns the app
+    /// instance; focus and hover events are queued for [`WebHost::take_events`].
+    ///
+    /// # Errors
+    ///
+    /// Returns a validation or layout error.
+    pub fn mount_update(&mut self, update: Update) -> Result<(), WebError> {
+        self.apply_inner(update, true)
+    }
+
+    /// Applies an update without an app reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a validation or layout error.
+    pub fn apply_update(&mut self, update: Update) -> Result<(), WebError> {
+        self.apply_inner(update, false)
+    }
+
+    /// Drains queued focus and hover events.
+    #[must_use]
+    pub fn take_events(&mut self) -> Vec<Event> {
+        std::mem::take(&mut self.events)
+    }
+
+    /// Resizes the viewport and recomputes geometry without an app reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for an invalid viewport or a layout failure.
+    pub fn resize(&mut self, viewport: Size) -> Result<(), WebError> {
+        validate_viewport(viewport)?;
+        self.context.viewport = viewport;
+        let Some(tree) = self.tree.as_ref() else {
+            return Ok(());
+        };
+        let layout = compute_validated(LayoutRequest {
+            tree,
+            viewport,
+            metrics: &self.metrics,
+        })
+        .map_err(WebError::Layout)?;
+        let snapped = snap_pixels(&layout, 1.0).map_err(WebError::Layout)?;
+        let changes = scroll::reconcile(tree, &snapped, &mut self.scroll);
+        self.layout = Some(layout);
+        self.snapped = Some(snapped);
+        self.rebuild_scroll_trace(&changes, false);
+        self.queue_hover();
+        Ok(())
+    }
+
     /// Starts an app and executes its first update and effects.
     ///
     /// # Errors

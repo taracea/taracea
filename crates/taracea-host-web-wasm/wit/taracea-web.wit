@@ -1,0 +1,125 @@
+package taracea:web@0.1.0;
+
+interface host {
+    use taracea:app/types@1.0.0.{
+        node-id,
+        kind,
+        role,
+        size,
+        theme,
+        color-profile,
+        context,
+        update,
+        event,
+    };
+
+    record rect {
+        x: s32,
+        y: s32,
+        width: u32,
+        height: u32,
+    }
+
+    record line {
+        x: s32,
+        y: s32,
+        width: u32,
+        height: u32,
+        text: string,
+    }
+
+    record style {
+        color: string,
+        background: option<string>,
+        bold: bool,
+    }
+
+    record node {
+        id: node-id,
+        parent: option<node-id>,
+        kind: kind,
+        role: role,
+        rect: rect,
+        label: option<string>,
+        text: option<string>,
+        action: option<u32>,
+        focusable: bool,
+        disabled: bool,
+        selected: option<bool>,
+        checked: option<bool>,
+        expanded: option<bool>,
+        clips: bool,
+        style: style,
+        lines: list<line>,
+    }
+
+    record caret {
+        node: node-id,
+        x: s32,
+        y: s32,
+        height: u32,
+    }
+
+    record palette {
+        surface: string,
+        surface-raised: string,
+        text: string,
+        text-muted: string,
+        accent: string,
+        accent-text: string,
+        danger: string,
+        focus: string,
+        selection: string,
+        disabled: string,
+    }
+
+    record frame {
+        revision: u32,
+        theme: theme,
+        color: color-profile,
+        viewport: size,
+        palette: palette,
+        focus: option<node-id>,
+        hover: option<node-id>,
+        caret: option<caret>,
+        nodes: list<node>,
+    }
+
+    record key-input {
+        code: string,
+        text: option<char>,
+        ctrl: bool,
+        alt: bool,
+        shift: bool,
+        meta: bool,
+    }
+
+    record result-input {
+        request: u32,
+        ok: bool,
+        payload: list<u8>,
+        code: string,
+        message: string,
+    }
+
+    record step {
+        frame: frame,
+        events: list<event>,
+    }
+
+    make-context: func(viewport: size, theme: theme, color: color-profile) -> context;
+    mount: func(update: update, context: context) -> result<step, string>;
+    apply: func(update: update) -> result<step, string>;
+    key: func(input: key-input) -> step;
+    pointer: func(x: f32, y: f32) -> step;
+    click: func(x: f32, y: f32) -> step;
+    wheel: func(x: f32, y: f32, lines: s32) -> step;
+    resize: func(viewport: size) -> result<step, string>;
+    current: func() -> frame;
+    context-event: func() -> event;
+    result-event: func(input: result-input) -> event;
+}
+
+world web-host {
+    export host;
+}

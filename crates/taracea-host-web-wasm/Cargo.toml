@@ -1,0 +1,27 @@
+[package]
+name = "taracea-host-web-wasm"
+description = "WebAssembly component wrapper for the Taracea DOM host."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+keywords = ["gui", "web", "wasm", "dom"]
+categories = ["gui", "web-programming"]
+
+[lib]
+path = "src/lib.rs"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+taracea-core = { workspace = true }
+taracea-host-web = { workspace = true }
+wit-bindgen = "0.64"
+
+[dev-dependencies]
+taracea-conformance = { workspace = true }
+
+[package.metadata.docs.rs]
+all-features = true

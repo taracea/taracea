@@ -1,30 +1,37 @@
-const stage = document.getElementById("stage");
+import { init, dispatch } from "./generated/app/files.js";
+import { host } from "./generated/host/host.js";
 
-let state = null;
-let queue = Promise.resolve();
-let pendingState = null;
-let renderScheduled = false;
+const stage = document.getElementById("stage");
+const THEME = "dark";
+const COLOR = "srgb";
+
+const PALETTE = [
+  ["surface", "surface"],
+  ["surface-raised", "surfaceRaised"],
+  ["text", "text"],
+  ["text-muted", "textMuted"],
+  ["accent", "accent"],
+  ["accent-text", "accentText"],
+  ["danger", "danger"],
+  ["focus", "focus"],
+  ["selection", "selection"],
+  ["disabled", "disabled"],
+];
+
+let context = host.makeContext(
+  { width: innerWidth, height: innerHeight },
+  THEME,
+  COLOR,
+);
+let chain = Promise.resolve();
+let renderedRevision = -1;
 let lastHover = null;
 let hoverElement = null;
 
-const TOKENS = [
-  "surface",
-  "surface-raised",
-  "text",
-  "text-muted",
-  "accent",
-  "accent-text",
-  "danger",
-  "focus",
-  "selection",
-  "disabled",
-];
-
 function applyPalette(palette) {
   const root = document.documentElement;
-  for (const token of TOKENS) {
-    const key = token.replaceAll("-", "_");
-    root.style.setProperty(`--${token}`, palette[key]);
+  for (const [token, field] of PALETTE) {
+    root.style.setProperty(`--${token}`, palette[field]);
   }
 }
 
@@ -33,42 +40,16 @@ function point(event) {
   return { x: event.clientX - rect.left, y: event.clientY - rect.top };
 }
 
-function send(event) {
-  queue = queue
-    .then(async () => {
-      const response = await fetch("/api/event", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          ...event,
-          revision: state ? state.revision : undefined,
-        }),
-      });
-      if (!response.ok) {
-        throw new Error(await response.text());
-      }
-      const next = await response.json();
-      if (next.unchanged) return;
-      if (!state || next.revision !== state.revision) {
-        scheduleRender(next);
-      } else {
-        state = next;
-      }
-    })
-    .catch((error) => console.error("taracea:", error));
-  return queue;
-}
-
-function scheduleRender(next) {
-  pendingState = next;
-  if (renderScheduled) return;
-  renderScheduled = true;
-  requestAnimationFrame(() => {
-    renderScheduled = false;
-    const latest = pendingState;
-    pendingState = null;
-    if (latest) render(latest);
-  });
+function setLocalHover(id) {
+  if (hoverElement) hoverElement.classList.remove("hover");
+  hoverElement = id == null ? null : document.getElementById(`node-${id}`);
+  if (
+    hoverElement &&
+    hoverElement.dataset.interactive === "true" &&
+    !hoverElement.classList.contains("focus")
+  ) {
+    hoverElement.classList.add("hover");
+  }
 }
 
 function ariaRole(role) {
@@ -84,40 +65,31 @@ function ariaRole(role) {
   }
 }
 
-function setLocalHover(id) {
-  if (hoverElement) hoverElement.classList.remove("hover");
-  hoverElement = id == null ? null : document.getElementById(`node-${id}`);
-  if (
-    hoverElement &&
-    hoverElement.dataset.interactive === "true" &&
-    !hoverElement.classList.contains("focus")
-  ) {
-    hoverElement.classList.add("hover");
-  }
-}
-
 function render(next) {
-  state = next;
-  applyPalette(state.palette);
+  if (!next || next.revision === renderedRevision) {
+    return;
+  }
+  renderedRevision = next.revision;
+  applyPalette(next.palette);
   document.documentElement.style.colorScheme =
-    state.theme === "light" ? "light" : "dark";
-  document.title = `Taracea · ${state.theme} · ${state.nodes.length} nodes`;
+    next.theme === "light" ? "light" : "dark";
+  document.title = `Taracea · ${next.theme} · ${next.nodes.length} nodes`;
   stage.replaceChildren();
 
   const byId = new Map();
   const elements = new Map();
-  for (const node of state.nodes) {
+  for (const node of next.nodes) {
     byId.set(node.id, node);
   }
 
-  for (const node of state.nodes) {
+  for (const node of next.nodes) {
     const element = document.createElement("div");
     element.className = `node kind-${node.kind} role-${node.role}`;
     element.id = `node-${node.id}`;
     element.dataset.id = node.id;
     if (node.clips) element.classList.add("clips");
     if (node.disabled) element.classList.add("disabled");
-    if (node.id === state.focus) element.classList.add("focus");
+    if (node.id === next.focus) element.classList.add("focus");
     element.dataset.interactive = String(
       node.focusable || node.action != null,
     );
@@ -171,36 +143,110 @@ function render(next) {
     elements.set(node.id, element);
   }
 
-  for (const node of state.nodes) {
+  for (const node of next.nodes) {
     const element = elements.get(node.id);
     const parent =
       node.parent == null ? null : elements.get(node.parent);
     (parent || stage).appendChild(element);
   }
 
-  if (state.caret) {
-    const node = byId.get(state.caret.node);
-    const element = elements.get(state.caret.node);
+  if (next.caret) {
+    const node = byId.get(next.caret.node);
+    const element = elements.get(next.caret.node);
     if (node && element) {
       const caret = document.createElement("div");
       caret.className = "caret";
-      caret.style.left = `${state.caret.x - node.rect.x}px`;
-      caret.style.top = `${state.caret.y - node.rect.y}px`;
-      caret.style.height = `${state.caret.height}px`;
+      caret.style.left = `${next.caret.x - node.rect.x}px`;
+      caret.style.top = `${next.caret.y - node.rect.y}px`;
+      caret.style.height = `${next.caret.height}px`;
       element.appendChild(caret);
     }
   }
 
   stage.setAttribute(
     "aria-activedescendant",
-    state.focus == null ? "" : `node-${state.focus}`,
+    next.focus == null ? "" : `node-${next.focus}`,
   );
   setLocalHover(lastHover);
 }
 
+async function effectToEvent(effect, queue) {
+  if (effect.tag !== "call") {
+    return;
+  }
+  const call = effect.val;
+  let response;
+  try {
+    const reply = await fetch("/api/call", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        op: call.op,
+        params: Array.from(call.params),
+      }),
+    });
+    if (!reply.ok) throw new Error(await reply.text());
+    response = await reply.json();
+  } catch (error) {
+    response = {
+      ok: false,
+      payload: [],
+      code: "failed",
+      message: String(error),
+    };
+  }
+  queue.push(
+    host.resultEvent({
+      request: call.request,
+      ok: response.ok,
+      payload: new Uint8Array(response.payload ?? []),
+      code: response.code ?? "",
+      message: response.message ?? "",
+    }),
+  );
+}
+
+async function settle(step, effects = []) {
+  let current = step;
+  const queue = [...step.events];
+  for (const effect of effects) {
+    await effectToEvent(effect, queue);
+  }
+  let budget = 64;
+  while (queue.length > 0) {
+    if (budget-- <= 0) {
+      throw new Error("effects kept producing events");
+    }
+    const event = queue.shift();
+    const update = dispatch(context, event);
+    const applied = host.apply(update);
+    current = applied;
+    queue.push(...applied.events);
+    for (const effect of update.effects) {
+      await effectToEvent(effect, queue);
+    }
+  }
+  return current.frame;
+}
+
+function enqueue(task) {
+  chain = chain.then(task).catch((error) => {
+    console.error("taracea:", error);
+    showError(error);
+  });
+  return chain;
+}
+
+function showError(error) {
+  stage.replaceChildren();
+  const box = document.createElement("pre");
+  box.className = "error";
+  box.textContent = `Taracea failed:\n${error}`;
+  stage.appendChild(box);
+}
+
 function mapKey(event) {
   const base = {
-    type: "key",
     ctrl: event.ctrlKey,
     alt: event.altKey,
     shift: event.shiftKey,
@@ -249,10 +295,14 @@ function mapKey(event) {
   return null;
 }
 
+const RESERVED = new Set(["r", "w", "t", "n", "l", "k"]);
+
 stage.addEventListener("click", (event) => {
   stage.focus();
   const { x, y } = point(event);
-  send({ type: "click", x, y });
+  enqueue(async () => {
+    render(await settle(host.click(x, y)));
+  });
 });
 
 stage.addEventListener("mousemove", (event) => {
@@ -262,14 +312,18 @@ stage.addEventListener("mousemove", (event) => {
   lastHover = id;
   setLocalHover(id);
   const { x, y } = point(event);
-  send({ type: "move", x, y });
+  enqueue(async () => {
+    render(await settle(host.pointer(x, y)));
+  });
 });
 
 stage.addEventListener("mouseleave", () => {
   if (lastHover === null) return;
   lastHover = null;
   setLocalHover(null);
-  send({ type: "move", x: -1, y: -1 });
+  enqueue(async () => {
+    render(await settle(host.pointer(-1, -1)));
+  });
 });
 
 stage.addEventListener(
@@ -277,12 +331,13 @@ stage.addEventListener(
   (event) => {
     event.preventDefault();
     const { x, y } = point(event);
-    send({ type: "wheel", x, y, lines: event.deltaY > 0 ? 1 : -1 });
+    const lines = event.deltaY > 0 ? 1 : -1;
+    enqueue(async () => {
+      render(await settle(host.wheel(x, y, lines)));
+    });
   },
   { passive: false },
 );
-
-const RESERVED = new Set(["r", "w", "t", "n", "l", "k"]);
 
 window.addEventListener("keydown", (event) => {
   if (
@@ -291,40 +346,43 @@ window.addEventListener("keydown", (event) => {
   ) {
     return;
   }
-  const mapped = mapKey(event);
-  if (!mapped) return;
+  const input = mapKey(event);
+  if (!input) return;
   event.preventDefault();
-  send(mapped);
+  enqueue(async () => {
+    render(await settle(host.key(input)));
+  });
 });
 
 let resizeTimer = 0;
 window.addEventListener("resize", () => {
   clearTimeout(resizeTimer);
   resizeTimer = setTimeout(() => {
-    send({ type: "resize", width: innerWidth, height: innerHeight });
+    const viewport = { width: innerWidth, height: innerHeight };
+    context = host.makeContext(viewport, THEME, COLOR);
+    enqueue(async () => {
+      render(await settle(host.resize(viewport)));
+      const update = dispatch(context, host.contextEvent());
+      render(await settle(host.apply(update), update.effects));
+    });
   }, 80);
 });
 
-render({
-  theme: "dark",
-  palette: {
-    surface: "#0f1419",
-    surface_raised: "#171d24",
-    text: "#e6edf3",
-    text_muted: "#9aa7b3",
-    accent: "#4c9aff",
-    accent_text: "#08111a",
-    danger: "#ff7b72",
-    focus: "#4c9aff",
-    selection: "#1f3a5f",
-    disabled: "#5c6773",
-  },
-  focus: null,
-  hover: null,
-  caret: null,
-  nodes: [],
+enqueue(async () => {
+  const viewport = { width: innerWidth, height: innerHeight };
+  context = host.makeContext(viewport, THEME, COLOR);
+  const update = init(context);
+  let frame = await settle(host.mount(update, context), update.effects);
+  frame = await settle(
+    host.key({
+      code: "char",
+      text: "r",
+      ctrl: true,
+      alt: false,
+      shift: false,
+      meta: false,
+    }),
+  );
+  render(frame);
+  stage.focus();
 });
-
-send({ type: "resize", width: innerWidth, height: innerHeight }).then(() =>
-  stage.focus(),
-);

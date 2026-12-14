@@ -98,3 +98,12 @@ body {
     opacity: 0;
   }
 }
+
+.error {
+  position: absolute;
+  inset: 16px;
+  margin: 0;
+  overflow: auto;
+  color: var(--danger);
+  white-space: pre-wrap;
+}

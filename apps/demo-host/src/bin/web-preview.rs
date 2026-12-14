@@ -1,10 +1,12 @@
-//! Test web server for the `FilesApp` WebUI.
+//! Static test server and demo broker for the browser-side WebUI.
 //!
-//! The app runs natively in this embedder for the first web preview; the browser
-//! receives the shared semantic tree and pixel geometry and mirrors it into DOM.
-//! The final Phase 4 host runs the same wasm artifact in the browser with `jco`.
+//! The app and the DOM host now run in the browser as WebAssembly components
+//! transpiled with `jco`. This server only serves the generated bindings, the
+//! static assets and a demo `/api/call` broker. Anthracite or another embedder
+//! replaces that endpoint with its own operation transport.
 //!
 //! ```sh
+//! scripts/build-web.sh
 //! cargo run -p taracea-demo-host --bin taracea-files-web -- /path/to/dir
 //! ```
 //!
@@ -13,14 +15,15 @@
 use std::error::Error;
 use std::io::{self, Read, Write};
 use std::net::{TcpListener, TcpStream};
-use std::sync::{Arc, Mutex};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::thread;
 
 use serde::Deserialize;
-use taracea_conformance::FilesApp;
+use serde_json::json;
 use taracea_core::prelude::*;
 use taracea_demo_host::FilesBroker;
-use taracea_host_web::WebHost;
+use taracea_host_core::Broker;
 
 const ADDRESS: &str = "0.0.0.0:5180";
 const INDEX: &str = include_str!("../../web/index.html");
@@ -29,23 +32,28 @@ const APP: &str = include_str!("../../web/app.js");
 
 fn main() -> Result<(), Box<dyn Error>> {
     let root = std::env::args().nth(1).unwrap_or_else(|| ".".to_owned());
-    let session = Arc::new(Mutex::new(Session::new(&root)?));
+    let broker = FilesBroker::new(root)?;
+    let generated = std::env::var("TARACEA_WEB_GENERATED")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/web/generated")));
+    if !generated.is_dir() {
+        eprintln!(
+            "warning: generated bindings not found at {}; run scripts/build-web.sh",
+            generated.display()
+        );
+    }
+    let server = Arc::new(Server { broker, generated });
     let address = std::env::var("TARACEA_WEB_ADDR").unwrap_or_else(|_| ADDRESS.to_owned());
     let listener = TcpListener::bind(&address)?;
     println!("Taracea WebUI on http://{address}");
-    println!(
-        "broker root: {}",
-        session
-            .lock()
-            .map(|s| s.broker.root().display().to_string())
-            .unwrap_or_default()
-    );
+    println!("broker root: {}", server.broker.root().display());
+    println!("generated:   {}", server.generated.display());
     for stream in listener.incoming() {
         match stream {
             Ok(stream) => {
-                let session = Arc::clone(&session);
+                let server = Arc::clone(&server);
                 thread::spawn(move || {
-                    if let Err(error) = handle(stream, &session) {
+                    if let Err(error) = handle(stream, &server) {
                         eprintln!("request failed: {error}");
                     }
                 });
@@ -56,150 +64,16 @@ fn main() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-struct Session {
-    host: WebHost,
-    app: FilesApp,
+struct Server {
     broker: FilesBroker,
-}
-
-impl Session {
-    fn new(root: &str) -> Result<Self, Box<dyn Error>> {
-        let broker = FilesBroker::new(root)?;
-        let mut context = Context::new(Platform::Web, Size::new(1280.0, 800.0));
-        context.theme = Theme::Dark;
-        let mut host = WebHost::new(context.clone())?;
-        let mut app = FilesApp::init(&context);
-        host.mount_with(&mut app, &broker)?;
-        let refresh = KeyChord::new(KeyCode::Char('r')).with_modifiers(Modifiers {
-            ctrl: true,
-            ..Modifiers::NONE
-        });
-        for event in host.key(refresh) {
-            host.dispatch_with(&mut app, event, &broker)?;
-        }
-        Ok(Self { host, app, broker })
-    }
-
-    fn apply(&mut self, event: ClientEvent) -> Result<(), String> {
-        match event {
-            ClientEvent::Key {
-                code,
-                text,
-                ctrl,
-                alt,
-                shift,
-                meta,
-            } => {
-                let chord = chord(
-                    &code,
-                    text.as_deref(),
-                    Modifiers {
-                        ctrl,
-                        alt,
-                        shift,
-                        meta,
-                    },
-                )
-                .ok_or_else(|| format!("unknown key: {code}"))?;
-                for event in self.host.key(chord) {
-                    self.host
-                        .dispatch_with(&mut self.app, event, &self.broker)
-                        .map_err(|error| error.to_string())?;
-                }
-            }
-            ClientEvent::Click { x, y } => {
-                for event in self.host.click(x, y) {
-                    self.host
-                        .dispatch_with(&mut self.app, event, &self.broker)
-                        .map_err(|error| error.to_string())?;
-                }
-            }
-            ClientEvent::Move { x, y } => {
-                for event in self.host.pointer(x, y) {
-                    self.host
-                        .dispatch_with(&mut self.app, event, &self.broker)
-                        .map_err(|error| error.to_string())?;
-                }
-            }
-            ClientEvent::Wheel { x, y, lines } => {
-                for event in self.host.wheel(x, y, lines) {
-                    self.host
-                        .dispatch_with(&mut self.app, event, &self.broker)
-                        .map_err(|error| error.to_string())?;
-                }
-            }
-            ClientEvent::Resize { width, height } => {
-                self.host
-                    .set_viewport(Size::new(width, height))
-                    .map_err(|error| error.to_string())?;
-                self.host
-                    .dispatch_with(&mut self.app, Event::context(), &self.broker)
-                    .map_err(|error| error.to_string())?;
-            }
-        }
-        Ok(())
-    }
+    generated: PathBuf,
 }
 
 #[derive(Deserialize)]
-#[serde(tag = "type", rename_all = "snake_case")]
-enum ClientEvent {
-    Key {
-        code: String,
-        #[serde(default)]
-        text: Option<String>,
-        #[serde(default)]
-        ctrl: bool,
-        #[serde(default)]
-        alt: bool,
-        #[serde(default)]
-        shift: bool,
-        #[serde(default)]
-        meta: bool,
-    },
-    Click {
-        x: f32,
-        y: f32,
-    },
-    Move {
-        x: f32,
-        y: f32,
-    },
-    Wheel {
-        x: f32,
-        y: f32,
-        lines: i32,
-    },
-    Resize {
-        width: f32,
-        height: f32,
-    },
-}
-
-fn chord(code: &str, text: Option<&str>, modifiers: Modifiers) -> Option<KeyChord> {
-    let code = match code {
-        "char" => KeyCode::Char(text?.chars().next()?),
-        "space" => KeyCode::Space,
-        "enter" => KeyCode::Enter,
-        "escape" => KeyCode::Escape,
-        "tab" => KeyCode::Tab,
-        "backspace" => KeyCode::Backspace,
-        "delete" => KeyCode::Delete,
-        "insert" => KeyCode::Insert,
-        "home" => KeyCode::Home,
-        "end" => KeyCode::End,
-        "pageup" => KeyCode::PageUp,
-        "pagedown" => KeyCode::PageDown,
-        "up" => KeyCode::Up,
-        "down" => KeyCode::Down,
-        "left" => KeyCode::Left,
-        "right" => KeyCode::Right,
-        _ => {
-            let number = code.strip_prefix('f')?.parse().ok()?;
-            KeyCode::F(number)
-        }
-    };
-    Some(KeyChord { code, modifiers })
+struct CallBody {
+    op: String,
+    #[serde(default)]
+    params: Vec<u8>,
 }
 
 struct Request {
@@ -208,9 +82,9 @@ struct Request {
     body: Vec<u8>,
 }
 
-fn handle(mut stream: TcpStream, session: &Arc<Mutex<Session>>) -> Result<(), String> {
+fn handle(mut stream: TcpStream, server: &Arc<Server>) -> Result<(), String> {
     let request = read_request(&mut stream).map_err(|error| error.to_string())?;
-    let result = route(session, &request);
+    let result = route(server, &request);
     let (status, content_type, body) = match result {
         Ok(response) => response,
         Err(error) => (500, "text/plain; charset=utf-8", error.into_bytes()),
@@ -218,11 +92,9 @@ fn handle(mut stream: TcpStream, session: &Arc<Mutex<Session>>) -> Result<(), St
     write_response(&mut stream, status, content_type, &body).map_err(|error| error.to_string())
 }
 
-fn route(
-    session: &Arc<Mutex<Session>>,
-    request: &Request,
-) -> Result<(u16, &'static str, Vec<u8>), String> {
-    match (request.method.as_str(), request.path.as_str()) {
+fn route(server: &Arc<Server>, request: &Request) -> Result<(u16, &'static str, Vec<u8>), String> {
+    let path = request.path.split('?').next().unwrap_or("/");
+    match (request.method.as_str(), path) {
         ("GET", "/") => Ok((200, "text/html; charset=utf-8", INDEX.as_bytes().to_vec())),
         ("GET", "/app.js") => Ok((
             200,
@@ -231,37 +103,66 @@ fn route(
         )),
         ("GET", "/style.css") => Ok((200, "text/css; charset=utf-8", STYLE.as_bytes().to_vec())),
         ("GET", "/health") => Ok((200, "text/plain; charset=utf-8", b"ok".to_vec())),
-        ("GET", "/api/state") => {
-            let session = session.lock().map_err(|_| "session lock poisoned")?;
-            let body = serde_json::to_vec(&session.host.state())
-                .map_err(|error| format!("state json: {error}"))?;
-            Ok((200, "application/json", body))
-        }
-        ("POST", "/api/event") => {
-            let mut value: serde_json::Value = serde_json::from_slice(&request.body)
-                .map_err(|error| format!("event json: {error}"))?;
-            let revision = value.get("revision").and_then(serde_json::Value::as_u64);
-            if let Some(object) = value.as_object_mut() {
-                object.remove("revision");
+        ("GET", generated) if generated.starts_with("/generated/") => {
+            let Some(file) = generated_path(&server.generated, generated) else {
+                return Ok(not_found());
+            };
+            match std::fs::read(&file) {
+                Ok(body) => Ok((200, content_type(&file), body)),
+                Err(_) => Ok(not_found()),
             }
-            let event: ClientEvent =
-                serde_json::from_value(value).map_err(|error| format!("event json: {error}"))?;
-            let mut session = session.lock().map_err(|_| "session lock poisoned")?;
-            session.apply(event)?;
-            let revision_after = session.host.revision();
-            if revision == Some(revision_after) {
-                let body = serde_json::json!({
-                    "revision": revision_after,
-                    "unchanged": true,
-                })
-                .to_string();
-                return Ok((200, "application/json", body.into_bytes()));
-            }
-            let body = serde_json::to_vec(&session.host.state())
-                .map_err(|error| format!("state json: {error}"))?;
-            Ok((200, "application/json", body))
         }
-        _ => Ok((404, "text/plain; charset=utf-8", b"not found".to_vec())),
+        ("POST", "/api/call") => {
+            let body: CallBody = serde_json::from_slice(&request.body)
+                .map_err(|error| format!("call json: {error}"))?;
+            let outcome = server.broker.call(&CallRequest {
+                request: 0,
+                op: body.op,
+                params: body.params,
+            });
+            let value = match outcome {
+                Outcome::Ok(payload) => json!({
+                    "ok": true,
+                    "payload": payload,
+                    "code": "",
+                    "message": "",
+                }),
+                Outcome::Err { code, message } => json!({
+                    "ok": false,
+                    "payload": [],
+                    "code": code.as_str(),
+                    "message": message,
+                }),
+            };
+            Ok((
+                200,
+                "application/json",
+                serde_json::to_vec(&value).map_err(|error| error.to_string())?,
+            ))
+        }
+        _ => Ok(not_found()),
+    }
+}
+
+fn not_found() -> (u16, &'static str, Vec<u8>) {
+    (404, "text/plain; charset=utf-8", b"not found".to_vec())
+}
+
+fn generated_path(root: &Path, path: &str) -> Option<PathBuf> {
+    let relative = path.strip_prefix("/generated/")?;
+    if relative.is_empty() || relative.contains("..") || relative.starts_with('/') {
+        return None;
+    }
+    Some(root.join(relative))
+}
+
+fn content_type(path: &Path) -> &'static str {
+    match path.extension().and_then(|extension| extension.to_str()) {
+        Some("js") => "text/javascript; charset=utf-8",
+        Some("wasm") => "application/wasm",
+        Some("map") => "application/json",
+        Some("css") => "text/css; charset=utf-8",
+        _ => "application/octet-stream",
     }
 }
 

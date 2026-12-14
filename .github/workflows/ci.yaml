@@ -14,6 +14,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
@@ -31,6 +35,7 @@ jobs:
           wasm-tools component wit docs/contracts/taracea-app.wit > /dev/null
           cmp docs/contracts/taracea-app.wit crates/taracea-abi/wit/taracea-app.wit
           cmp docs/contracts/taracea-app.wit crates/taracea-wasm/wit/taracea-app.wit
+          cmp docs/contracts/taracea-app.wit crates/taracea-host-web-wasm/wit/deps/taracea-app.wit
 
       - name: Format
         run: cargo fmt --all -- --check
@@ -72,6 +77,12 @@ jobs:
           TARACEA_FILES_WASM=$PWD/files.wasm \
             cargo test -p taracea-demo-host --test broker_call
 
+      - name: Build web bindings
+        run: ./scripts/build-web.sh
+
+      - name: Smoke the wasm app and host
+        run: node scripts/smoke-web.mjs
+
       - name: Build web preview
         run: cargo build -p taracea-demo-host --bin taracea-files-web
 
@@ -82,10 +93,16 @@ jobs:
           ./target/debug/taracea-files-web /tmp/taracea-web &
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true' EXIT
-          for _ in $(seq 1 20); do
+          for _ in $(seq 1 40); do
             if curl -fsS http://127.0.0.1:5180/health > /dev/null; then break; fi
             sleep 0.25
           done
           curl -fsS http://127.0.0.1:5180/health
-          curl -fsS http://127.0.0.1:5180/api/state > /dev/null
           curl -fsS http://127.0.0.1:5180/ | grep -q "Taracea"
+          curl -fsS http://127.0.0.1:5180/generated/app/files.js > /dev/null
+          curl -fsS http://127.0.0.1:5180/generated/host/host.js > /dev/null
+          curl -fsS http://127.0.0.1:5180/generated/host/host.core.wasm > /dev/null
+          curl -fsS -X POST http://127.0.0.1:5180/api/call \
+            -H 'content-type: application/json' \
+            -d '{"op":"fs.list","params":[123,34,112,97,116,104,34,58,34,46,34,125]}' \
+            > /dev/null

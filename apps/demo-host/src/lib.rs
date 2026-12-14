@@ -1,8 +1,9 @@
 //! The demo embedder and its real filesystem broker.
 //!
 //! This crate is not part of the UI framework. It shows the intended split:
-//! `taracea-wasm` owns the sandboxed instance, `taracea-host-tui` renders it and
-//! this crate owns operation names, filesystem grants and the JSON payloads.
+//! `taracea-wasm` owns the sandboxed instance, `taracea-host-tui` renders it,
+//! `taracea-host-web-wasm` returns the browser frame and this crate owns
+//! operation names, filesystem grants and the JSON payloads.
 
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]

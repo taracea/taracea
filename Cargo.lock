@@ -869,7 +869,6 @@ dependencies = [
  "taracea-core",
  "taracea-host-core",
  "taracea-host-tui",
- "taracea-host-web",
  "taracea-wasm",
 ]
 
@@ -922,6 +921,16 @@ dependencies = [
  "taracea-host-core",
  "taracea-layout",
  "unicode-width",
+]
+
+[[package]]
+name = "taracea-host-web-wasm"
+version = "0.1.0"
+dependencies = [
+ "taracea-conformance",
+ "taracea-core",
+ "taracea-host-web",
+ "wit-bindgen",
 ]
 
 [[package]]
