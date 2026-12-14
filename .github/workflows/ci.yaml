@@ -165,3 +165,46 @@ jobs:
             -d '{"request":9,"op":"fs.list","params":[123,34,112,97,116,104,34,58,34,46,34,125]}' \
             | grep -q '"code":"denied"'
           curl -fsS http://127.0.0.1:5180/api/audit | grep -q '"request":9'
+
+  desktop:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+
+      - name: Install Rust
+        run: rustup target add wasm32-unknown-unknown
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install wasm-tools
+        uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-tools
+
+      - name: Install GTK and WebKit
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev xvfb dbus
+
+      - name: Clippy the desktop feature
+        run: |
+          cargo clippy -p taracea-host-desktop --features desktop --all-targets -- -D warnings
+          cargo clippy -p taracea-demo-host --features desktop --all-targets -- -D warnings
+
+      - name: Build web bindings
+        run: ./scripts/build-web.sh
+
+      - name: Test the desktop engine
+        run: |
+          TARACEA_FILES_WASM=$PWD/target/taracea-files.component.wasm \
+            cargo test -p taracea-demo-host --test desktop_engine
+
+      - name: Smoke the desktop shell
+        run: ./scripts/smoke-desktop.sh
+
+      - name: Package the desktop demo
+        run: ./scripts/package-desktop.sh --debug dist/desktop

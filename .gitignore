@@ -5,3 +5,4 @@ apps/demo-host/web/generated/
 node_modules/
 apps/demo-host/web/e2e/test-results/
 apps/demo-host/web/e2e/playwright-report/
+/dist
