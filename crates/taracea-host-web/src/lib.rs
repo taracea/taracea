@@ -72,6 +72,14 @@ struct EditState {
     anchor: FocusAnchor,
     text: String,
     caret: usize,
+    /// Snapshot taken when a composition starts.
+    composition: Option<Composition>,
+}
+
+#[derive(Clone, Debug)]
+struct Composition {
+    text: String,
+    caret: usize,
 }
 
 /// A browser host owning the committed tree, geometry, focus and edit state.
@@ -436,6 +444,67 @@ impl WebHost {
             return vec![targeted(tree, EventKind::Activate, focused)];
         }
         vec![Event::key(Some(focused), chord)]
+    }
+
+    /// Starts an IME composition on the focused textbox.
+    ///
+    /// The host snapshots the text and the caret so later updates can replace
+    /// the in-progress composition instead of appending to it.
+    pub fn composition_start(&mut self) -> Vec<Event> {
+        if let Some(edit) = self.edit.as_mut() {
+            edit.composition = Some(Composition {
+                text: edit.text.clone(),
+                caret: edit.caret,
+            });
+        }
+        Vec::new()
+    }
+
+    /// Replaces the composition with its current `text`.
+    ///
+    /// Returns the `change` event the app must see.
+    pub fn composition_update(&mut self, text: &str) -> Vec<Event> {
+        self.composition_apply(text)
+    }
+
+    /// Commits the composition with its final `text`.
+    pub fn composition_end(&mut self, text: &str) -> Vec<Event> {
+        let events = self.composition_apply(text);
+        if let Some(edit) = self.edit.as_mut() {
+            edit.composition = None;
+        }
+        events
+    }
+
+    fn composition_apply(&mut self, text: &str) -> Vec<Event> {
+        let Some(focused) = self.focus else {
+            return Vec::new();
+        };
+        let Some(edit) = self.edit.as_mut() else {
+            return Vec::new();
+        };
+        let base = edit.composition.clone().unwrap_or_else(|| Composition {
+            text: edit.text.clone(),
+            caret: edit.caret,
+        });
+        let caret = base.caret.min(base.text.len());
+        let before = edit.text.clone();
+        let mut next = base.text.clone();
+        next.insert_str(caret, text);
+        edit.composition = Some(base);
+        edit.caret = caret + text.len();
+        edit.text = next.clone();
+        if next == before {
+            return Vec::new();
+        }
+        self.change_event(focused, next)
+    }
+
+    fn change_event(&self, focused: NodeId, text: String) -> Vec<Event> {
+        let Some(tree) = self.tree.as_ref() else {
+            return Vec::new();
+        };
+        vec![targeted(tree, EventKind::Change, focused).with_payload(EventPayload::Text(text))]
     }
 
     /// Routes a pointer move and returns enter or leave events.
@@ -1186,12 +1255,14 @@ fn edit_for(tree: &Tree, focus: Option<NodeId>, previous: Option<&EditState>) ->
             anchor,
             caret: clamp_caret(&value, previous.caret),
             text: value,
+            composition: previous.composition.clone(),
         });
     }
     Some(EditState {
         anchor,
         caret: value.len(),
         text: value,
+        composition: None,
     })
 }
 
@@ -1605,6 +1676,64 @@ mod tests {
         host.dispatch_key_with(&mut app, KeyChord::new(KeyCode::Enter), &NoopBroker)
             .unwrap();
         assert_eq!(app.submits, vec!["hello!".to_owned()]);
+    }
+
+    #[test]
+    fn composition_replaces_the_preview_and_keeps_the_caret() {
+        struct Field {
+            value: String,
+        }
+        impl App for Field {
+            fn init(_context: &Context) -> Self {
+                Self {
+                    value: String::new(),
+                }
+            }
+            fn view(&self, _context: &Context) -> Element {
+                Element::new(Kind::Column).child(
+                    Element::new(Kind::TextBox)
+                        .key(1)
+                        .value(self.value.clone())
+                        .action(4)
+                        .autofocus(true),
+                )
+            }
+            fn update(&mut self, event: Event, _context: &Context) -> Effects {
+                if event.kind == EventKind::Change
+                    && let EventPayload::Text(text) = event.payload
+                {
+                    self.value = text;
+                }
+                Effects::none()
+            }
+        }
+
+        let mut host = WebHost::new(context(320.0, 200.0)).unwrap();
+        let mut app = Field {
+            value: "ab".to_owned(),
+        };
+        host.mount(&mut app).unwrap();
+        assert!(host.composition_start().is_empty());
+
+        let events = host.composition_update("に");
+        for event in events {
+            host.dispatch(&mut app, event).unwrap();
+        }
+        assert_eq!(app.value, "abに");
+
+        let events = host.composition_update("日本");
+        for event in events {
+            host.dispatch(&mut app, event).unwrap();
+        }
+        assert_eq!(app.value, "ab日本", "the preview is replaced, not appended");
+
+        assert!(host.composition_end("日本").is_empty());
+        host.dispatch_key_with(&mut app, KeyChord::new(KeyCode::Char('!')), &NoopBroker)
+            .unwrap();
+        assert_eq!(
+            app.value, "ab日本!",
+            "the caret stays after the composition"
+        );
     }
 
     #[test]

@@ -107,3 +107,22 @@ body {
   color: var(--danger);
   white-space: pre-wrap;
 }
+
+/* The composition input is invisible but focusable: the browser needs a real
+   editable element to run the IME, and the host still owns the text and caret.
+   It is positioned at the caret when a textbox is focused. */
+#ime {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  color: transparent;
+  background: transparent;
+  caret-color: transparent;
+  pointer-events: none;
+}

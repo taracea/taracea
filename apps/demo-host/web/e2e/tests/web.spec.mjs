@@ -99,6 +99,68 @@ test("the mirror follows focus and text edits", async ({ page }) => {
   await expectMirror(page);
 });
 
+test("IME composition replaces the preview and keeps the caret", async ({
+  page,
+  context,
+}) => {
+  await ready(page);
+  await page.keyboard.press("Tab");
+  await page.waitForFunction(() => document.activeElement?.id === "ime");
+
+  const client = await context.newCDPSession(page);
+  const value = () =>
+    page.evaluate(() => {
+      const textbox = window.taracea.frame.nodes.find(
+        (node) => node.kind === "textbox",
+      );
+      return textbox?.lines.map((line) => line.text).join("");
+    });
+
+  await client.send("Input.imeSetComposition", {
+    text: "にほん",
+    selectionStart: 3,
+    selectionEnd: 3,
+  });
+  await page.waitForFunction(
+    () =>
+      window.taracea.frame.nodes
+        .find((node) => node.kind === "textbox")
+        ?.lines.some((line) => line.text === "にほん"),
+  );
+  expect(await value()).toBe("にほん");
+
+  // A second update must replace the pre-edit text, not append to it.
+  await client.send("Input.imeSetComposition", {
+    text: "日本",
+    selectionStart: 2,
+    selectionEnd: 2,
+  });
+  await page.waitForFunction(
+    () =>
+      window.taracea.frame.nodes
+        .find((node) => node.kind === "textbox")
+        ?.lines.some((line) => line.text === "日本"),
+  );
+  expect(await value()).toBe("日本");
+
+  // Committing keeps the text and leaves the caret at its end.
+  await client.send("Input.insertText", { text: "日本" });
+  await page.waitForFunction(
+    () =>
+      window.taracea.frame.nodes
+        .find((node) => node.kind === "textbox")
+        ?.lines.some((line) => line.text === "日本"),
+  );
+  await page.keyboard.type("!");
+  await page.waitForFunction(
+    () =>
+      window.taracea.frame.nodes
+        .find((node) => node.kind === "textbox")
+        ?.lines.some((line) => line.text === "日本!"),
+  );
+  await expectMirror(page);
+});
+
 test("the accessible snapshot stays stable", async ({ page }) => {
   await ready(page);
   await expect(page.locator("#stage")).toMatchAriaSnapshot();
@@ -106,6 +168,10 @@ test("the accessible snapshot stays stable", async ({ page }) => {
 
 test("axe reports no violations", async ({ page }) => {
   await ready(page);
+  // The composition input takes DOM focus when a textbox is active; the
+  // accessible tree must stay clean in that state too.
+  await page.keyboard.press("Tab");
+  await page.waitForFunction(() => document.activeElement?.id === "ime");
   const results = await new AxeBuilder({ page }).include("#stage").analyze();
   const violations = results.violations.map((violation) => ({
     id: violation.id,

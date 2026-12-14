@@ -2,6 +2,7 @@ import { init, dispatch } from "./generated/app/files.js";
 import { host } from "./generated/host/host.js";
 
 const stage = document.getElementById("stage");
+const ime = document.getElementById("ime");
 const THEME = "dark";
 const COLOR = "srgb";
 
@@ -172,6 +173,21 @@ function render(next) {
     "aria-activedescendant",
     next.focus == null ? "" : `node-${next.focus}`,
   );
+
+  const focused = next.focus == null ? null : byId.get(next.focus);
+  if (focused?.kind === "textbox") {
+    // Focus a real editable element so the browser runs the IME, and put it
+    // where the caret is so the candidate window opens next to it. The host
+    // still owns the text, the caret and the scroll.
+    const caret = next.caret;
+    ime.style.left = `${caret ? caret.x : focused.rect.x}px`;
+    ime.style.top = `${caret ? caret.y : focused.rect.y}px`;
+    ime.style.height = `${caret ? caret.height : 16}px`;
+    if (document.activeElement !== ime) ime.focus({ preventScroll: true });
+  } else if (document.activeElement !== stage) {
+    stage.focus({ preventScroll: true });
+  }
+
   setLocalHover(lastHover);
 }
 
@@ -345,6 +361,7 @@ stage.addEventListener(
 );
 
 window.addEventListener("keydown", (event) => {
+  if (event.isComposing) return;
   if (
     (event.ctrlKey || event.metaKey) &&
     RESERVED.has(event.key.toLowerCase())
@@ -357,6 +374,23 @@ window.addEventListener("keydown", (event) => {
   enqueue(async () => {
     render(await settle(host.key(input)));
   });
+});
+
+// IME composition: the browser owns the pre-edit text, the host owns the
+// committed value and the caret. Updates replace the preview in place.
+ime.addEventListener("compositionstart", () => {
+  enqueue(async () => render(await settle(host.compositionStart())));
+});
+
+ime.addEventListener("compositionupdate", (event) => {
+  const text = event.data ?? "";
+  enqueue(async () => render(await settle(host.compositionUpdate(text))));
+});
+
+ime.addEventListener("compositionend", (event) => {
+  const text = event.data ?? "";
+  ime.value = "";
+  enqueue(async () => render(await settle(host.compositionEnd(text))));
 });
 
 let resizeTimer = 0;
