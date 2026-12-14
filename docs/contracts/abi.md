@@ -247,7 +247,7 @@ The trait is an ergonomic face, not a weaker contract.
 - [ ] A tree with an unknown kind, role, cycle, orphan or duplicate key is
       rejected whole.
 - [x] Every limit is enforced after the typed value arrives and before mounting.
-- [ ] `err`, trap, fuel exhaustion and execution timeout unload the instance and
+- [x] `err`, trap, fuel exhaustion and execution timeout unload the instance and
       leave no partial frame.
 - [ ] A denied operation returns `err { code: denied }`; it does not fail the
       tree.

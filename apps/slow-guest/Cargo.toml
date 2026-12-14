@@ -1,0 +1,19 @@
+[package]
+name = "taracea-slow-guest"
+description = "A deliberately non-terminating Taracea guest used to test host timeouts."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+path = "src/lib.rs"
+
+[dependencies]
+taracea-abi = { workspace = true }
+taracea-core = { workspace = true }

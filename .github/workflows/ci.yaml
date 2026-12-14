@@ -65,6 +65,14 @@ jobs:
             -o files.wasm
           wasm-tools component wit files.wasm > /dev/null
 
+      - name: Build slow component
+        run: |
+          cargo build -p taracea-slow-guest --target wasm32-unknown-unknown --release
+          wasm-tools component new \
+            target/wasm32-unknown-unknown/release/taracea_slow_guest.wasm \
+            -o slow.wasm
+          wasm-tools component wit slow.wasm > /dev/null
+
       - name: Test the sandboxed loader
         run: |
           TARACEA_DEMO_WASM=$PWD/app.wasm \
@@ -73,6 +81,7 @@ jobs:
       - name: Test the sandbox limits
         run: |
           TARACEA_DEMO_WASM=$PWD/app.wasm \
+          TARACEA_SLOW_WASM=$PWD/slow.wasm \
             cargo test -p taracea-wasm --test limits
 
       - name: Test the sandboxed call

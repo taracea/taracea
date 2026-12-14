@@ -4,6 +4,7 @@ members = [
     "apps/demo",
     "apps/demo-host",
     "apps/files",
+    "apps/slow-guest",
     "crates/taracea",
     "crates/taracea-core",
     "crates/taracea-abi",

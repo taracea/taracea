@@ -14,6 +14,10 @@
 
 use std::fmt;
 use std::path::Path;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::thread::{self, JoinHandle};
+use std::time::Duration;
 
 use taracea_core::prelude::*;
 use wasmtime::component::types::ComponentItem;
@@ -109,15 +113,20 @@ pub struct Resources {
     pub fuel: Option<u64>,
     /// Maximum linear memory in bytes; `None` leaves it to the runtime.
     pub memory: Option<usize>,
+    /// Wall-clock budget for one `init`/`dispatch`; `None` disables the epoch
+    /// deadline.
+    pub timeout: Option<Duration>,
 }
 
 impl Resources {
-    /// The V1 sandbox: 50 million fuel per call and 256 MiB of memory.
+    /// The V1 sandbox: 50 million fuel per call, 256 MiB of memory and a 500 ms
+    /// execution deadline.
     #[must_use]
     pub const fn new() -> Self {
         Self {
             fuel: Some(50_000_000),
             memory: Some(256 * 1024 * 1024),
+            timeout: Some(Duration::from_millis(500)),
         }
     }
 }
@@ -132,6 +141,43 @@ struct StoreData {
     limits: StoreLimits,
 }
 
+/// How often the epoch ticker wakes. The execution deadline is rounded up to a
+/// whole number of ticks.
+const EPOCH_TICK: Duration = Duration::from_millis(5);
+
+/// Advances the engine epoch while the host lives, so an epoch deadline can
+/// interrupt a guest that never yields.
+struct EpochTicker {
+    stop: Arc<AtomicBool>,
+    handle: Option<JoinHandle<()>>,
+}
+
+impl EpochTicker {
+    fn start(engine: Engine) -> Self {
+        let stop = Arc::new(AtomicBool::new(false));
+        let flag = Arc::clone(&stop);
+        let handle = thread::spawn(move || {
+            while !flag.load(Ordering::Relaxed) {
+                thread::sleep(EPOCH_TICK);
+                engine.increment_epoch();
+            }
+        });
+        Self {
+            stop,
+            handle: Some(handle),
+        }
+    }
+}
+
+impl Drop for EpochTicker {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+        if let Some(handle) = self.handle.take() {
+            let _ = handle.join();
+        }
+    }
+}
+
 /// A sandboxed app component instantiated in wasmtime.
 pub struct WasmHost {
     store: Option<Store<StoreData>>,
@@ -140,6 +186,7 @@ pub struct WasmHost {
     resources: Resources,
     started: bool,
     poisoned: Option<String>,
+    _ticker: Option<EpochTicker>,
 }
 
 impl WasmHost {
@@ -192,6 +239,9 @@ impl WasmHost {
         if resources.fuel.is_some() {
             config.consume_fuel(true);
         }
+        if resources.timeout.is_some() {
+            config.epoch_interruption(true);
+        }
         let engine = Engine::new(&config).map_err(|error| WasmError::Decode(error.to_string()))?;
         let component = Component::from_binary(&engine, bytes)
             .map_err(|error| WasmError::Decode(error.to_string()))?;
@@ -208,6 +258,9 @@ impl WasmHost {
             },
         );
         store.limiter(|data| &mut data.limits);
+        // With epochs enabled the default deadline (0) traps immediately, so a
+        // budget must be in place before instantiation too.
+        set_deadline(&mut store, resources.timeout);
         if let Some(fuel) = resources.fuel {
             store
                 .set_fuel(fuel)
@@ -224,6 +277,9 @@ impl WasmHost {
             resources,
             started: false,
             poisoned: None,
+            _ticker: resources
+                .timeout
+                .map(|_| EpochTicker::start(engine.clone())),
         })
     }
 
@@ -346,6 +402,9 @@ impl WasmHost {
                 .set_fuel(fuel)
                 .map_err(|error| WasmError::Resource(error.to_string()))?;
         }
+        if let Some(store) = self.store.as_mut() {
+            set_deadline(store, self.resources.timeout);
+        }
         Ok(())
     }
 
@@ -385,6 +444,15 @@ impl fmt::Debug for WasmHost {
     }
 }
 
+fn set_deadline(store: &mut Store<StoreData>, timeout: Option<Duration>) {
+    let Some(timeout) = timeout else {
+        return;
+    };
+    let tick_ms = EPOCH_TICK.as_millis().max(1);
+    let ticks = timeout.as_millis().div_ceil(tick_ms).max(1) as u64;
+    store.set_epoch_deadline(ticks);
+}
+
 fn classify_instantiate(error: wasmtime::Error) -> WasmError {
     let message = error.to_string();
     if is_memory_limit(&message) {
@@ -395,11 +463,16 @@ fn classify_instantiate(error: wasmtime::Error) -> WasmError {
 }
 
 fn classify_call(call: &'static str, error: wasmtime::Error) -> WasmError {
-    if error
-        .downcast_ref::<wasmtime::Trap>()
-        .is_some_and(|trap| *trap == wasmtime::Trap::OutOfFuel)
-    {
-        return WasmError::Resource("out of fuel".to_owned());
+    if let Some(trap) = error.downcast_ref::<wasmtime::Trap>() {
+        match trap {
+            wasmtime::Trap::OutOfFuel => {
+                return WasmError::Resource("out of fuel".to_owned());
+            }
+            wasmtime::Trap::Interrupt => {
+                return WasmError::Resource("execution timed out".to_owned());
+            }
+            _ => {}
+        }
     }
     let message = error.to_string();
     if is_memory_limit(&message) {
