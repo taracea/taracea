@@ -26,8 +26,8 @@ never sees a cell.
 - Portable routing for `Tab`, `Shift+Tab`, `Enter` and `Space`; everything else
   becomes a `key` event for the focused node.
 - ANSI frames with explicit row positioning, SGR runs and a final reset.
-- A real backend: `crossterm` raw mode, alternate screen, hidden cursor, a
-  one-row status line and terminal restoration on exit or unwind.
+- A real backend: `crossterm` raw mode, alternate screen, hidden cursor, mouse
+  capture, a one-row status line and terminal restoration on exit or unwind.
 - The shared command trace (`create`, `update`, `remove`, `bounds`, `text`,
   `focus`, `scroll`, `theme`, `paint`), built by `taracea-host-core` and shared
   with headless.
@@ -39,6 +39,8 @@ never sees a cell.
   PageUp/PageDown/Home/End, focus reveal and `scroll_to` effects.
 - Minimal single-line text editing for a focused textbox: caret, insertion,
   Backspace/Delete, Left/Right/Home/End, `change` and `submit`.
+- Mouse hit testing, enter/leave/move pointer events, click focus and
+  activation, and wheel scrolling of the nearest container.
 - A sandboxed session: `WasmApp` presents a `taracea-wasm` instance as an `App`,
   so a validated wasm component runs through the same host loop.
 
@@ -92,6 +94,27 @@ ring is decorative, is applied after text, and is never a pointer target.
 `dispatch_key` routes a chord and delivers every resulting event to the app.
 Chords with `Ctrl`, `Alt` or `Meta` are never consumed by focus traversal,
 editing, scrolling or activation; they pass through as `key`.
+
+## Pointer
+
+The terminal enables mouse capture for the session and disables it on exit. A
+cell position becomes logical viewport coordinates with the host's cell metrics;
+the host never sees a raw terminal mouse event.
+
+- Hit testing walks the committed tree in reverse pre-order and uses the snapped
+  rects, the current scroll offsets and every ancestor clip, so the topmost
+  visible node wins.
+- Moving the pointer emits `enter`, `leave` and `move` only when
+  `host_features.pointer` is set. The last position is remembered, so a tree or
+  scroll change under a stationary pointer refreshes enter/leave.
+- A primary click focuses the nearest focusable ancestor of the target. It then
+  activates the target or the nearest enabled ancestor with an action; a textbox
+  is focused but not activated.
+- The wheel scrolls the nearest scroll container under the pointer by three
+  rows per notch and emits `scroll`; wheel and drag are host input, not app
+  events.
+- `TuiHost::pointer`, `click` and `wheel` are the backend-independent entry
+  points; the `crossterm` loop only converts positions.
 
 ## Scrolling
 
@@ -210,7 +233,6 @@ The following are deliberately deferred and stay visible in the roadmap:
 
 - horizontal scrolling and virtualized tables;
 - selection, clipboard, IME composition and mouse-driven caret placement;
-- mouse input; keys and focus only for now;
 - asynchronous calls, timeouts, cancellation and concurrent-call budgets.
 
 The renderer and focus rules are backend-independent on purpose: they are tested

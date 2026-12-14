@@ -96,8 +96,8 @@ ADR, not a requirement for V1.
   `taracea-host-core`, `taracea-host-tui`, the `apps/files` component and the
   `apps/demo-host` embedder. Geometry, snapping, the shared command trace, the
   sandboxed loader, the terminal cell renderer, focus, a real `fs.list` broker,
-  a sandboxed terminal session and themed truecolor/256/16/mono output are in
-  place.
+  a sandboxed terminal session, themed truecolor/256/16/mono output and mouse
+  clicks plus wheel scrolling are in place.
 - The `scaffold` branch holds an early, compiling skeleton: a semantic tree,
   events, effects, a taffy-based layout engine and a byte codec. It will be
   rewritten against the contracts: keep the workspace, CI and the taffy layout;

@@ -113,7 +113,8 @@ Sandboxed app, same broker and same terminal host:
 cargo run -p taracea-demo-host --bin taracea-files-wasm-tui -- files.wasm /path/to/dir
 ```
 
-Tab moves focus, `Enter`/`Space` activate, `Ctrl+R` refreshes, `Ctrl+Q` quits.
+Tab moves focus, `Enter`/`Space` activate, the mouse clicks and scrolls,
+`Ctrl+R` refreshes, `Ctrl+Q` quits.
 
 Non-interactive smoke run against the sandboxed component:
 

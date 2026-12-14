@@ -43,6 +43,7 @@ semantics.
 | Capability | TUI | Web | Desktop |
 | --- | --- | --- | --- |
 | focus and activation | done | DOM focus + ARIA | same DOM renderer |
+| pointer and wheel | click focuses/activates rows; wheel scrolls | DOM pointer events | same |
 | table scrolling | host-owned vertical scroll | scroll offsets on the mirrored boxes | same |
 | filter editing | host-owned single-line edit | native input + IME | same |
 | status line | reserved terminal row | live region | live region |
@@ -63,8 +64,8 @@ Built today:
   binary. `WasmApp` in `taracea-wasm` adapts a component instance to the host
 `App` contract.
 - Tests cover native call execution, navigation into a directory, going up,
-  long-listing scroll, typing in the filter, and the sandboxed component running
-  through the TUI host.
+  long-listing scroll, typing in the filter, clicking a row with the mouse, and
+  the sandboxed component running through the TUI host.
 - The sandboxed test loads the wasm component, mounts it in `TuiHost`, refreshes
   and navigates through the real broker.
 - The app names no colors; the host resolves the ten semantic tokens for the

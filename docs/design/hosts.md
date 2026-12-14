@@ -25,8 +25,8 @@ primitive commands. The trace is compared in CI; drift is a diff.
 The first host, and the one that keeps the abstraction honest.
 
 - **Input**: `crossterm` events mapped to semantic events; portable key chords;
-  `IXON`/`ISIG` disabled or documented; mouse only when the host feature is
-  enabled.
+  `IXON`/`ISIG` disabled or documented; mouse capture maps clicks, movement and
+  the wheel to host-owned hit testing, pointer events and scrolling.
 - **Output**: a cell renderer. `ratatui`'s buffer/backend may be reused, but
   Taracea owns widget semantics and snapping. Text is truncated with ellipsis;
   there is no image primitive in V1.
@@ -47,14 +47,17 @@ truncation, wide-glyph continuation cells, focus order and keyed focus
 preservation, Tab/Enter/Space routing, ANSI frames, a `crossterm` backend with
 raw mode and alternate screen, a status line, resize, vertical scrolling,
 single-line text editing, the shared command trace, synchronous `call`
-execution and themed palettes for truecolor, 256, 16 and mono. `apps/demo-host`
+execution, themed palettes for truecolor, 256, 16 and mono, and mouse hit
+testing with click activation and wheel scrolling. `apps/demo-host`
 adds the real `fs.list` broker, the native files-browser binary and a sandboxed
 binary that runs the same wasm component through `WasmApp`. Horizontal scroll,
-selection/clipboard/IME, mouse input, asynchronous broker hardening and the
-web/desktop fronts are next; see [tui.md](tui.md), [broker.md](broker.md) and
+selection/clipboard/IME, asynchronous broker hardening and the web/desktop
+fronts are next; see [tui.md](tui.md), [broker.md](broker.md) and
 [files-app.md](files-app.md).
 
 ## Web (`web`)
+
+The test web server for the browser preview binds `0.0.0.0:5180`.
 
 - **Artifact**: the Rust core compiled to a WebAssembly component. The web host
   uses `jco` to generate JS bindings. A plain `wasm-bindgen` module is not part
@@ -103,8 +106,8 @@ The test host, and the reason the other hosts can be trusted:
 
 | Feature | Web | Desktop | TUI |
 | --- | --- | --- | --- |
-| hover | yes | yes | no |
-| pointer | yes | yes | no |
+| hover | yes | yes | yes (mouse capture) |
+| pointer | yes | yes | yes (mouse capture) |
 | clipboard | yes | yes | maybe (OSC 52) |
 | dialogs | yes | yes | no |
 | screen reader | ARIA | ARIA (accesskit later) | no |

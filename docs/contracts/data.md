@@ -515,8 +515,8 @@ pub struct HostFeatures {
 
 | Feature | Web | Desktop | TUI | Meaning |
 | --- | --- | --- | --- | --- |
-| `hover` | yes | yes | no | enter/leave transitions |
-| `pointer` | yes | yes | no | position and movement |
+| `hover` | yes | yes | yes (mouse capture) | enter/leave transitions |
+| `pointer` | yes | yes | yes (mouse capture) | position and movement |
 | `clipboard` | yes | yes | maybe (OSC 52) | write text; paste is host-owned |
 | `dialogs` | yes | yes | no | host-owned modal dialogs |
 | `screen_reader` | yes | yes | no | an accessibility tree is exposed |

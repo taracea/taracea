@@ -366,8 +366,8 @@ Rules:
 
 | Feature | Web | Desktop | TUI |
 | --- | --- | --- | --- |
-| `hover` | yes | yes | no |
-| `pointer` | yes | yes | no |
+| `hover` | yes | yes | yes (mouse capture) |
+| `pointer` | yes | yes | yes (mouse capture) |
 | `clipboard` | yes | yes | maybe (OSC 52) |
 | `dialogs` | yes | yes | no |
 | `screen_reader` | yes | yes | no |
