@@ -53,7 +53,7 @@ tree {
 - Children are ordered.
 
 The portable core for V1 is `container`, `row`, `column`, `spacer`, `text`, `heading`,
-`button`, `text-input`, `table` and `tabs`. Props are semantic: layout intent,
+`button`, `textbox`, `table` and `tablist`. Props are semantic: layout intent,
 text, labels, state and actions. There are no colors, fonts, pixels, borders,
 margins or platform handles.
 

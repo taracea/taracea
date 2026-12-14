@@ -51,7 +51,7 @@ The first real renderer.
 - Cell renderer, text truncation and wrapping. Borders only if OI-22 lands;
   otherwise panels use spacing and headings.
 - Focus ring, Tab order, portable key chords.
-- Table and tabs primitives.
+- Table and tablist primitives.
 - Truecolor / 256 / 16 / mono profiles.
 - ANSI snapshots and the shared command trace.
 

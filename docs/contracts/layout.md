@@ -110,12 +110,12 @@ them.
 | `row` | row | none | align stretch, justify start |
 | `column` | column | none | align stretch, justify start |
 | `table` | column | none | align stretch, justify start |
-| `tabs` | row | none | align stretch, justify start |
+| `tablist` | row | none | align stretch, justify start |
 | `spacer` | — | 0 | grow 1, shrink 1, basis 0 |
 | `text` | — | shaped text | shrink 0, basis auto |
 | `heading` | — | shaped text (heading style) | shrink 0, basis auto |
 | `button` | — | text + chrome padding, min size | shrink 0, no wrap |
-| `text-input` | — | chrome minimum, one line | shrink 0, no wrap |
+| `textbox` | — | chrome minimum, one line | shrink 0, no wrap |
 
 Overrides:
 
@@ -145,7 +145,7 @@ keeps the geometry independent of the scroll offset, which is what makes
      widest unbreakable segment; max-content → widest paragraph.
    - `button`: available width is ignored; intrinsic text size + chrome padding,
      clamped to the chrome minimum.
-   - `text-input`: chrome minimum; height is one line plus chrome padding.
+   - `textbox`: chrome minimum; height is one line plus chrome padding.
    - `spacer`: zero.
 4. Compute the root at the viewport. Taffy resolves grow, shrink, basis, gap,
    padding, alignment and wrapping.
@@ -155,7 +155,7 @@ keeps the geometry independent of the scroll offset, which is what makes
    `TextLine`s. Set `overflow` if a line is wider than the content or the lines
    are taller than the rect.
 
-Text-bearing nodes are `text`, `heading`, `button`, `text-input` and the `text`
+Text-bearing nodes are `text`, `heading`, `button`, `textbox` and the `text`
 cells inside a table row. A `button` is a leaf with no children; its label is its
 `text`.
 
@@ -172,7 +172,7 @@ The engine, not the host, decides line breaks:
   the last cluster that fits; a single cluster wider than the line is emitted
   alone and marked as overflow.
 - With `wrap = false`, each paragraph is one line, regardless of width.
-- `button` labels never wrap in V1; `text-input` is one line and the host scrolls
+- `button` labels never wrap in V1; `textbox` is one line and the host scrolls
   it horizontally.
 - Lines are left-aligned in V1; there is no text alignment prop.
 
@@ -232,7 +232,7 @@ w = max(0, cx1 - cx)              h = max(0, cy1 - cy)
 ```
 
 - Origin floors, far edge ceils: a box never disappears between cells.
-- `button`, `text-input`, `tab` and any enabled focusable node with an action
+- `button`, `textbox`, `tab` and any enabled focusable node with an action
   grow to at least `1 × 1` cell.
 - Padding and gap snap with `round(value / cell)` (half up), minimum zero.
 - A text line starts at `floor` and ends at `ceil`; if it is wider than the node,
@@ -304,7 +304,7 @@ pins metrics so it tests the engine, and host goldens test the host.
 
 - [ ] Golden geometry for: row split, gap, four-sided padding, spacer, grow
       ratios, shrink, basis, min/max, align, justify, flex wrap, text wrap,
-      hard breaks, table rows, tabs.
+      hard breaks, table rows, tablists.
 - [ ] Pixel and cell profiles for the same trees.
 - [ ] Text lines cover the full text without gaps or overlaps; byte ranges are
       UTF-8 boundaries and grapheme boundaries.

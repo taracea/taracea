@@ -28,7 +28,7 @@ version; a change to the schema changes the projection and the golden.
 ## Projection rules
 
 - Records are JSON objects with the WIT field names in kebab-case.
-- Enums are strings: `"text-input"`, `"space-between"`, `"not-supported"`.
+- Enums are strings: `"textbox"`, `"space-between"`, `"not-supported"`.
 - Variants are one-key objects: `{ "call": { ... } }`, `{ "focus": 3 }`,
   `{ "none": null }`.
 - Flags are arrays of set names: `["hover", "pointer"]`; an empty flag set is

@@ -94,7 +94,7 @@ are not. The `view` conflict — the app method `App::view()` vs the container k
 | TN.3 | Artifact and files | `app.wasm`, `app/`, `taracea-app.wit` | Do the build artifact and source layout have the right names? | OI-55 | A · 2026-12-14 |
 | TN.4 | Core types | `App`, `Context`, `Update`, `Tree`, `Node`, `Props`, `Kind`, `Role`, `Element`; kind `container`, method `view` | Are the types named for what they are, now that the kind/method conflict is fixed? | OI-55, OI-59 | A · 2026-12-14: `container` + `view` |
 | TN.5 | Events and effects | `activate`, `change`, `submit`, `key`, `context`, `result`; `call`, `focus`, `scroll_to`, `notify`, `clipboard`, `dialog`, `schedule` | Do the verbs describe the semantic action, not the platform? | OI-55 | C · 2026-12-14: `press` → `activate` |
-| TN.6 | Kinds, roles, props | `text-input` vs `textbox`, `tabs` vs `tablist`, `action`, `label`, `value`, `overflow` | Do kind and role names agree, and is `action` the right word for intent? | OI-55 | A / C / D |
+| TN.6 | Kinds, roles, props | `textbox`, `tablist`, `action`, `label`, `value`, `overflow` | Do kind and role names agree, and is `action` the right word for intent? | OI-55 | C · 2026-12-14: kinds follow roles |
 | TN.6b | Gist names | `Thickness` vs `Edges`; `AxisAlignment`/`ContentAlignment` vs `Align`/`Justify`; `SpaceEvenly` | Borrow the gist's names, keep Taracea's, or mix? | OI-59 | A / C / D |
 | TN.7 | Crates, hosts, CLI | `taracea-core`, `-layout`, `-abi`, `-spec`, `-host-*`; `new/dev/check/build/bundle` | Is `-abi` right for the WIT/bindings, and is `-spec` the conformance kit? | OI-55 | A / C / D |
 | TN.8 | Builder methods | `Element::new/role/text/label/grow/padding/gap/child/build` | Is the builder fluent and unambiguous without abbreviations? | OI-55 | A / C / D |
@@ -138,7 +138,7 @@ written against these types.
 | T4.3 | Manifest | Removed from the core; the component world is the contract. | Should identity/version/signatures live only in the embedder? | OI-11, OI-49 | A · 2026-12-14: removed |
 | T4.4 | Tree structure | Flat, pre-order, one root, ordered children, validated whole. | Is a flat table the right shape, or do you want a recursive builder at the ABI? | — | A / C / D |
 | T4.5 | Identity | `key` for host state; `action` for app intent; ids are tree-local. | Accept the two-identity model? It is the cost of stable focus and event intent. | OI-05 | A / C / D |
-| T4.6 | Kinds | container, row, column, spacer, text, heading, button, text-input, table, tabs. | Is this the right V1 primitive set, or is a `panel`/`scroll` kind needed first? | — | A / C / D |
+| T4.6 | Kinds | container, row, column, spacer, text, heading, button, textbox, table, tablist. | Is this the right V1 primitive set, or is a `panel`/`scroll` kind needed first? | — | A / C / D |
 | T4.7 | Roles and state | Twelve roles; `checked`, `expanded`, `selected`; heading level 2. | Is the role set enough for tables, tabs and forms, and is fixed level 2 acceptable? | OI-17 | A / C / D |
 | T4.8 | Props | Text/value/label/action; grow/shrink/basis; padding/gap; align/justify/wrap; min/max; disabled/focusable/autofocus; overflow. | Is this the full V1 prop set, and is one struct the right schema? | OI-09, OI-10 | A / C / D |
 | T4.9 | Events | activate, change, submit, focus, blur, key, pointer, context, result; typed payload. | Does the event set cover real tools (selection, scroll, dialog, command palette)? | OI-07, OI-47 | A / C / D |
@@ -178,7 +178,7 @@ three media" true or false.
 | T6.1 | Inputs and viewport | Tree, logical viewport, metrics; no colors, fonts or cells in the engine. | Is a logical viewport plus host metrics enough for TUI, web and desktop? | — | A / C / D |
 | T6.2 | Metrics | Host shapes grapheme clusters and supplies chrome; engine owns line breaking. | Accept that the host does not break lines and must paint the engine's line boxes? | OI-08 | A / C / D |
 | T6.3 | Box model | Outer rect = content + padding; no borders or margins; root is the viewport. | Is border-box semantics with no margins enough for dense panels? | — | A / C / D |
-| T6.4 | Style derivation | Kind defaults plus prop overrides; table is a column of rows; tabs is a row. | Is the kind-to-flex mapping predictable enough, or do you want a stricter table/tabs layout? | — | A / C / D |
+| T6.4 | Style derivation | Kind defaults plus prop overrides; table is a column of rows; tablist is a row. | Is the kind-to-flex mapping predictable enough, or do you want a stricter table/tablist layout? | — | A / C / D |
 | T6.5 | Algorithm and text breaking | Build taffy, measure, compute, re-break at final width; UAX #14. | Is engine-owned UAX #14 the right call for CJK, URLs and long identifiers? | OI-23 | A / C / D |
 | T6.6 | Output | Rect per node; text block with line boxes, byte ranges and baseline; overflow flag. | Does the host get everything it needs to paint without re-measuring? | — | A / C / D |
 | T6.7 | Snapping | Pixel edges round; terminal floor/ceil; one-cell minimum for interactive targets. | Are these the right snapping rules for crisp pixels and usable TUI targets? | OI-25, OI-26 | A / C / D |
@@ -218,7 +218,7 @@ phase. The phases are gated by exit criteria, not dates.
 | T8.1 | Phase 0 — Decide | Design, contracts, ADRs and namespaces accepted. | Is anything besides the P0 register missing before code starts? | — | A / C / D |
 | T8.2 | Phase 1 — Contract and headless | WIT, core, ABI, spec, demo; golden trees and effects; fail closed. | Is the core/platform boundary part of Phase 1, or a later profile? | OI-58 | A / C / D |
 | T8.3 | Phase 2 — Shared layout | Taffy, shaped metrics, pixel/cell snap, golden geometry; dirty subtrees optional. | Is full recompute acceptable for V1, with dirty subtrees later? | OI-08, OI-24 | A / C / D |
-| T8.4 | Phase 3 — Terminal host | Cell renderer, focus, tables/tabs, color profiles, ANSI snapshots. | Is the file browser the right first proof, and are borders required here? | OI-22 | A / C / D |
+| T8.4 | Phase 3 — Terminal host | Cell renderer, focus, tables/tablists, color profiles, ANSI snapshots. | Is the file browser the right first proof, and are borders required here? | OI-22 | A / C / D |
 | T8.5 | Phase 4 — Web host | DOM mirror, ARIA, IME, Playwright, axe, worker mode. | Is the same artifact on web and TUI the right exit, or is a web-first app needed? | — | A / C / D |
 | T8.6 | Phase 5 — Desktop host | winit + wry shell, native menus/dialogs/tray/DnD, wasmtime/native link. | Is a WebView shell plus host-side OS integration the right desktop V1? | OI-03, OI-31 | A / C / D |
 | T8.7 | Phase 6 — Effects and limits | Broker, async results, denial semantics, fuel/epoch/memory limits under fuzzing. | Should effects and limits move earlier, before the web host? | OI-13 | A / C / D |

@@ -144,11 +144,11 @@ the Designer gist and in Rust.
 | Text | `text` | `label`, `paragraph` | open | leaf |
 | Heading | `heading` | `title` | open | leaf |
 | Action | `button` | `action` | open | leaf |
-| Input kind | `text-input` | `input`, `textbox` | open | role is `textbox` |
+| Input kind | `textbox` | `input`, `text-input` | accepted 2026-12-14 | matches the role |
 | Table | `table` | `grid`, `data-table` | open | flex rows in V1 |
-| Tabs | `tabs` | `tabbar`, `tab-list` | open | role is `tablist` |
-| Role | `textbox` | `text-input` | open | align with kind or keep ARIA name |
-| Role | `tablist` | `tabs` | open | align with kind or keep ARIA name |
+| Tab strip | `tablist` | `tabs`, `tabbar` | accepted 2026-12-14 | matches the role |
+| Role | `textbox` | — | accepted 2026-12-14 | same as the kind |
+| Role | `tablist` | — | accepted 2026-12-14 | same as the kind |
 | Intent prop | `action` | `intent`, `id`, `command` | open | echoed in events |
 | Label prop | `label` | `name`, `aria-label` | open | accessible name |
 | Value prop | `value` | `text` | open | text input value |

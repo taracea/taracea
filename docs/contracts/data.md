@@ -131,19 +131,19 @@ events then carry the same action.
 | `text` | `text` | none | `none` |
 | `heading` | `text` | none | `heading` |
 | `button` | `text` | none | `button` |
-| `text-input` | `value` | none | `textbox` |
+| `textbox` | `value` | none | `textbox` |
 | `table` | none | `row` only | `table` |
-| `tabs` | none | `button` with role `tab` | `tablist` |
+| `tablist` | none | `button` with role `tab` | `tablist` |
 
 Validation rules for composite kinds:
 
 - `table` direct children MUST be `row` nodes. Each row's direct children MUST
   be `text` nodes with role `cell`, `columnheader` or `rowheader`. A V1 table is
   a column of flex rows; there is no grid algorithm and no column model.
-- `tabs` direct children MUST be `button` nodes with role `tab`. The selected tab
+- `tablist` direct children MUST be `button` nodes with role `tab`. The selected tab
   is `state.selected = true` on exactly one child; the host renders the selected
   state. Tab content is app state, not a child of the tab strip.
-- `button`, `text`, `heading`, `text-input` and `spacer` MUST have no children.
+- `button`, `text`, `heading`, `textbox` and `spacer` MUST have no children.
 - A host MUST reject a tree that violates these rules. It MUST NOT drop the
   offending node and render the rest.
 
@@ -225,18 +225,18 @@ pub enum Overflow { Visible, Clip, Scroll }
 | Prop | Applies to | Rule |
 | --- | --- | --- |
 | `text` | `text`, `heading`, `button` | leaf content; empty is allowed |
-| `value` | `text-input` | current value; empty is allowed |
+| `value` | `textbox` | current value; empty is allowed |
 | `label` | any | accessible name when `text` is not enough |
 | `action` | any | echoed by `activate`, `change`, `submit` |
 | `grow` | any flex child | `>= 0`; `0` means no grow |
 | `shrink` | any flex child | `>= 0`; `1` is the normal shrink factor |
 | `basis` | any flex child | `Auto` or `>= 0` logical units |
-| `padding` | `container`, `row`, `column`, `table`, `tabs` | `>= 0` per edge |
-| `gap` | `container`, `row`, `column`, `table`, `tabs` | `>= 0` |
-| `align` | `container`, `row`, `column`, `table`, `tabs` | cross-axis alignment of children |
+| `padding` | `container`, `row`, `column`, `table`, `tablist` | `>= 0` per edge |
+| `gap` | `container`, `row`, `column`, `table`, `tablist` | `>= 0` |
+| `align` | `container`, `row`, `column`, `table`, `tablist` | cross-axis alignment of children |
 | `justify` | `row`, `column`, `table` | main-axis distribution |
 | `wrap` | `text`, `heading`, `row`, `column` | text wrap or flex wrap |
-| `overflow` | `container`, `row`, `column`, `table`, `tabs` | `visible`, clip or host-owned scroll |
+| `overflow` | `container`, `row`, `column`, `table`, `tablist` | `visible`, clip or host-owned scroll |
 | `min_*` / `max_*` | any | `>= 0`; `min <= max` when both are present |
 | `disabled` | any | disables the node and its descendants |
 | `focusable` | interactive nodes | participates in Tab order |
@@ -253,9 +253,9 @@ Rejections:
 
 Defaults with no tri-state:
 
-- `Button` and `TextInput` builders set `focusable = true` by default. A raw tree
+- `Button` and `TextBox` builders set `focusable = true` by default. A raw tree
   that wants a non-focusable button sets `focusable = false`.
-- `Button` and `TextInput` have host chrome (padding and minimum size) from
+- `Button` and `TextBox` have host chrome (padding and minimum size) from
   [layout.md](layout.md#metrics); the app's `padding` does not apply to them.
   Wrap them in a container for extra spacing.
 - The `Table` builder sets `overflow = scroll` by default. A raw table node that
@@ -534,7 +534,7 @@ best-effort tree.
 
 The conformance kit and the inspector use a JSON mirror of these types:
 
-- enums are kebab-case strings (`text-input`, `space-between`);
+- enums are kebab-case strings (`textbox`, `space-between`);
 - options are `null` or the value;
 - `NodeId` is a number; `key` is a number or `null`;
 - bytes are base64 strings;

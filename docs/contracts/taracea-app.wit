@@ -78,9 +78,9 @@ interface types {
         text,
         heading,
         button,
-        text-input,
+        textbox,
         table,
-        tabs,
+        tablist,
     }
 
     enum role {
