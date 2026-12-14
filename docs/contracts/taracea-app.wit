@@ -109,26 +109,27 @@ interface types {
         units(f32),
     }
 
-    record edges {
+    record thickness {
         top: f32,
         right: f32,
         bottom: f32,
         left: f32,
     }
 
-    enum align {
+    enum axis-alignment {
         start,
         center,
         end,
         stretch,
     }
 
-    enum justify {
+    enum content-alignment {
         start,
         center,
         end,
         space-between,
         space-around,
+        space-evenly,
     }
 
     enum overflow {
@@ -145,10 +146,10 @@ interface types {
         grow: f32,
         shrink: f32,
         basis: basis,
-        padding: edges,
+        padding: thickness,
         gap: f32,
-        align: align,
-        justify: justify,
+        align: axis-alignment,
+        justify: content-alignment,
         wrap: bool,
         overflow: overflow,
         min-width: option<f32>,

@@ -56,7 +56,7 @@ pub struct Cluster {
 }
 
 pub struct Chrome {
-    pub padding: Edges,      // inside a button or text input
+    pub padding: Thickness,  // inside a button or text input
     pub min_size: Size,      // host minimum for the kind
 }
 ```

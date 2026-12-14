@@ -198,10 +198,10 @@ pub struct Props {
     pub grow: f32,                 // default 0
     pub shrink: f32,               // default 1
     pub basis: Basis,              // default auto
-    pub padding: Edges,            // default 0
+    pub padding: Thickness,        // default 0
     pub gap: f32,                  // default 0
-    pub align: Align,              // default stretch
-    pub justify: Justify,          // default start
+    pub align: AxisAlignment,      // default stretch
+    pub justify: ContentAlignment, // default start
     pub wrap: bool,                // default false
     pub overflow: Overflow,        // default visible
 
@@ -215,12 +215,17 @@ pub struct Props {
     pub autofocus: bool,           // default false
 }
 
-pub struct Edges { pub top: f32, pub right: f32, pub bottom: f32, pub left: f32 }
+pub struct Thickness { pub top: f32, pub right: f32, pub bottom: f32, pub left: f32 }
 pub enum Basis { Auto, Units(f32) }
-pub enum Align { Start, Center, End, Stretch }
-pub enum Justify { Start, Center, End, SpaceBetween, SpaceAround }
+pub enum AxisAlignment { Start, Center, End, Stretch }
+pub enum ContentAlignment { Start, Center, End, SpaceBetween, SpaceAround, SpaceEvenly }
 pub enum Overflow { Visible, Clip, Scroll }
 ```
+
+`AxisAlignment` is cross-axis alignment and includes `Stretch`.
+`ContentAlignment` is main-axis distribution and includes `SpaceEvenly`; it does
+not include `Stretch`, because taffy treats `justify-content: stretch` as invalid
+in flexbox.
 
 | Prop | Applies to | Rule |
 | --- | --- | --- |
@@ -231,10 +236,10 @@ pub enum Overflow { Visible, Clip, Scroll }
 | `grow` | any flex child | `>= 0`; `0` means no grow |
 | `shrink` | any flex child | `>= 0`; `1` is the normal shrink factor |
 | `basis` | any flex child | `Auto` or `>= 0` logical units |
-| `padding` | `container`, `row`, `column`, `table`, `tablist` | `>= 0` per edge |
+| `padding` | `container`, `row`, `column`, `table`, `tablist` | `>= 0` per edge (`Thickness`) |
 | `gap` | `container`, `row`, `column`, `table`, `tablist` | `>= 0` |
-| `align` | `container`, `row`, `column`, `table`, `tablist` | cross-axis alignment of children |
-| `justify` | `row`, `column`, `table` | main-axis distribution |
+| `align` | `container`, `row`, `column`, `table`, `tablist` | cross-axis alignment (`AxisAlignment`) |
+| `justify` | `row`, `column`, `table` | main-axis distribution (`ContentAlignment`) |
 | `wrap` | `text`, `heading`, `row`, `column` | text wrap or flex wrap |
 | `overflow` | `container`, `row`, `column`, `table`, `tablist` | `visible`, clip or host-owned scroll |
 | `min_*` / `max_*` | any | `>= 0`; `min <= max` when both are present |

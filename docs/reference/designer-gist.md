@@ -61,6 +61,6 @@ The gist confirms the recommendation: keep `view` as the app method, rename the
 neutral container kind to **`container`**, and do not use `box`. The gist's
 `Box` is exactly the geometry concept we do not want to overload.
 
-The remaining gist names are a separate naming pass (TN.6b): `Edges` vs
-`Thickness`, `Align`/`Justify` vs `AxisAlignment`/`ContentAlignment`, and
-`SpaceEvenly`.
+The gist names were adopted in TN.6b (2026-12-14): `Thickness`,
+`AxisAlignment`, `ContentAlignment` and `SpaceEvenly`. Taracea keeps `row` /
+`column` instead of `RowLayout` / `ColumnLayout`.

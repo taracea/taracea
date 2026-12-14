@@ -153,9 +153,9 @@ the Designer gist and in Rust.
 | Label prop | `label` | `name`, `aria-label` | open | accessible name |
 | Value prop | `value` | `text` | open | text input value |
 | Overflow prop | `overflow` | `scroll` | open | visible/clip/scroll |
-| Spacing type | `Edges` | `Thickness` | open | gist and XAML use `Thickness` (OI-59) |
-| Cross align | `Align` | `AxisAlignment` | open | gist name is explicit (OI-59) |
-| Main justify | `Justify` | `ContentAlignment` | open | gist name includes `SpaceEvenly` (OI-59) |
+| Spacing type | `Thickness` | `Edges` | accepted 2026-12-14 | XAML/MAUI familiarity |
+| Cross align | `AxisAlignment` | `Align` | accepted 2026-12-14 | explicit axis |
+| Main justify | `ContentAlignment` | `Justify` | accepted 2026-12-14 | includes `SpaceEvenly` |
 | Base type | `Element` + `Node` | `Block` | rejected | gist's `Block` is imperative; Taracea is declarative |
 | Flex kind | `row` / `column` | `RowLayout` / `ColumnLayout` | open | `row` also names a table row |
 
