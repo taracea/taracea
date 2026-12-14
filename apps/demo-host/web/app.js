@@ -1,6 +1,3 @@
-import { init, dispatch } from "./generated/app/files.js";
-import { host } from "./generated/host/host.js";
-
 const stage = document.getElementById("stage");
 const ime = document.getElementById("ime");
 const THEME = "dark";
@@ -19,15 +16,12 @@ const PALETTE = [
   ["disabled", "disabled"],
 ];
 
-let context = host.makeContext(
-  { width: innerWidth, height: innerHeight },
-  THEME,
-  COLOR,
-);
 let chain = Promise.resolve();
 let renderedRevision = -1;
 let lastHover = null;
 let hoverElement = null;
+let lastFrame = null;
+let measuredMetrics = null;
 
 // Measures the same font the DOM renders with. The host keeps layout; it only
 // consumes the advances and the font box. ASCII is enough for the demo; other
@@ -69,15 +63,6 @@ function measureTextMetrics() {
     };
   } catch {
     return null;
-  }
-}
-
-function useMeasuredMetrics(metrics) {
-  if (!metrics) return;
-  try {
-    host.setMetrics(metrics);
-  } catch (error) {
-    console.warn("taracea: keeping deterministic text metrics", error);
   }
 }
 
@@ -243,63 +228,57 @@ function render(next) {
   setLocalHover(lastHover);
 }
 
-async function effectToEvent(effect, queue) {
-  if (effect.tag !== "call") {
-    return;
-  }
-  const call = effect.val;
-  let response;
-  try {
-    const reply = await fetch("/api/call", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        op: call.op,
-        params: Array.from(call.params),
-      }),
-    });
-    if (!reply.ok) throw new Error(await reply.text());
-    response = await reply.json();
-  } catch (error) {
-    response = {
-      ok: false,
-      payload: [],
-      code: "failed",
-      message: String(error),
-    };
-  }
-  queue.push(
-    host.resultEvent({
-      request: call.request,
-      ok: response.ok,
-      payload: new Uint8Array(response.payload ?? []),
-      code: response.code ?? "",
-      message: response.message ?? "",
-    }),
-  );
+function createWorkerTransport(worker) {
+  const pending = new Map();
+  let next = 0;
+  worker.addEventListener("message", (event) => {
+    const { id, frame, error } = event.data ?? {};
+    const entry = pending.get(id);
+    if (!entry) return;
+    pending.delete(id);
+    if (error) entry.reject(new Error(error));
+    else entry.resolve(frame);
+  });
+  worker.addEventListener("error", (event) => {
+    const error = new Error(event.message || "worker failed");
+    console.error("taracea worker:", error);
+    for (const entry of pending.values()) entry.reject(error);
+    pending.clear();
+  });
+  return {
+    mode: "worker",
+    worker,
+    command(cmd, payload) {
+      return new Promise((resolve, reject) => {
+        const id = ++next;
+        pending.set(id, { resolve, reject });
+        worker.postMessage({ id, cmd, payload });
+      });
+    },
+  };
 }
 
-async function settle(step, effects = []) {
-  let current = step;
-  const queue = [...step.events];
-  for (const effect of effects) {
-    await effectToEvent(effect, queue);
+async function createTransport() {
+  const inline = new URLSearchParams(location.search).has("inline");
+  if (!inline && typeof Worker === "function") {
+    return createWorkerTransport(new Worker("/worker.js", { type: "module" }));
   }
-  let budget = 64;
-  while (queue.length > 0) {
-    if (budget-- <= 0) {
-      throw new Error("effects kept producing events");
-    }
-    const event = queue.shift();
-    const update = dispatch(context, event);
-    const applied = host.apply(update);
-    current = applied;
-    queue.push(...applied.events);
-    for (const effect of update.effects) {
-      await effectToEvent(effect, queue);
-    }
-  }
-  return current.frame;
+  const { createEngine } = await import("./engine.js");
+  const engine = createEngine();
+  return {
+    mode: "inline",
+    engine,
+    command: (cmd, payload) =>
+      cmd === "start" ? engine.start(payload) : engine.command(cmd, payload),
+  };
+}
+
+const transport = await createTransport();
+
+async function command(cmd, payload) {
+  const frame = await transport.command(cmd, payload);
+  lastFrame = frame;
+  return frame;
 }
 
 function enqueue(task) {
@@ -374,7 +353,7 @@ stage.addEventListener("click", (event) => {
   stage.focus();
   const { x, y } = point(event);
   enqueue(async () => {
-    render(await settle(host.click(x, y)));
+    render(await command("click", { x, y }));
   });
 });
 
@@ -386,7 +365,7 @@ stage.addEventListener("mousemove", (event) => {
   setLocalHover(id);
   const { x, y } = point(event);
   enqueue(async () => {
-    render(await settle(host.pointer(x, y)));
+    render(await command("pointer", { x, y }));
   });
 });
 
@@ -395,7 +374,7 @@ stage.addEventListener("mouseleave", () => {
   lastHover = null;
   setLocalHover(null);
   enqueue(async () => {
-    render(await settle(host.pointer(-1, -1)));
+    render(await command("pointer", { x: -1, y: -1 }));
   });
 });
 
@@ -406,7 +385,7 @@ stage.addEventListener(
     const { x, y } = point(event);
     const lines = event.deltaY > 0 ? 1 : -1;
     enqueue(async () => {
-      render(await settle(host.wheel(x, y, lines)));
+      render(await command("wheel", { x, y, lines }));
     });
   },
   { passive: false },
@@ -424,25 +403,26 @@ window.addEventListener("keydown", (event) => {
   if (!input) return;
   event.preventDefault();
   enqueue(async () => {
-    render(await settle(host.key(input)));
+    render(await command("key", input));
   });
 });
 
 // IME composition: the browser owns the pre-edit text, the host owns the
 // committed value and the caret. Updates replace the preview in place.
 ime.addEventListener("compositionstart", () => {
-  enqueue(async () => render(await settle(host.compositionStart())));
+  enqueue(async () => render(await command("composition-start")));
 });
 
 ime.addEventListener("compositionupdate", (event) => {
-  const text = event.data ?? "";
-  enqueue(async () => render(await settle(host.compositionUpdate(text))));
+  enqueue(async () =>
+    render(await command("composition-update", event.data ?? "")),
+  );
 });
 
 ime.addEventListener("compositionend", (event) => {
   const text = event.data ?? "";
   ime.value = "";
-  enqueue(async () => render(await settle(host.compositionEnd(text))));
+  enqueue(async () => render(await command("composition-end", text)));
 });
 
 let resizeTimer = 0;
@@ -450,32 +430,24 @@ window.addEventListener("resize", () => {
   clearTimeout(resizeTimer);
   resizeTimer = setTimeout(() => {
     const viewport = { width: innerWidth, height: innerHeight };
-    context = host.makeContext(viewport, THEME, COLOR);
     enqueue(async () => {
-      render(await settle(host.resize(viewport)));
-      const update = dispatch(context, host.contextEvent());
-      render(await settle(host.apply(update), update.effects));
+      render(await command("resize", { viewport }));
     });
   }, 80);
 });
 
+measuredMetrics = measureTextMetrics();
+
 enqueue(async () => {
   const viewport = { width: innerWidth, height: innerHeight };
-  context = host.makeContext(viewport, THEME, COLOR);
-  useMeasuredMetrics(measureTextMetrics());
-  const update = init(context);
-  let frame = await settle(host.mount(update, context), update.effects);
-  frame = await settle(
-    host.key({
-      code: "char",
-      text: "r",
-      ctrl: true,
-      alt: false,
-      shift: false,
-      meta: false,
+  render(
+    await command("start", {
+      viewport,
+      theme: THEME,
+      color: COLOR,
+      metrics: measuredMetrics,
     }),
   );
-  render(frame);
   stage.focus();
 });
 
@@ -484,33 +456,30 @@ enqueue(async () => {
 document.fonts?.ready.then(() => {
   const metrics = measureTextMetrics();
   if (!metrics) return;
+  measuredMetrics = metrics;
   enqueue(async () => {
-    useMeasuredMetrics(metrics);
-    render(
-      await settle(host.resize({ width: innerWidth, height: innerHeight })),
-    );
+    const viewport = { width: innerWidth, height: innerHeight };
+    render(await command("metrics", { metrics, viewport }));
   });
 });
 
 // Debug hook for DevTools:
-//   taracea.frame       current host frame
-//   taracea.host        generated host API
-//   taracea.init        app init
-//   taracea.dispatch    app dispatch
+//   taracea.frame       last committed frame
 //   taracea.dump()      pretty-print the frame
+//   taracea.command     send a command to the worker (or the inline engine)
+//   taracea.transport   worker or inline engine
+//   taracea.metrics     text metrics measured on the main thread
 window.taracea = {
-  host,
-  init,
-  dispatch,
-  settle,
-  metrics: measureTextMetrics(),
-  get context() {
-    return context;
+  mode: transport.mode,
+  transport,
+  command,
+  get metrics() {
+    return measuredMetrics;
   },
   get frame() {
-    return host.current();
+    return lastFrame;
   },
   dump() {
-    console.log(JSON.stringify(host.current(), null, 2));
+    console.log(JSON.stringify(lastFrame, null, 2));
   },
 };

@@ -29,6 +29,8 @@ const ADDRESS: &str = "0.0.0.0:5180";
 const INDEX: &str = include_str!("../../web/index.html");
 const STYLE: &str = include_str!("../../web/style.css");
 const APP: &str = include_str!("../../web/app.js");
+const ENGINE: &str = include_str!("../../web/engine.js");
+const WORKER: &str = include_str!("../../web/worker.js");
 
 fn main() -> Result<(), Box<dyn Error>> {
     let root = std::env::args().nth(1).unwrap_or_else(|| ".".to_owned());
@@ -100,6 +102,16 @@ fn route(server: &Arc<Server>, request: &Request) -> Result<(u16, &'static str, 
             200,
             "text/javascript; charset=utf-8",
             APP.as_bytes().to_vec(),
+        )),
+        ("GET", "/engine.js") => Ok((
+            200,
+            "text/javascript; charset=utf-8",
+            ENGINE.as_bytes().to_vec(),
+        )),
+        ("GET", "/worker.js") => Ok((
+            200,
+            "text/javascript; charset=utf-8",
+            WORKER.as_bytes().to_vec(),
         )),
         ("GET", "/style.css") => Ok((200, "text/css; charset=utf-8", STYLE.as_bytes().to_vec())),
         ("GET", "/health") => Ok((200, "text/plain; charset=utf-8", b"ok".to_vec())),

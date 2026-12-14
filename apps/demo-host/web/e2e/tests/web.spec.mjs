@@ -78,6 +78,18 @@ test("the DOM mirrors the host frame", async ({ page }) => {
   await expectMirror(page);
 });
 
+test("runs the engine in a worker", async ({ page }) => {
+  await ready(page);
+  expect(await page.evaluate(() => window.taracea.mode)).toBe("worker");
+});
+
+test("the inline fallback renders the same mirror", async ({ page }) => {
+  await page.goto("/?inline");
+  await page.waitForFunction(() => window.taracea?.frame?.nodes?.length > 0);
+  expect(await page.evaluate(() => window.taracea.mode)).toBe("inline");
+  await expectMirror(page);
+});
+
 test("the mirror follows focus and text edits", async ({ page }) => {
   await ready(page);
   const initial = await frame(page);
