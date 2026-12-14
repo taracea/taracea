@@ -65,6 +65,112 @@ fn the_native_app_executes_a_call_through_the_tui_host() {
 }
 
 #[test]
+fn the_native_app_navigates_and_scrolls() {
+    let dir = TempDir::new();
+    let sub = dir.0.join("logs");
+    std::fs::create_dir(&sub).unwrap();
+    std::fs::write(sub.join("inner.txt"), b"inner").unwrap();
+    for index in 0..30 {
+        std::fs::write(dir.0.join(format!("file-{index:02}.txt")), b"x").unwrap();
+    }
+    let broker = FilesBroker::new(&dir.0).unwrap();
+
+    let context = Context::new(Platform::Tui, Size::new(640.0, 384.0));
+    let mut app = FilesApp::init(&context);
+    let mut host = TuiHost::new(context).unwrap();
+    host.mount(&mut app).unwrap();
+
+    let chord = KeyChord::new(KeyCode::Char('r')).with_modifiers(Modifiers {
+        ctrl: true,
+        ..Modifiers::NONE
+    });
+    host.dispatch_key_with(&mut app, chord, &broker).unwrap();
+    assert_eq!(app.entries().len(), 31);
+    assert!(host.screen().text().contains("file-00.txt"));
+
+    let logs = row_with_text(host.tree().unwrap(), "logs/");
+    host.focus_node(logs);
+    assert!(
+        host.screen().text().contains("logs/"),
+        "the focused row scrolls into view"
+    );
+
+    host.dispatch_key_with(&mut app, KeyChord::new(KeyCode::Enter), &broker)
+        .unwrap();
+    assert_eq!(app.path(), "logs");
+    assert!(
+        host.screen().text().contains("inner.txt"),
+        "{}",
+        host.screen().text()
+    );
+
+    let up = host
+        .tree()
+        .unwrap()
+        .nodes
+        .iter()
+        .find(|node| node.props.action == Some(taracea_conformance::files::FILES_UP))
+        .map(|node| node.id)
+        .unwrap();
+    host.focus_node(up);
+    host.dispatch_key_with(&mut app, KeyChord::new(KeyCode::Enter), &broker)
+        .unwrap();
+    assert_eq!(app.path(), ".");
+    assert!(host.screen().text().contains("file-00.txt"));
+}
+
+fn row_with_text(tree: &Tree, text: &str) -> NodeId {
+    tree.nodes
+        .iter()
+        .find(|node| {
+            node.kind == Kind::Row
+                && node.children.iter().any(|child| {
+                    tree.node(*child)
+                        .and_then(|child| child.props.text.as_deref())
+                        == Some(text)
+                })
+        })
+        .map(|node| node.id)
+        .expect("row")
+}
+
+#[test]
+fn typing_in_the_filter_updates_the_listing() {
+    let dir = TempDir::new();
+    std::fs::write(dir.0.join("alpha.txt"), b"a").unwrap();
+    std::fs::write(dir.0.join("beta.txt"), b"b").unwrap();
+    let broker = FilesBroker::new(&dir.0).unwrap();
+
+    let context = Context::new(Platform::Tui, Size::new(640.0, 384.0));
+    let mut app = FilesApp::init(&context);
+    let mut host = TuiHost::new(context).unwrap();
+    host.mount(&mut app).unwrap();
+
+    let refresh = KeyChord::new(KeyCode::Char('r')).with_modifiers(Modifiers {
+        ctrl: true,
+        ..Modifiers::NONE
+    });
+    host.dispatch_key_with(&mut app, refresh, &broker).unwrap();
+    let filter = host
+        .tree()
+        .unwrap()
+        .nodes
+        .iter()
+        .find(|node| node.props.action == Some(taracea_conformance::files::FILES_FILTER))
+        .map(|node| node.id)
+        .unwrap();
+    host.focus_node(filter);
+
+    for ch in ['b', 'e'] {
+        host.dispatch_key(&mut app, KeyChord::new(KeyCode::Char(ch)))
+            .unwrap();
+    }
+    assert_eq!(app.filter(), "be");
+    assert!(host.screen().text().contains("beta.txt"));
+    assert!(!host.screen().text().contains("alpha.txt"));
+}
+
+#[test]
 fn the_sandboxed_component_executes_a_call() {
     let Ok(wasm) = std::env::var("TARACEA_FILES_WASM") else {
         eprintln!("TARACEA_FILES_WASM is not set; skipping the sandboxed call");

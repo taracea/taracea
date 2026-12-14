@@ -16,6 +16,10 @@ pub const FILES_TAB_LOCAL: u32 = 2;
 pub const FILES_TAB_REMOTE: u32 = 3;
 /// The filter textbox.
 pub const FILES_FILTER: u32 = 4;
+/// Go to the parent directory.
+pub const FILES_UP: u32 = 5;
+/// Open a row; the node key selects the visible entry.
+pub const FILES_OPEN: u32 = 6;
 
 /// One entry returned by the broker.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -112,6 +116,34 @@ impl FilesApp {
         Effects::none().with(Effect::call(self.request, "fs.list", params))
     }
 
+    fn open(&mut self, index: usize) -> Effects {
+        let Some(entry) = self
+            .visible_entries()
+            .nth(index)
+            .map(|(_, entry)| entry.clone())
+        else {
+            return Effects::none();
+        };
+        if entry.dir {
+            self.path = join_path(&self.path, &entry.name);
+            self.entries.clear();
+            self.refresh()
+        } else {
+            self.message = format!("selected {}", entry.name);
+            Effects::none()
+        }
+    }
+
+    fn up(&mut self) -> Effects {
+        let parent = parent_path(&self.path);
+        if parent == self.path {
+            return Effects::none();
+        }
+        self.path = parent;
+        self.entries.clear();
+        self.refresh()
+    }
+
     fn apply_result(&mut self, event: Event) -> Effects {
         if event.request != self.pending {
             return Effects::none();
@@ -139,13 +171,20 @@ impl FilesApp {
 
     fn rows(&self) -> impl Iterator<Item = Element> + '_ {
         self.visible_entries().map(|(index, entry)| {
+            let display = if entry.dir {
+                format!("{}/", entry.name)
+            } else {
+                entry.name.clone()
+            };
             Element::new(Kind::Row)
                 .role(Role::Row)
                 .key(index as u64)
+                .action(FILES_OPEN)
+                .focusable(true)
                 .child(
                     Element::new(Kind::Text)
                         .role(Role::Cell)
-                        .text(entry.name.clone())
+                        .text(display)
                         .grow(1.0),
                 )
                 .child(
@@ -192,7 +231,7 @@ impl App for FilesApp {
         Element::new(Kind::Column)
             .padding(Thickness::uniform(8.0))
             .gap(4.0)
-            .child(Element::new(Kind::Heading).text("Files"))
+            .child(Element::new(Kind::Heading).text(format!("Files · {}", self.path)))
             .child(
                 Element::new(Kind::TextBox)
                     .label("Filter")
@@ -207,12 +246,15 @@ impl App for FilesApp {
                             .text("Refresh")
                             .action(FILES_REFRESH),
                     )
+                    .child(Element::new(Kind::Button).text("Up").action(FILES_UP))
                     .child(Element::new(Kind::Spacer)),
             )
             .child(tabs)
             .child(
                 Element::new(Kind::Table)
                     .label("Files")
+                    .grow(1.0)
+                    .min_height(0.0)
                     .children(self.rows()),
             )
             .child(
@@ -226,6 +268,14 @@ impl App for FilesApp {
         match event.kind {
             EventKind::Activate => match event.action {
                 Some(FILES_REFRESH) => self.refresh(),
+                Some(FILES_UP) => self.up(),
+                Some(FILES_OPEN) => {
+                    let index = event.key.unwrap_or(u64::MAX);
+                    match usize::try_from(index) {
+                        Ok(index) => self.open(index),
+                        Err(_) => Effects::none(),
+                    }
+                }
                 Some(FILES_TAB_LOCAL) => {
                     self.tab = 0;
                     Effects::none()
@@ -244,16 +294,39 @@ impl App for FilesApp {
             }
             EventKind::Result => self.apply_result(event),
             EventKind::Key => {
-                if let EventPayload::Key(chord) = event.payload
-                    && chord.modifiers.ctrl
-                    && chord.code == KeyCode::Char('r')
-                {
-                    return self.refresh();
+                if let EventPayload::Key(chord) = event.payload {
+                    if chord.modifiers.ctrl && chord.code == KeyCode::Char('r') {
+                        return self.refresh();
+                    }
+                    if chord.modifiers.is_empty() && chord.code == KeyCode::Backspace {
+                        return self.up();
+                    }
                 }
                 Effects::none()
             }
             _ => Effects::none(),
         }
+    }
+}
+
+fn join_path(path: &str, name: &str) -> String {
+    let name = name.trim_matches('/');
+    if path == "." || path.is_empty() {
+        name.to_owned()
+    } else {
+        format!("{}/{}", path.trim_end_matches('/'), name)
+    }
+}
+
+fn parent_path(path: &str) -> String {
+    let trimmed = path.trim_end_matches('/');
+    if trimmed == "." || trimmed.is_empty() {
+        return ".".to_owned();
+    }
+    match trimmed.rsplit_once('/') {
+        Some(("", _)) | Some((".", _)) => ".".to_owned(),
+        Some((parent, _)) => parent.to_owned(),
+        None => ".".to_owned(),
     }
 }
 
@@ -417,5 +490,76 @@ mod tests {
                 .iter()
                 .any(|node| { node.props.text.as_deref() == Some("alpha.txt") })
         );
+    }
+
+    #[test]
+    fn opening_a_directory_changes_the_path_and_lists_it() {
+        let context = context();
+        let mut app = FilesApp::init(&context);
+        app.entries = vec![
+            FileEntry::new("logs", 0, true),
+            FileEntry::new("alpha.txt", 5, false),
+        ];
+
+        let effects = app.update(
+            Event::activate(NodeId(10))
+                .with_action(FILES_OPEN)
+                .with_key(0),
+            &context,
+        );
+        assert_eq!(app.path(), "logs");
+        assert!(app.entries().is_empty());
+        let Effect::Call(call) = &effects.as_slice()[0] else {
+            panic!("expected a call");
+        };
+        let params: Value = serde_json::from_slice(&call.params).unwrap();
+        assert_eq!(params["path"], "logs");
+
+        let payload = json!({
+            "entries": [{ "name": "inner.txt", "size": 2, "dir": false }]
+        })
+        .to_string()
+        .into_bytes();
+        app.update(Event::result(call.request, Outcome::Ok(payload)), &context);
+        assert_eq!(app.entries(), &[FileEntry::new("inner.txt", 2, false)]);
+        let tree = app.view(&context).build();
+        assert!(
+            tree.nodes
+                .iter()
+                .any(|node| { node.props.text.as_deref() == Some("Files · logs") })
+        );
+
+        let effects = app.update(Event::activate(NodeId(5)).with_action(FILES_UP), &context);
+        assert_eq!(app.path(), ".");
+        assert!(matches!(
+            &effects.as_slice()[0],
+            Effect::Call(call) if call.op == "fs.list"
+        ));
+    }
+
+    #[test]
+    fn opening_a_file_selects_it_without_a_call() {
+        let context = context();
+        let mut app = FilesApp::init(&context);
+        app.entries = vec![FileEntry::new("alpha.txt", 5, false)];
+        let effects = app.update(
+            Event::activate(NodeId(10))
+                .with_action(FILES_OPEN)
+                .with_key(0),
+            &context,
+        );
+        assert!(effects.is_empty());
+        assert_eq!(app.path(), ".");
+        assert_eq!(app.message(), "selected alpha.txt");
+    }
+
+    #[test]
+    fn path_helpers_stay_inside_the_root() {
+        assert_eq!(join_path(".", "logs"), "logs");
+        assert_eq!(join_path("logs", "2026"), "logs/2026");
+        assert_eq!(parent_path("."), ".");
+        assert_eq!(parent_path("logs"), ".");
+        assert_eq!(parent_path("logs/2026"), "logs");
+        assert_eq!(parent_path("/"), ".");
     }
 }

@@ -76,6 +76,15 @@ pub enum Command {
         /// Frame-local node id, or `None` when focus was cleared.
         node: Option<u32>,
     },
+    /// A scroll container's offset changed.
+    Scroll {
+        /// Frame-local node id.
+        node: u32,
+        /// Horizontal offset in logical units.
+        x: f32,
+        /// Vertical offset in logical units.
+        y: f32,
+    },
     /// One committed frame.
     Paint,
 }

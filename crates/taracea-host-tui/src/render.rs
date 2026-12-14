@@ -8,6 +8,7 @@ use unicode_width::UnicodeWidthChar;
 
 use crate::cell::{Attrs, Screen};
 use crate::focus;
+use crate::scroll::{Clip, ScrollView};
 
 /// Paints text and the focus ring for the committed frame.
 pub(crate) fn paint(
@@ -15,6 +16,8 @@ pub(crate) fn paint(
     tree: &Tree,
     snapped: &SnappedLayout,
     focus: Option<NodeId>,
+    caret: Option<usize>,
+    scroll: &ScrollView,
 ) {
     let disabled = focus::disabled_flags(tree);
     for block in &snapped.text {
@@ -28,8 +31,21 @@ pub(crate) fn paint(
         let Some(rect) = snapped.rects.get(node.id.index()) else {
             continue;
         };
+        let offset = scroll.offset(node.id);
+        let clip = scroll.clip(node.id);
         for line in &block.lines {
-            paint_line(screen, rect.x, rect.width, line, &text, attrs);
+            paint_line(
+                screen,
+                line,
+                &text,
+                attrs,
+                LineContext {
+                    node_x: rect.x,
+                    node_width: rect.width,
+                    offset,
+                    clip,
+                },
+            );
         }
     }
 
@@ -38,13 +54,77 @@ pub(crate) fn paint(
         && rect.width > 0
         && rect.height > 0
     {
-        screen.style_rect(
-            rect.x.max(0) as usize,
-            rect.y.max(0) as usize,
-            rect.width as usize,
-            rect.height as usize,
-            Attrs::REVERSE,
-        );
+        let offset = scroll.offset(focus);
+        let clip = scroll.clip(focus);
+        let x = rect.x.max(0);
+        let y = (rect.y - offset).max(clip.map_or(i32::MIN, |clip| clip.y0));
+        let right = rect.x + rect.width;
+        let bottom = rect.y - offset + rect.height;
+        let bottom = bottom.min(clip.map_or(i32::MAX, |clip| clip.y1));
+        if right > x && bottom > y {
+            screen.style_rect(
+                x as usize,
+                y.max(0) as usize,
+                (right - x) as usize,
+                (bottom - y) as usize,
+                Attrs::REVERSE,
+            );
+        }
+    }
+
+    if let (Some(focus), Some(caret)) = (focus, caret) {
+        paint_caret(screen, tree, snapped, focus, caret, scroll);
+    }
+}
+
+fn paint_caret(
+    screen: &mut Screen,
+    tree: &Tree,
+    snapped: &SnappedLayout,
+    id: NodeId,
+    caret: usize,
+    scroll: &ScrollView,
+) {
+    let Some(node) = tree.node(id) else {
+        return;
+    };
+    if node.kind != Kind::TextBox {
+        return;
+    }
+    let text = node.props.value.as_deref().unwrap_or("");
+    let caret = caret.min(text.len());
+    if !text.is_char_boundary(caret) {
+        return;
+    }
+    let Some(block) = snapped.text.iter().find(|block| block.node == id) else {
+        return;
+    };
+    let Some(line) = block.lines.first() else {
+        return;
+    };
+    let advance: usize = text[..caret]
+        .chars()
+        .map(|ch| UnicodeWidthChar::width(ch).unwrap_or(0))
+        .sum();
+    let x = line.rect.x.max(0) as usize + advance;
+    let offset = scroll.offset(id);
+    let y = line.rect.y - offset;
+    let Some(rect) = snapped.rects.get(id.index()) else {
+        return;
+    };
+    let clip = scroll.clip(id);
+    if clip.is_some_and(|clip| !clip.contains_row(y)) {
+        return;
+    }
+    if y < 0 {
+        return;
+    }
+    let y = y as usize;
+    let right = rect.x.max(0) as usize + rect.width.max(0) as usize;
+    if x < right
+        && let Some(cell) = screen.get(x, y)
+    {
+        screen.set(x, y, cell.with_attrs(cell.attrs | Attrs::UNDERLINE));
     }
 }
 
@@ -87,27 +167,45 @@ fn attrs_for(node: &Node, disabled: bool) -> Attrs {
     attrs
 }
 
-fn paint_line(
-    screen: &mut Screen,
+#[derive(Clone, Copy)]
+struct LineContext {
     node_x: i32,
     node_width: i32,
+    offset: i32,
+    clip: Option<Clip>,
+}
+
+fn paint_line(
+    screen: &mut Screen,
     line: &SnappedTextLine,
     text: &str,
     attrs: Attrs,
+    ctx: LineContext,
 ) {
-    if line.rect.y < 0 || line.rect.y as usize >= screen.height() {
+    let LineContext {
+        node_x,
+        node_width,
+        offset,
+        clip,
+    } = ctx;
+    let y = line.rect.y - offset;
+    if y < 0 || y as usize >= screen.height() {
+        return;
+    }
+    if clip.is_some_and(|clip| !clip.contains_row(y)) {
         return;
     }
     let x = line.rect.x.max(0) as usize;
     let node_right = node_x.max(0) as usize + node_width.max(0) as usize;
-    let limit = node_right.min(screen.width());
+    let clip_right = clip.map_or(i32::MAX, |clip| clip.x1.max(0)) as usize;
+    let limit = node_right.min(screen.width()).min(clip_right);
     if x >= limit {
         return;
     }
     let slice = text
         .get(line.byte_start as usize..line.byte_end as usize)
         .unwrap_or_default();
-    paint_text(screen, x, line.rect.y as usize, slice, attrs, limit - x);
+    paint_text(screen, x, y as usize, slice, attrs, limit - x);
 }
 
 /// Paints one line, truncating at the available width with an ellipsis.

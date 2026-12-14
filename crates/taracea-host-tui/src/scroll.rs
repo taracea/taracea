@@ -1,0 +1,360 @@
+//! Host-owned vertical scrolling and clipping.
+//!
+//! A node with `overflow = scroll` is a scroll container. Its direct content
+//! moves by a cell offset while the container box stays put. Every descendant is
+//! clipped to the container rectangle; nested containers compose.
+//!
+//! This slice scrolls vertically. Horizontal offsets are represented in the
+//! trace but stay zero until a view needs them.
+
+use taracea_core::prelude::*;
+use taracea_layout::SnappedLayout;
+
+use crate::focus::{self, FocusAnchor};
+
+/// A persisted scroll offset for one container.
+#[derive(Clone, Debug)]
+pub(crate) struct ScrollWindow {
+    pub(crate) anchor: FocusAnchor,
+    pub(crate) y: i32,
+}
+
+/// A cell rectangle used as a clip.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) struct Clip {
+    pub(crate) x0: i32,
+    pub(crate) y0: i32,
+    pub(crate) x1: i32,
+    pub(crate) y1: i32,
+}
+
+impl Clip {
+    fn screen(width: usize, height: usize) -> Self {
+        Self {
+            x0: 0,
+            y0: 0,
+            x1: i32::try_from(width).unwrap_or(i32::MAX),
+            y1: i32::try_from(height).unwrap_or(i32::MAX),
+        }
+    }
+
+    fn from_rect(rect: Rect, offset_y: i32) -> Self {
+        let x0 = rect.x;
+        let y0 = rect.y - offset_y;
+        Self {
+            x0,
+            y0,
+            x1: x0 + rect.width,
+            y1: y0 + rect.height,
+        }
+    }
+
+    fn intersect(self, other: Self) -> Self {
+        Self {
+            x0: self.x0.max(other.x0),
+            y0: self.y0.max(other.y0),
+            x1: self.x1.min(other.x1),
+            y1: self.y1.min(other.y1),
+        }
+    }
+
+    pub(crate) fn contains_row(self, y: i32) -> bool {
+        y >= self.y0 && y < self.y1
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+struct Rect {
+    x: i32,
+    y: i32,
+    width: i32,
+    height: i32,
+}
+
+impl From<taracea_layout::SnappedRect> for Rect {
+    fn from(rect: taracea_layout::SnappedRect) -> Self {
+        Self {
+            x: rect.x,
+            y: rect.y,
+            width: rect.width,
+            height: rect.height,
+        }
+    }
+}
+
+/// Per-node offsets and clips for one frame.
+#[derive(Clone, Debug)]
+pub(crate) struct ScrollView {
+    offsets: Vec<i32>,
+    clips: Vec<Option<Clip>>,
+}
+
+impl ScrollView {
+    /// Builds the frame view from the committed windows.
+    pub(crate) fn build(
+        tree: &Tree,
+        snapped: &SnappedLayout,
+        windows: &[ScrollWindow],
+        width: usize,
+        height: usize,
+    ) -> Self {
+        let parents = focus::parents(tree);
+        let mut offsets = vec![0; tree.len()];
+        let mut clips: Vec<Option<Clip>> = vec![None; tree.len()];
+        let screen = Clip::screen(width, height);
+        let mut window_y = vec![0; tree.len()];
+        for window in windows {
+            if let Some(id) = focus::resolve(tree, &window.anchor) {
+                window_y[id.index()] = window.y;
+            }
+        }
+
+        for node in &tree.nodes {
+            let index = node.id.index();
+            let (base, inherited) = match parents[index] {
+                Some((parent, _)) => {
+                    let parent_node = tree.node(parent).expect("parent exists");
+                    let extra = if is_scroll(parent_node) {
+                        window_y[parent.index()]
+                    } else {
+                        0
+                    };
+                    (offsets[parent.index()] + extra, clips[parent.index()])
+                }
+                None => (0, Some(screen)),
+            };
+            offsets[index] = base;
+            let clip = match parents[index] {
+                Some((parent, _)) if is_clip(tree.node(parent).expect("parent exists")) => {
+                    let rect = Rect::from(snapped.rects[parent.index()]);
+                    let rect = Clip::from_rect(rect, offsets[parent.index()]);
+                    Some(rect.intersect(inherited.unwrap_or(screen)))
+                }
+                _ => inherited,
+            };
+            clips[index] = clip;
+        }
+
+        Self { offsets, clips }
+    }
+
+    /// The vertical offset applied to a node's content.
+    pub(crate) fn offset(&self, id: NodeId) -> i32 {
+        self.offsets.get(id.index()).copied().unwrap_or(0)
+    }
+
+    /// The clip inherited from ancestors, if any.
+    pub(crate) fn clip(&self, id: NodeId) -> Option<Clip> {
+        self.clips.get(id.index()).copied().flatten()
+    }
+}
+
+/// Whether a node is a scroll container.
+pub(crate) fn is_scroll(node: &Node) -> bool {
+    node.props.overflow == Overflow::Scroll
+}
+
+/// Whether a node clips its content.
+pub(crate) fn is_clip(node: &Node) -> bool {
+    node.props.overflow != Overflow::Visible
+}
+
+/// The maximum vertical offset for a container, in cells.
+pub(crate) fn max_offset(tree: &Tree, snapped: &SnappedLayout, id: NodeId) -> i32 {
+    let Some(node) = tree.node(id) else {
+        return 0;
+    };
+    let Some(container) = snapped.rects.get(id.index()) else {
+        return 0;
+    };
+    let bottom = container.y + container.height;
+    let mut content = bottom;
+    for child in &node.children {
+        if let Some(rect) = snapped.rects.get(child.index()) {
+            content = content.max(rect.y + rect.height);
+        }
+    }
+    (content - bottom).max(0)
+}
+
+/// Finds the nearest scroll container above a node.
+pub(crate) fn nearest(
+    tree: &Tree,
+    parents: &[Option<(NodeId, usize)>],
+    id: NodeId,
+) -> Option<NodeId> {
+    let mut current = id;
+    loop {
+        let (parent, _) = parents.get(current.index()).copied().flatten()?;
+        let node = tree.node(parent)?;
+        if is_scroll(node) {
+            return Some(parent);
+        }
+        current = parent;
+    }
+}
+
+/// The persisted offset of a container, if any.
+pub(crate) fn window_y(tree: &Tree, windows: &[ScrollWindow], id: NodeId) -> Option<i32> {
+    windows
+        .iter()
+        .find(|window| focus::resolve(tree, &window.anchor) == Some(id))
+        .map(|window| window.y)
+}
+
+fn set_window_y(tree: &Tree, windows: &mut [ScrollWindow], id: NodeId, y: i32) -> Option<i32> {
+    let index = windows
+        .iter()
+        .position(|window| focus::resolve(tree, &window.anchor) == Some(id))?;
+    let previous = windows[index].y;
+    windows[index].y = y;
+    Some(previous)
+}
+
+/// Rebuilds the window list for a new tree and clamps every offset.
+///
+/// Returns the containers whose offset changed.
+pub(crate) fn reconcile(
+    tree: &Tree,
+    snapped: &SnappedLayout,
+    windows: &mut Vec<ScrollWindow>,
+) -> Vec<(NodeId, i32)> {
+    let parents = focus::parents(tree);
+    let previous = std::mem::take(windows);
+    let mut next = Vec::new();
+    let mut changes = Vec::new();
+    for node in &tree.nodes {
+        if !is_scroll(node) {
+            continue;
+        }
+        let Some(anchor) = focus::anchor(tree, &parents, node.id) else {
+            continue;
+        };
+        let old = previous
+            .iter()
+            .find(|window| window.anchor == anchor)
+            .map_or(0, |window| window.y);
+        let y = old.clamp(0, max_offset(tree, snapped, node.id));
+        if old != y {
+            changes.push((node.id, y));
+        }
+        next.push(ScrollWindow { anchor, y });
+    }
+    *windows = next;
+    changes
+}
+
+/// Reveals a node in its nearest scroll container.
+///
+/// Returns the changed container and its new offset.
+pub(crate) fn reveal(
+    tree: &Tree,
+    snapped: &SnappedLayout,
+    windows: &mut [ScrollWindow],
+    node: NodeId,
+    align: ScrollAlign,
+) -> Option<(NodeId, i32)> {
+    let parents = focus::parents(tree);
+    let container = nearest(tree, &parents, node)?;
+    let max = max_offset(tree, snapped, container);
+    let current = window_y(tree, windows, container).unwrap_or(0);
+    let target = target_offset(snapped, node, container, align, current, max);
+    if target == current {
+        return None;
+    }
+    set_window_y(tree, windows, container, target)?;
+    Some((container, target))
+}
+
+fn target_offset(
+    snapped: &SnappedLayout,
+    node: NodeId,
+    container: NodeId,
+    align: ScrollAlign,
+    current: i32,
+    max: i32,
+) -> i32 {
+    let Some(node_rect) = snapped.rects.get(node.index()) else {
+        return current;
+    };
+    let Some(container_rect) = snapped.rects.get(container.index()) else {
+        return current;
+    };
+    let top = node_rect.y - current;
+    let bottom = top + node_rect.height;
+    let view_top = container_rect.y;
+    let view_bottom = view_top + container_rect.height;
+    let delta = match align {
+        ScrollAlign::Start => top - view_top,
+        ScrollAlign::End => bottom - view_bottom,
+        ScrollAlign::Center => ((top + bottom) - (view_top + view_bottom)) / 2,
+        ScrollAlign::Nearest if top < view_top => top - view_top,
+        ScrollAlign::Nearest if bottom > view_bottom => bottom - view_bottom,
+        ScrollAlign::Nearest => 0,
+    };
+    (current + delta).clamp(0, max)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn scrolled_tree() -> Tree {
+        let rows = (0..10).map(|index| {
+            Element::new(Kind::Row).key(index + 10).child(
+                Element::new(Kind::Text)
+                    .role(Role::Cell)
+                    .text(format!("row {index}")),
+            )
+        });
+        Element::new(Kind::Column)
+            .child(
+                Element::new(Kind::Table)
+                    .key(1)
+                    .grow(1.0)
+                    .min_height(0.0)
+                    .children(rows),
+            )
+            .build()
+    }
+
+    fn snapped(tree: &Tree) -> taracea_layout::SnappedLayout {
+        let layout = taracea_layout::compute(taracea_layout::LayoutRequest {
+            tree,
+            viewport: Size::new(80.0, 40.0),
+            metrics: &taracea_layout::MonospaceMetrics::default(),
+        })
+        .unwrap();
+        taracea_layout::snap_cells(&layout, tree, CellMetrics::new(8.0, 16.0)).unwrap()
+    }
+
+    #[test]
+    fn clips_children_to_the_container() {
+        let tree = scrolled_tree();
+        let snapped = snapped(&tree);
+        let view = ScrollView::build(&tree, &snapped, &[], 10, 5);
+        let row = tree.nodes[2].id;
+        let clip = view.clip(row).unwrap();
+        let table = tree.nodes[1].id;
+        assert_eq!(clip.y0, snapped.rects[table.index()].y);
+        assert!(clip.y1 <= 5);
+    }
+
+    #[test]
+    fn reveal_and_clamp() {
+        let tree = scrolled_tree();
+        let snapped = snapped(&tree);
+        let parents = focus::parents(&tree);
+        let table = tree.nodes[1].id;
+        let anchor = focus::anchor(&tree, &parents, table).unwrap();
+        let max = max_offset(&tree, &snapped, table);
+        assert!(max > 0, "table rect {:?}", snapped.rects[table.index()]);
+        let mut windows = vec![ScrollWindow { anchor, y: 0 }];
+        let last = tree.nodes.last().unwrap().id;
+        let change = reveal(&tree, &snapped, &mut windows, last, ScrollAlign::Nearest);
+        let (id, y) = change.expect("scrolled");
+        assert_eq!(id, table);
+        assert!(y > 0);
+        assert!(y <= max);
+    }
+}

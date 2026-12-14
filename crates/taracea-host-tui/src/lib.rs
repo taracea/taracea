@@ -17,10 +17,14 @@
 mod cell;
 mod focus;
 mod render;
+mod scroll;
 pub mod terminal;
 
 use taracea_core::prelude::*;
 use taracea_host_core::{Broker, create_all, diff, push_geometry};
+
+use crate::focus::FocusAnchor;
+use crate::scroll::ScrollWindow;
 use taracea_layout::{
     Layout, LayoutRequest, MonospaceMetrics, SnappedLayout, compute_validated, snap_cells,
 };
@@ -97,10 +101,29 @@ pub struct TuiHost {
     snapped: Option<SnappedLayout>,
     screen: Screen,
     focus: Option<NodeId>,
+    edit: Option<EditState>,
+    scroll: Vec<ScrollWindow>,
     effects: Effects,
     events: Vec<Event>,
     trace: Vec<Command>,
     scratch: Vec<Command>,
+    effect_queue: Vec<Effect>,
+    capture_effects: bool,
+}
+
+#[derive(Clone, Debug)]
+struct EditState {
+    anchor: FocusAnchor,
+    text: String,
+    caret: usize,
+}
+
+#[derive(Clone, PartialEq, Eq, Debug)]
+enum EditKey {
+    Ignored,
+    Consumed,
+    Change(String),
+    Submit(String),
 }
 
 impl TuiHost {
@@ -159,10 +182,14 @@ impl TuiHost {
             snapped: None,
             screen: Screen::new(width, height),
             focus: None,
+            edit: None,
+            scroll: Vec::new(),
             effects: Effects::none(),
             events: Vec::new(),
             trace: Vec::new(),
             scratch: Vec::new(),
+            effect_queue: Vec::new(),
+            capture_effects: false,
         })
     }
 
@@ -268,9 +295,25 @@ impl TuiHost {
         event: Event,
         broker: &B,
     ) -> Result<&Screen, TuiError> {
-        self.dispatch(app, event)?;
-        self.deliver_effects(app, broker)?;
+        let previous = self.capture_effects;
+        self.capture_effects = true;
+        let result = self.dispatch(app, event);
+        if let Err(error) = result {
+            self.capture_effects = previous;
+            self.effect_queue.clear();
+            return Err(error);
+        }
+        let result = self.deliver_effects(app, broker);
+        self.capture_effects = previous;
+        self.effect_queue.clear();
+        result?;
         Ok(&self.screen)
+    }
+
+    fn queue_effects(&mut self, effects: &Effects) {
+        if self.capture_effects {
+            self.effect_queue.extend(effects.as_slice().iter().cloned());
+        }
     }
 
     fn deliver_effects<A: App, B: Broker>(
@@ -281,8 +324,9 @@ impl TuiHost {
         // A result can produce another call. The budget keeps a broker/app loop
         // from spinning the host; call graphs deeper than this are a bug.
         for _ in 0..32 {
-            let calls: Vec<CallRequest> = (&self.effects)
-                .into_iter()
+            let effects = std::mem::take(&mut self.effect_queue);
+            let calls: Vec<CallRequest> = effects
+                .iter()
                 .filter_map(|effect| match effect {
                     Effect::Call(request) => Some(request.clone()),
                     _ => None,
@@ -310,9 +354,9 @@ impl TuiHost {
     /// [`TuiHost::dispatch_key`].
     #[must_use]
     pub fn key(&mut self, chord: KeyChord) -> Vec<Event> {
-        let Some(tree) = self.tree.as_ref() else {
+        if self.tree.is_none() {
             return Vec::new();
-        };
+        }
 
         if is_plain(chord, KeyCode::Tab) {
             return self.move_focus(true);
@@ -324,23 +368,69 @@ impl TuiHost {
         let Some(focused) = self.focus else {
             return vec![Event::key(None, chord)];
         };
-        let Some(node) = tree.node(focused) else {
+        let Some((kind, disabled)) = self.tree.as_ref().and_then(|tree| {
+            let node = tree.node(focused)?;
+            let disabled = focus::disabled_flags(tree);
+            Some((node.kind, disabled[focused.index()]))
+        }) else {
             return vec![Event::key(None, chord)];
         };
-        let disabled = focus::disabled_flags(tree);
-        if disabled[focused.index()] {
+        if disabled {
             return Vec::new();
         }
 
-        if is_plain(chord, KeyCode::Enter) {
-            if node.kind == Kind::TextBox {
-                return vec![targeted(tree, EventKind::Submit, focused).with_payload(
-                    EventPayload::Text(node.props.value.clone().unwrap_or_default()),
-                )];
+        if kind == Kind::TextBox
+            && !chord.modifiers.ctrl
+            && !chord.modifiers.alt
+            && !chord.modifiers.meta
+        {
+            match self.edit_key(chord) {
+                EditKey::Ignored => {}
+                EditKey::Consumed => {
+                    self.repaint(false, &[]);
+                    return Vec::new();
+                }
+                EditKey::Change(text) => {
+                    let Some(tree) = self.tree.as_ref() else {
+                        return Vec::new();
+                    };
+                    return vec![
+                        targeted(tree, EventKind::Change, focused)
+                            .with_payload(EventPayload::Text(text)),
+                    ];
+                }
+                EditKey::Submit(text) => {
+                    let Some(tree) = self.tree.as_ref() else {
+                        return Vec::new();
+                    };
+                    return vec![
+                        targeted(tree, EventKind::Submit, focused)
+                            .with_payload(EventPayload::Text(text)),
+                    ];
+                }
             }
-            if actionable(node) {
-                return vec![targeted(tree, EventKind::Activate, focused)];
-            }
+        }
+
+        if kind != Kind::TextBox
+            && chord.modifiers.is_empty()
+            && matches!(
+                chord.code,
+                KeyCode::PageUp | KeyCode::PageDown | KeyCode::Home | KeyCode::End
+            )
+            && self.scroll_by(chord.code)
+        {
+            return Vec::new();
+        }
+
+        let Some(tree) = self.tree.as_ref() else {
+            return Vec::new();
+        };
+        let Some(node) = tree.node(focused) else {
+            return vec![Event::key(None, chord)];
+        };
+
+        if is_plain(chord, KeyCode::Enter) && actionable(node) {
+            return vec![targeted(tree, EventKind::Activate, focused)];
         }
         if is_plain(chord, KeyCode::Space)
             && (matches!(node.kind, Kind::Button) || matches!(node.role, Role::Tab))
@@ -350,6 +440,62 @@ impl TuiHost {
         }
 
         vec![Event::key(Some(focused), chord)]
+    }
+
+    fn edit_key(&mut self, chord: KeyChord) -> EditKey {
+        let Some(edit) = self.edit.as_mut() else {
+            return EditKey::Ignored;
+        };
+        if chord.modifiers.shift && !matches!(chord.code, KeyCode::Char(_) | KeyCode::Space) {
+            return EditKey::Ignored;
+        }
+        match chord.code {
+            KeyCode::Char(ch) if !ch.is_control() => {
+                edit.text.insert(edit.caret, ch);
+                edit.caret += ch.len_utf8();
+                EditKey::Change(edit.text.clone())
+            }
+            KeyCode::Space => {
+                edit.text.insert(edit.caret, ' ');
+                edit.caret += 1;
+                EditKey::Change(edit.text.clone())
+            }
+            KeyCode::Backspace => {
+                if edit.caret == 0 {
+                    return EditKey::Consumed;
+                }
+                let previous = previous_boundary(&edit.text, edit.caret);
+                edit.text.replace_range(previous..edit.caret, "");
+                edit.caret = previous;
+                EditKey::Change(edit.text.clone())
+            }
+            KeyCode::Delete => {
+                if edit.caret >= edit.text.len() {
+                    return EditKey::Consumed;
+                }
+                let next = next_boundary(&edit.text, edit.caret);
+                edit.text.replace_range(edit.caret..next, "");
+                EditKey::Change(edit.text.clone())
+            }
+            KeyCode::Left => {
+                edit.caret = previous_boundary(&edit.text, edit.caret);
+                EditKey::Consumed
+            }
+            KeyCode::Right => {
+                edit.caret = next_boundary(&edit.text, edit.caret);
+                EditKey::Consumed
+            }
+            KeyCode::Home => {
+                edit.caret = 0;
+                EditKey::Consumed
+            }
+            KeyCode::End => {
+                edit.caret = edit.text.len();
+                EditKey::Consumed
+            }
+            KeyCode::Enter => EditKey::Submit(edit.text.clone()),
+            _ => EditKey::Ignored,
+        }
     }
 
     /// Routes one chord and delivers every resulting event to the app.
@@ -485,8 +631,15 @@ impl TuiHost {
         self.screen = Screen::new(width, height);
         self.layout = layout;
         self.snapped = snapped;
+        let changes = match (self.tree.as_ref(), self.snapped.as_ref()) {
+            (Some(tree), Some(snapped)) => scroll::reconcile(tree, snapped, &mut self.scroll),
+            _ => {
+                self.scroll.clear();
+                Vec::new()
+            }
+        };
         if self.tree.is_some() {
-            self.repaint(false);
+            self.repaint(false, &changes);
         } else {
             self.trace.clear();
         }
@@ -562,6 +715,21 @@ impl TuiHost {
             );
             let layout = self.layout.as_ref().expect("checked above");
             let snapped = self.snapped.as_ref().expect("checked above");
+            let scroll_changes = prepare_scroll(
+                &update.tree,
+                snapped,
+                &mut self.scroll,
+                old_focus,
+                next_focus,
+                &update.effects,
+            );
+            let view = scroll::ScrollView::build(
+                &update.tree,
+                snapped,
+                &self.scroll,
+                self.screen.width(),
+                self.screen.height(),
+            );
             let mut trace = std::mem::take(&mut self.scratch);
             trace.clear();
             push_geometry(&update.tree, layout, &mut trace);
@@ -570,11 +738,21 @@ impl TuiHost {
                     node: next_focus.map(|id| id.0),
                 });
             }
+            push_scroll(&scroll_changes, self.cell.height, &mut trace);
             trace.push(Command::Paint);
+            self.edit = edit_for(&update.tree, next_focus, self.edit.as_ref());
             self.screen.clear();
-            render::paint(&mut self.screen, &update.tree, snapped, next_focus);
+            render::paint(
+                &mut self.screen,
+                &update.tree,
+                snapped,
+                next_focus,
+                self.edit.as_ref().map(|edit| edit.caret),
+                &view,
+            );
             self.focus = next_focus;
             self.tree = Some(update.tree);
+            self.queue_effects(&update.effects);
             self.effects = update.effects;
             self.scratch = std::mem::replace(&mut self.trace, trace);
             return Ok(());
@@ -587,6 +765,21 @@ impl TuiHost {
         })
         .map_err(TuiError::Layout)?;
         let snapped = snap_cells(&layout, &update.tree, self.cell).map_err(TuiError::Layout)?;
+        let scroll_changes = prepare_scroll(
+            &update.tree,
+            &snapped,
+            &mut self.scroll,
+            old_focus,
+            next_focus,
+            &update.effects,
+        );
+        let view = scroll::ScrollView::build(
+            &update.tree,
+            &snapped,
+            &self.scroll,
+            self.screen.width(),
+            self.screen.height(),
+        );
 
         enqueue_focus_events(
             &mut self.events,
@@ -608,14 +801,24 @@ impl TuiHost {
                 node: next_focus.map(|id| id.0),
             });
         }
+        push_scroll(&scroll_changes, self.cell.height, &mut trace);
         trace.push(Command::Paint);
 
+        self.edit = edit_for(&update.tree, next_focus, self.edit.as_ref());
         self.screen.clear();
-        render::paint(&mut self.screen, &update.tree, &snapped, next_focus);
+        render::paint(
+            &mut self.screen,
+            &update.tree,
+            &snapped,
+            next_focus,
+            self.edit.as_ref().map(|edit| edit.caret),
+            &view,
+        );
         self.tree = Some(update.tree);
         self.layout = Some(layout);
         self.snapped = Some(snapped);
         self.focus = next_focus;
+        self.queue_effects(&update.effects);
         self.effects = update.effects;
         self.scratch = std::mem::replace(&mut self.trace, trace);
         Ok(())
@@ -659,11 +862,18 @@ impl TuiHost {
             }
         }
         self.focus = next;
-        self.repaint(old != next);
+        let edit = self
+            .tree
+            .as_ref()
+            .and_then(|tree| edit_for(tree, next, self.edit.as_ref()));
+        self.edit = edit;
+        let change = self.reveal_focused();
+        let changes: Vec<_> = change.into_iter().collect();
+        self.repaint(old != next, &changes);
         events
     }
 
-    fn repaint(&mut self, focus_changed: bool) {
+    fn repaint(&mut self, focus_changed: bool, scroll_changes: &[(NodeId, i32)]) {
         let (Some(tree), Some(layout), Some(snapped)) = (
             self.tree.as_ref(),
             self.layout.as_ref(),
@@ -671,8 +881,22 @@ impl TuiHost {
         ) else {
             return;
         };
+        let view = scroll::ScrollView::build(
+            tree,
+            snapped,
+            &self.scroll,
+            self.screen.width(),
+            self.screen.height(),
+        );
         self.screen.clear();
-        render::paint(&mut self.screen, tree, snapped, self.focus);
+        render::paint(
+            &mut self.screen,
+            tree,
+            snapped,
+            self.focus,
+            self.edit.as_ref().map(|edit| edit.caret),
+            &view,
+        );
 
         let mut trace = std::mem::take(&mut self.scratch);
         trace.clear();
@@ -682,8 +906,53 @@ impl TuiHost {
                 node: self.focus.map(|id| id.0),
             });
         }
+        push_scroll(scroll_changes, self.cell.height, &mut trace);
         trace.push(Command::Paint);
         self.scratch = std::mem::replace(&mut self.trace, trace);
+    }
+
+    fn reveal_focused(&mut self) -> Option<(NodeId, i32)> {
+        let focus = self.focus?;
+        let tree = self.tree.as_ref()?;
+        let snapped = self.snapped.as_ref()?;
+        scroll::reveal(tree, snapped, &mut self.scroll, focus, ScrollAlign::Nearest)
+    }
+
+    fn scroll_by(&mut self, code: KeyCode) -> bool {
+        let Some(focus) = self.focus else {
+            return false;
+        };
+        let (Some(tree), Some(snapped)) = (self.tree.as_ref(), self.snapped.as_ref()) else {
+            return false;
+        };
+        let parents = focus::parents(tree);
+        let Some(container) = scroll::nearest(tree, &parents, focus) else {
+            return false;
+        };
+        let max = scroll::max_offset(tree, snapped, container);
+        let current = scroll::window_y(tree, &self.scroll, container).unwrap_or(0);
+        let rect = snapped.rects[container.index()];
+        let page = (rect.height - 1).max(1);
+        let target = match code {
+            KeyCode::PageUp => (current - page).max(0),
+            KeyCode::PageDown => (current + page).min(max),
+            KeyCode::Home => 0,
+            KeyCode::End => max,
+            _ => return false,
+        };
+        if target == current {
+            return true;
+        }
+        let Some(index) = self
+            .scroll
+            .iter()
+            .position(|window| focus::resolve(tree, &window.anchor) == Some(container))
+        else {
+            return true;
+        };
+        self.scroll[index].y = target;
+        self.repaint(false, &[(container, target)]);
+        true
     }
 
     fn deliver_pending<A: App>(&mut self, app: &mut A) -> Result<(), TuiError> {
@@ -707,6 +976,67 @@ impl TuiHost {
 
 fn is_plain(chord: KeyChord, code: KeyCode) -> bool {
     chord.code == code && chord.modifiers.is_empty()
+}
+
+fn edit_for(tree: &Tree, focus: Option<NodeId>, previous: Option<&EditState>) -> Option<EditState> {
+    let id = focus?;
+    let node = tree.node(id)?;
+    if node.kind != Kind::TextBox {
+        return None;
+    }
+    let value = node.props.value.clone().unwrap_or_default();
+    let parents = focus::parents(tree);
+    let anchor = focus::anchor(tree, &parents, id)?;
+    if let Some(previous) = previous
+        && previous.anchor == anchor
+    {
+        if previous.text == value {
+            return Some(previous.clone());
+        }
+        return Some(EditState {
+            anchor,
+            caret: clamp_caret(&value, previous.caret),
+            text: value,
+        });
+    }
+    Some(EditState {
+        anchor,
+        caret: value.len(),
+        text: value,
+    })
+}
+
+fn clamp_caret(text: &str, caret: usize) -> usize {
+    let mut caret = caret.min(text.len());
+    while !text.is_char_boundary(caret) {
+        caret -= 1;
+    }
+    caret
+}
+
+fn previous_boundary(text: &str, caret: usize) -> usize {
+    let mut index = caret.min(text.len());
+    if index == 0 {
+        return 0;
+    }
+    index -= 1;
+    while !text.is_char_boundary(index) {
+        index -= 1;
+    }
+    index
+}
+
+fn next_boundary(text: &str, caret: usize) -> usize {
+    let len = text.len();
+    let mut index = caret.min(len);
+    if index >= len {
+        return len;
+    }
+    index += 1;
+    while index < len && !text.is_char_boundary(index) {
+        index += 1;
+    }
+    index
 }
 
 fn is_shift_only(chord: KeyChord, code: KeyCode) -> bool {
@@ -734,6 +1064,51 @@ fn targeted(tree: &Tree, kind: EventKind, id: NodeId) -> Event {
         }
     }
     event
+}
+
+fn record_change(changes: &mut Vec<(NodeId, i32)>, change: Option<(NodeId, i32)>) {
+    if let Some((id, y)) = change {
+        changes.retain(|(node, _)| *node != id);
+        changes.push((id, y));
+    }
+}
+
+fn push_scroll(changes: &[(NodeId, i32)], cell_height: f32, trace: &mut Vec<Command>) {
+    for (node, y) in changes {
+        trace.push(Command::Scroll {
+            node: node.0,
+            x: 0.0,
+            y: *y as f32 * cell_height,
+        });
+    }
+}
+
+fn prepare_scroll(
+    tree: &Tree,
+    snapped: &SnappedLayout,
+    windows: &mut Vec<ScrollWindow>,
+    old_focus: Option<NodeId>,
+    next_focus: Option<NodeId>,
+    effects: &Effects,
+) -> Vec<(NodeId, i32)> {
+    let mut changes = scroll::reconcile(tree, snapped, windows);
+    if old_focus != next_focus
+        && let Some(focus) = next_focus
+    {
+        record_change(
+            &mut changes,
+            scroll::reveal(tree, snapped, windows, focus, ScrollAlign::Nearest),
+        );
+    }
+    for effect in effects {
+        if let Effect::ScrollTo(request) = effect {
+            record_change(
+                &mut changes,
+                scroll::reveal(tree, snapped, windows, request.node, request.align),
+            );
+        }
+    }
+    changes
 }
 
 fn enqueue_focus_events(
@@ -957,7 +1332,7 @@ mod tests {
 
         host.focus_node(NodeId(3));
         let events = host.key(KeyChord::new(KeyCode::Space));
-        assert_eq!(events[0].kind, EventKind::Key);
+        assert_eq!(events[0].kind, EventKind::Change);
     }
 
     #[test]
@@ -1127,6 +1502,80 @@ mod tests {
     }
 
     #[test]
+    fn a_textbox_is_edited_locally_and_commits_change_and_submit() {
+        struct FieldApp {
+            value: String,
+            submits: Vec<String>,
+        }
+
+        impl App for FieldApp {
+            fn init(_context: &Context) -> Self {
+                Self {
+                    value: String::new(),
+                    submits: Vec::new(),
+                }
+            }
+
+            fn view(&self, _context: &Context) -> Element {
+                Element::new(Kind::Column).child(
+                    Element::new(Kind::TextBox)
+                        .key(1)
+                        .value(self.value.clone())
+                        .action(9),
+                )
+            }
+
+            fn update(&mut self, event: Event, _context: &Context) -> Effects {
+                match event.kind {
+                    EventKind::Change => {
+                        if let EventPayload::Text(text) = event.payload {
+                            self.value = text;
+                        }
+                    }
+                    EventKind::Submit => {
+                        if let EventPayload::Text(text) = event.payload {
+                            self.submits.push(text);
+                        }
+                    }
+                    _ => {}
+                }
+                Effects::none()
+            }
+        }
+
+        let context = context(20, 4);
+        let mut app = FieldApp::init(&context);
+        let mut host = TuiHost::new(context).unwrap();
+        host.mount(&mut app).unwrap();
+        host.focus_node(NodeId(1));
+
+        host.dispatch_key(&mut app, KeyChord::new(KeyCode::Char('a')))
+            .unwrap();
+        host.dispatch_key(&mut app, KeyChord::new(KeyCode::Char('b')))
+            .unwrap();
+        assert_eq!(app.value, "ab");
+        let upper = KeyChord::new(KeyCode::Char('C')).with_modifiers(Modifiers {
+            shift: true,
+            ..Modifiers::NONE
+        });
+        host.dispatch_key(&mut app, upper).unwrap();
+        assert_eq!(app.value, "abC");
+
+        let events = host.key(KeyChord::new(KeyCode::Left));
+        assert!(events.is_empty(), "caret movement is host-owned");
+        host.dispatch_key(&mut app, KeyChord::new(KeyCode::Backspace))
+            .unwrap();
+        assert_eq!(app.value, "aC");
+
+        host.dispatch_key(&mut app, KeyChord::new(KeyCode::Space))
+            .unwrap();
+        assert_eq!(app.value, "a C");
+        host.dispatch_key(&mut app, KeyChord::new(KeyCode::Enter))
+            .unwrap();
+        assert_eq!(app.submits, vec!["a C".to_owned()]);
+    }
+
+    #[test]
     fn a_call_runs_through_the_broker_and_returns_a_result_event() {
         struct CallApp {
             value: String,
@@ -1195,6 +1644,95 @@ mod tests {
         tui.dispatch(&mut tui_app, event.clone()).unwrap();
         headless.dispatch(&mut headless_app, event).unwrap();
         assert_eq!(tui.trace(), headless.trace());
+    }
+
+    #[test]
+    fn a_focused_row_scrolls_into_view_and_pages() {
+        let rows = (0..20).map(|index| {
+            Element::new(Kind::Row).key(index).focusable(true).child(
+                Element::new(Kind::Text)
+                    .role(Role::Cell)
+                    .text(format!("row {index}")),
+            )
+        });
+        let element = Element::new(Kind::Column).child(
+            Element::new(Kind::Table)
+                .grow(1.0)
+                .min_height(0.0)
+                .children(rows),
+        );
+        let context = context(20, 6);
+        let mut app = TreeApp::new(element);
+        let mut host = TuiHost::new(context).unwrap();
+        host.mount(&mut app).unwrap();
+        assert!(host.screen().text().contains("row 0"));
+        assert!(!host.screen().text().contains("row 19"));
+
+        let last = host
+            .tree()
+            .unwrap()
+            .nodes
+            .iter()
+            .find(|node| node.key == Some(19))
+            .map(|node| node.id)
+            .unwrap();
+        host.focus_node(last);
+        assert!(host.screen().text().contains("row 19"));
+        assert!(
+            host.trace()
+                .iter()
+                .any(|command| matches!(command, Command::Scroll { .. }))
+        );
+
+        let events = host.key(KeyChord::new(KeyCode::PageUp));
+        assert!(events.is_empty());
+        assert!(!host.screen().text().contains("row 19"));
+        assert!(host.screen().text().contains("row 14"));
+
+        let _ = host.key(KeyChord::new(KeyCode::Home));
+        assert!(host.screen().text().contains("row 0"));
+        let _ = host.key(KeyChord::new(KeyCode::End));
+        assert!(host.screen().text().contains("row 19"));
+    }
+
+    #[test]
+    fn a_scroll_to_effect_reveals_the_target() {
+        let rows = (0..20).map(|index| {
+            Element::new(Kind::Row).key(index).child(
+                Element::new(Kind::Text)
+                    .role(Role::Cell)
+                    .text(format!("row {index}")),
+            )
+        });
+        let element = Element::new(Kind::Column).child(
+            Element::new(Kind::Table)
+                .grow(1.0)
+                .min_height(0.0)
+                .children(rows),
+        );
+        let context = context(20, 6);
+        let mut app = TreeApp::new(element);
+        let mut host = TuiHost::new(context).unwrap();
+        host.mount(&mut app).unwrap();
+
+        let tree = host.tree().unwrap().clone();
+        let last = tree
+            .nodes
+            .iter()
+            .find(|node| node.key == Some(19))
+            .map(|node| node.id)
+            .unwrap();
+        host.apply(Update::new(
+            tree,
+            Effects::none().with(Effect::scroll_to(last, ScrollAlign::End)),
+        ))
+        .unwrap();
+        assert!(host.screen().text().contains("row 19"));
+        assert!(
+            host.trace()
+                .iter()
+                .any(|command| matches!(command, Command::Scroll { .. }))
+        );
     }
 
     #[test]
