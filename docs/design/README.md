@@ -79,7 +79,8 @@ ADR, not a requirement for V1.
 | [contracts/review.md](../contracts/review.md) | The guided review tour and the decision still open at each stop. |
 | [layout.md](layout.md) | The shared engine, text metrics, snapping and parity. |
 | [hosts.md](hosts.md) | The host contract and the terminal, web, desktop and headless hosts. |
-| [tui.md](tui.md) | The terminal renderer, focus, key routing and broker execution in `taracea-host-tui`. |
+| [tui.md](tui.md) | The terminal renderer, focus, key routing, mouse and broker execution in `taracea-host-tui`. |
+| [web.md](web.md) | The DOM snapshot host, the `0.0.0.0:5180` preview server and the browser frame. |
 | [broker.md](broker.md) | The demo `fs.list` broker, its JSON schema and the sandboxed call test. |
 | [files-app.md](files-app.md) | The canonical sample app and what each front must provide. |
 | [roadmap.md](roadmap.md) | Phases, exit criteria and status. |
@@ -93,11 +94,12 @@ ADR, not a requirement for V1.
   it contains no framework.
 - `0.1.0` in this repository: `taracea-core`, `taracea-layout`, `taracea-wasm`,
   `taracea-abi`, `taracea-conformance`, `taracea-headless`,
-  `taracea-host-core`, `taracea-host-tui`, the `apps/files` component and the
-  `apps/demo-host` embedder. Geometry, snapping, the shared command trace, the
-  sandboxed loader, the terminal cell renderer, focus, a real `fs.list` broker,
-  a sandboxed terminal session, themed truecolor/256/16/mono output and mouse
-  clicks plus wheel scrolling are in place.
+  `taracea-host-core`, `taracea-host-tui`, `taracea-host-web`, the `apps/files`
+  component and the `apps/demo-host` embedder. Geometry, snapping, the shared
+  command trace, the sandboxed loader, the terminal cell renderer, focus, a real
+  `fs.list` broker, a sandboxed terminal session, themed truecolor/256/16/mono
+  output, mouse clicks and wheel scrolling are in place. The web preview serves
+  the same app as a DOM mirror on `0.0.0.0:5180`.
 - The `scaffold` branch holds an early, compiling skeleton: a semantic tree,
   events, effects, a taffy-based layout engine and a byte codec. It will be
   rewritten against the contracts: keep the workspace, CI and the taffy layout;

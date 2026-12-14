@@ -74,6 +74,12 @@ The test web server for the browser preview binds `0.0.0.0:5180`.
   host owns the main thread and the DOM.
 - **Tests**: Playwright DOM snapshots, axe for accessibility, the shared trace.
 
+The first slice lives in `taracea-host-web`: a serializable frame, host-owned
+focus, editing, scroll and hit testing, and a DOM mirror with ARIA from roles,
+labels and state. `apps/demo-host` serves the `FilesApp` preview with the real
+`fs.list` broker. The app still runs server-side; moving it to the wasm
+component with `jco` is the remaining Phase 4 step. See [web.md](web.md).
+
 ## Desktop (`desktop`)
 
 V1 is a native shell around the web renderer, not a new renderer:

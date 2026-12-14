@@ -47,8 +47,8 @@ semantics.
 | table scrolling | host-owned vertical scroll | scroll offsets on the mirrored boxes | same |
 | filter editing | host-owned single-line edit | native input + IME | same |
 | status line | reserved terminal row | live region | live region |
-| broker | `FilesBroker` in `apps/demo-host` | embedder bridge (planned) | same bridge |
-| sandbox | `taracea-wasm` | wasm component + `jco` | wasmtime or native link |
+| broker | `FilesBroker` in `apps/demo-host` | test-server bridge; wasm bridge next | same bridge |
+| sandbox | `taracea-wasm` | server-side native preview; wasm + `jco` next | wasmtime or native link |
 
 The host must keep the table as a `row`/`cell` semantic subtree. It must not
 replace it with a native list widget: the scroll offset, focus ring and command
@@ -86,9 +86,21 @@ These are Phase 4 and 5 work, but the app already fits them:
 - **Desktop**: reuse the web renderer inside `winit` + `wry`; native menus and
   dialogs are shell features, not app events in V1.
 
+The first web preview is built and runs the app server-side:
+
+```sh
+cargo run -p taracea-demo-host --bin taracea-files-web -- /path/to/dir
+```
+
+It serves on `0.0.0.0:5180` and mirrors the tree into DOM. Clicking a row opens
+it, the wheel scrolls, and the filter is editable. The remaining web work is the
+browser-side wasm component with `jco`, canvas metrics, a native input for IME,
+Playwright DOM snapshots, axe checks and the cross-host parity suite. See
+[web.md](web.md).
+
 The parity test is the same scripted sequence and the same command trace, not a
-screenshot match. Playwright DOM snapshots and ARIA checks arrive with the web
-host.
+screenshot match. Playwright DOM snapshots and ARIA checks arrive with the final
+web host.
 
 ## Deferred
 

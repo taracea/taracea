@@ -39,6 +39,19 @@ npm install @taracea/core
 
 No runtime yet; the packages exist to pin the name and the ABI.
 
+## Previews
+
+The repository carries the files app on all current hosts:
+
+```sh
+# terminal
+cargo run -p taracea-demo-host --bin taracea-files-tui -- .
+# sandboxed terminal component
+cargo run -p taracea-demo-host --bin taracea-files-wasm-tui -- files.wasm .
+# web preview on 0.0.0.0:5180
+cargo run -p taracea-demo-host --bin taracea-files-web -- .
+```
+
 ## Roadmap
 
 - `0.1.0` — semantic tree, `App` contract, headless host, golden tests.

@@ -104,6 +104,13 @@ preview binds `0.0.0.0:5180`.
 **Exit:** the same wasm and the same event script produce the same semantic tree
 and effects on web and TUI; parity suite green.
 
+**Status:** in progress. `taracea-host-web` resolves the same tree, focus,
+editing and scroll into pixel geometry and a serializable DOM frame; the
+`taracea-files-web` preview serves `FilesApp` on `0.0.0.0:5180` with click,
+wheel, keyboard, ARIA and a themed palette. The browser-side wasm component with
+`jco`, canvas metrics, native IME input, Playwright/axe and the cross-host parity
+suite are still pending. See [web.md](web.md).
+
 ## Phase 5 — Desktop host
 
 - `winit` + `wry` shell around the web renderer.
@@ -160,7 +167,7 @@ platform profile. This is `0.7.0`, the V1 release.
 | Phase 1 | core, conformance, ABI bindings, headless tree host, demo component and the `taracea-wasm` loader landed |
 | Phase 3 (terminal host) | exit criterion met: native and sandboxed files browser with themed truecolor/256/16/mono output, mouse clicks and wheel scrolling |
 | crates.io / npm / GitHub / Pages | done |
-| Hosts, conformance, tooling | in progress; Phase 3 exit met, web/desktop and tooling pending |
+| Hosts, conformance, tooling | Phase 3 exit met; web preview landed; desktop and tooling pending |
 
 ## Definition of done for V1
 
