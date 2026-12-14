@@ -75,11 +75,11 @@ quit; cell snapshots are stable.
 
 **Status:** in progress. `taracea-host-tui` has the cell buffer, text truncation,
 wide-glyph handling, focus order, keyed focus preservation, `autofocus`, the
-`focus` effect, Tab/Shift+Tab/Enter/Space routing and ANSI output, covered by
-cell snapshots. Still open: the terminal backend (`crossterm`, raw mode,
-alternate screen), scrolling, text editing, colour profiles, the status line,
-the shared command trace, resize, and the demo broker. See
-[tui.md](tui.md).
+`focus` effect, Tab/Shift+Tab/Enter/Space routing, ANSI output, the `crossterm`
+backend with raw mode and alternate screen, a status line, resize, and the
+shared command trace in `taracea-host-core` (parity-tested against headless).
+Still open: scrolling, text editing, colour tokens and profiles, mouse input,
+`scroll`/`theme` trace commands, and the demo broker. See [tui.md](tui.md).
 
 ## Phase 4 — Web host
 

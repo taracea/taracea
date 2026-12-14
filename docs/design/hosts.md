@@ -44,9 +44,10 @@ loop.
 
 The first slice lives in `taracea-host-tui`: a reusable cell buffer, ellipsis
 truncation, wide-glyph continuation cells, focus order and keyed focus
-preservation, Tab/Enter/Space routing and ANSI frames. The backend, scrolling,
-text editing, colour profiles, the status line and the shared trace are the next
-slice; see [tui.md](tui.md).
+preservation, Tab/Enter/Space routing, ANSI frames, a `crossterm` backend with
+raw mode and alternate screen, a status line, resize and the shared command
+trace. Scrolling, text editing, colour tokens, mouse input, `scroll`/`theme`
+commands and the demo broker are the next slice; see [tui.md](tui.md).
 
 ## Web (`web`)
 

@@ -23,6 +23,12 @@ never sees a cell.
 - Portable routing for `Tab`, `Shift+Tab`, `Enter` and `Space`; everything else
   becomes a `key` event for the focused node.
 - ANSI frames with explicit row positioning, SGR runs and a final reset.
+- A real backend: `crossterm` raw mode, alternate screen, hidden cursor, a
+  one-row status line and terminal restoration on exit or unwind.
+- The shared command trace (`create`, `update`, `remove`, `bounds`, `text`,
+  `focus`, `paint`), built by `taracea-host-core` and shared with headless.
+- Resize: recompute the current tree at the new viewport and deliver a `context`
+  event to the app.
 
 ## Screen model
 
@@ -73,19 +79,48 @@ ring is decorative, is applied after text, and is never a pointer target.
 Chords with `Ctrl`, `Alt` or `Meta` are never consumed by focus traversal or
 activation; they pass through as `key`.
 
+## Backend and status line
+
+`terminal::run` uses `crossterm` 0.29. It enables raw mode, enters the alternate
+screen, hides the cursor and reserves the last row for a reverse-video status
+line that names the focused role and label. A guard restores raw mode and the
+main screen when the session returns or unwinds. Only `Press` events are mapped:
+repeat and release are ignored until editing lands, because a repeated `Enter`
+must not activate twice.
+
+`Context.viewport` is the content area above the status line. A resize recomputes
+the current tree at the new viewport, keeps focus, commits an interim frame and
+then delivers `Event::context` so the app sees the new context.
+
+`Ctrl+Q` is the default quit chord; `TerminalOptions` can change it. Colour
+detection reads `NO_COLOR`, `COLORTERM` and `TERM` into the context profile, but
+the renderer has no palette yet, so frames are attribute-only.
+
+Try the demo with:
+
+```sh
+cargo run -p taracea-host-tui --example demo
+```
+
+## Command trace
+
+`taracea-host-core` owns `Command`, identity diffing and geometry emission. The
+terminal host and headless consume the same functions, and a parity test compares
+their full traces for the same demo and viewport. A focus-only frame re-emits the
+frame's geometry plus `focus` and `paint`, so a trace has exactly one `paint` per
+committed frame and the same geometry shape as headless.
+
+`scroll` and `theme` commands still wait for scrolling and colour tokens.
+
 ## Not in this slice
 
 The following are deliberately deferred and stay visible in the roadmap:
 
-- the terminal backend: raw mode, alternate screen, panic-hook restore and
-  `crossterm` event decoding;
 - scrolling (`Home`, `End`, `PageUp`, `PageDown`, `scroll_to`, clip offsets);
 - text editing: caret, selection, composition, clipboard and host-owned paste;
-- the status line with the focused role and label;
-- colour tokens and the truecolor / 256 / 16 / mono profiles;
-- the shared command trace (`create`, `update`, `remove`, `bounds`, `text`,
-  `focus`, `scroll`, `theme`, `paint`);
-- resize and context changes;
+- colour tokens and the truecolor / 256 / 16 / mono palette;
+- mouse input; keys and focus only for now;
+- `scroll` and `theme` trace commands;
 - the demo embedder's broker for `call`.
 
 The renderer and focus rules are backend-independent on purpose: they are tested
