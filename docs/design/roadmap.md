@@ -104,12 +104,14 @@ preview binds `0.0.0.0:5180`.
 **Exit:** the same wasm and the same event script produce the same semantic tree
 and effects on web and TUI; parity suite green.
 
-**Status:** in progress. `taracea-host-web` resolves the same tree, focus,
-editing and scroll into pixel geometry and a serializable DOM frame; the
-`taracea-files-web` preview serves `FilesApp` on `0.0.0.0:5180` with click,
-wheel, keyboard, ARIA and a themed palette. The browser-side wasm component with
-`jco`, canvas metrics, native IME input, Playwright/axe and the cross-host parity
-suite are still pending. See [web.md](web.md).
+**Status:** in progress. The app and `taracea-host-web-wasm` run in the browser as
+WebAssembly components transpiled with `jco`; the DOM renderer consumes the
+host frame, and input never crosses HTTP. `taracea-host-web` owns focus, editing,
+scroll, hit testing and pixel geometry. The `taracea-files-web` preview serves the
+bindings on `0.0.0.0:5180` and exposes only a demo `/api/call` broker for
+`fs.list`; an embedder such as Anthracite replaces that transport. Canvas metrics,
+native IME input, worker isolation, Playwright/axe and the cross-host parity suite
+are still pending. See [web.md](web.md).
 
 ## Phase 5 — Desktop host
 

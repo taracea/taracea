@@ -47,8 +47,8 @@ semantics.
 | table scrolling | host-owned vertical scroll | scroll offsets on the mirrored boxes | same |
 | filter editing | host-owned single-line edit | native input + IME | same |
 | status line | reserved terminal row | live region | live region |
-| broker | `FilesBroker` in `apps/demo-host` | test-server bridge; wasm bridge next | same bridge |
-| sandbox | `taracea-wasm` | server-side native preview; wasm + `jco` next | wasmtime or native link |
+| broker | `FilesBroker` in `apps/demo-host` | demo `/api/call`; embedder bridge | same bridge |
+| sandbox | `taracea-wasm` | app wasm + host wasm + `jco` | wasmtime or native link |
 
 The host must keep the table as a `row`/`cell` semantic subtree. It must not
 replace it with a native list widget: the scroll offset, focus ring and command
@@ -86,17 +86,19 @@ These are Phase 4 and 5 work, but the app already fits them:
 - **Desktop**: reuse the web renderer inside `winit` + `wry`; native menus and
   dialogs are shell features, not app events in V1.
 
-The first web preview is built and runs the app server-side:
+The first web slice runs the app and the host in the browser as wasm components:
 
 ```sh
+scripts/build-web.sh
 cargo run -p taracea-demo-host --bin taracea-files-web -- /path/to/dir
 ```
 
-It serves on `0.0.0.0:5180` and mirrors the tree into DOM. Clicking a row opens
-it, the wheel scrolls, and the filter is editable. The remaining web work is the
-browser-side wasm component with `jco`, canvas metrics, a native input for IME,
-Playwright DOM snapshots, axe checks and the cross-host parity suite. See
-[web.md](web.md).
+It serves on `0.0.0.0:5180` and mirrors the frame into DOM. Clicking a row opens
+it, the wheel scrolls, and the filter is editable. The app never makes an HTTP
+request for input; only `fs.list` goes through the demo `/api/call` broker, which
+an embedder such as Anthracite replaces with its own operation transport. The
+remaining web work is canvas metrics, a native input for IME, Playwright DOM
+snapshots, axe checks and the cross-host parity suite. See [web.md](web.md).
 
 The parity test is the same scripted sequence and the same command trace, not a
 screenshot match. Playwright DOM snapshots and ARIA checks arrive with the final

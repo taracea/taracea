@@ -98,8 +98,9 @@ ADR, not a requirement for V1.
   component and the `apps/demo-host` embedder. Geometry, snapping, the shared
   command trace, the sandboxed loader, the terminal cell renderer, focus, a real
   `fs.list` broker, a sandboxed terminal session, themed truecolor/256/16/mono
-  output, mouse clicks and wheel scrolling are in place. The web preview serves
-  the same app as a DOM mirror on `0.0.0.0:5180`.
+  output, mouse clicks and wheel scrolling are in place. The web preview runs the
+  app and the DOM host as wasm components through `jco`; the server only serves
+  the bindings and the demo broker.
 - The `scaffold` branch holds an early, compiling skeleton: a semantic tree,
   events, effects, a taffy-based layout engine and a byte codec. It will be
   rewritten against the contracts: keep the workspace, CI and the taffy layout;

@@ -49,11 +49,13 @@ cargo run -p taracea-demo-host --bin taracea-files-tui -- .
 # sandboxed terminal component
 cargo run -p taracea-demo-host --bin taracea-files-wasm-tui -- files.wasm .
 # web preview on 0.0.0.0:5180
+scripts/build-web.sh
 cargo run -p taracea-demo-host --bin taracea-files-web -- .
 ```
 
-Add `--release` for interactive use; debug builds spend most of their time in
-the layout engine and the sandbox.
+The browser preview runs the app and the DOM host as wasm components; only the
+embedder's `call` operations use the demo server. Add `--release` to the server
+command if you want the host process optimized as well.
 
 ## Roadmap
 

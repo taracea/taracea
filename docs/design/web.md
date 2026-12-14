@@ -1,144 +1,140 @@
 # Web host
 
 > Normative interface: [`docs/contracts/host.md`](../contracts/host.md). The
-> crate is `taracea-host-web`.
+> crates are `taracea-host-web` and `taracea-host-web-wasm`.
 
 The web host turns the same semantic tree and shared geometry into a DOM mirror.
-This is the first browser slice: the app runs in the embedder for the preview,
-the host computes pixel geometry, and the browser renders real elements, text
-and ARIA. Moving the app to the wasm component with `jco` is the next step and
-does not change the tree, layout or event contracts.
+The app and the host both run in the browser as WebAssembly components; `jco`
+provides the JavaScript bindings. The network is used only for the embedder's
+`call` operations, never for focus, editing, scrolling or rendering.
 
 ## Test server
 
-The preview server binds `0.0.0.0:5180` by default.
+The preview server is a static host plus a demo broker. It binds
+`0.0.0.0:5180` by default.
 
 ```sh
+scripts/build-web.sh
 cargo run -p taracea-demo-host --bin taracea-files-web -- /path/to/dir
 ```
 
-It serves the `FilesApp` sample backed by `FilesBroker` and a single in-memory
-session. This is a test harness, not a production embedder: there is no auth,
-TLS, multi-session isolation or persistence. `TARACEA_WEB_ADDR` can override the
-address for a different port.
+`scripts/build-web.sh` builds two components and transpiles them with
+`jco@1.43.0`:
 
-## Frame
+- `taracea-files`: the `FilesApp` guest (`init`/`dispatch`).
+- `taracea-host-web-wasm`: the DOM host, exporting `taracea:web/host@0.1.0`.
 
-`WebHost::state()` returns one JSON frame per request:
+The generated bindings live in `apps/demo-host/web/generated` and are ignored by
+git. The server only serves them and exposes `POST /api/call` for the demo
+`fs.list` broker. `TARACEA_WEB_ADDR` and `TARACEA_WEB_GENERATED` override the
+address and the generated directory.
 
-```json
-{
-  "viewport": {"width": 1200, "height": 800},
-  "theme": "dark",
-  "color": "srgb",
-  "palette": {
-    "surface": "#0f1419",
-    "surface_raised": "#171d24",
-    "text": "#e6edf3",
-    "text_muted": "#9aa7b3",
-    "accent": "#4c9aff",
-    "accent_text": "#08111a",
-    "danger": "#ff7b72",
-    "focus": "#4c9aff",
-    "selection": "#1f3a5f",
-    "disabled": "#5c6773"
-  },
-  "focus": 4,
-  "hover": 23,
-  "caret": null,
-  "nodes": [
-    {
-      "id": 4,
-      "parent": 3,
-      "kind": "button",
-      "role": "button",
-      "rect": {"x": 8, "y": 48, "width": 56, "height": 16},
-      "label": null,
-      "text": "Refresh",
-      "action": 1,
-      "key": null,
-      "focusable": true,
-      "disabled": false,
-      "selected": null,
-      "checked": null,
-      "expanded": null,
-      "clips": false,
-      "style": {"color": "#e6edf3", "background": "#171d24", "bold": false},
-      "lines": [
-        {"x": 8, "y": 48, "width": 56, "height": 16, "text": "Refresh"}
-      ]
-    }
-  ]
-}
+`node scripts/smoke-web.mjs` exercises the transpiled app and host without a
+browser: mount, refresh, navigate and filter through the same event loop the
+client uses.
+
+## Components
+
+### App
+
+The app is the normal `taracea:app/guest@1` component. It imports only the types
+interface and exports:
+
+```wit
+init: func(context: context) -> result<update, string>;
+dispatch: func(context: context, event: event) -> result<update, string>;
 ```
 
-Nodes are pre-order. `rect` and `lines` are absolute viewport pixels after the
-host's scroll offsets. The client places each node inside its parent, so a
-scroll container with `clips = true` clips its descendants with CSS overflow.
-The palette is the same ten semantic tokens as the terminal host; the app still
-never names a color.
+`jco transpile` turns it into an ES module with `init` and `dispatch`.
 
-## Client
+### Host
 
-`apps/demo-host/web` contains the embedded assets:
+The host component imports `taracea:app/types@1.0.0` and exports
+`taracea:web/host@0.1.0`:
 
-- `index.html` — a `role="application"` stage with `aria-activedescendant`.
-- `style.css` — surface, text, accent, focus and disabled colors from CSS
-  variables; monospace metrics matching the host's cell.
-- `app.js` — fetch, DOM mirror, ARIA, pointer and keyboard mapping.
+```wit
+make-context: func(viewport: size, theme: theme, color: color-profile) -> context;
+mount: func(update: update, context: context) -> result<step, string>;
+apply: func(update: update) -> result<step, string>;
+key: func(input: key-input) -> step;
+pointer: func(x: f32, y: f32) -> step;
+click: func(x: f32, y: f32) -> step;
+wheel: func(x: f32, y: f32, lines: s32) -> step;
+resize: func(viewport: size) -> result<step, string>;
+current: func() -> frame;
+context-event: func() -> event;
+result-event: func(input: result-input) -> event;
+```
 
-Each node is a `div` with `data-id`, absolute `left/top/width/height`, and a
-role. Text blocks become line `div`s using the engine's byte ranges. The focus
-ring is an inset outline in the `focus` token. A focused textbox gets a blinking
-caret at the host-provided position. Buttons, tabs and textboxes get a subtle
-raised background; selected tabs use `accent`/`accent_text`.
+`step` is `{ frame, events }`. The host owns focus, edit state, scroll offsets,
+hit testing and the command trace. `frame` carries the resolved palette, focus,
+caret and the pre-order nodes with their snapped pixel rectangles and broken
+lines. `Kind` and `Role` stay typed; the JavaScript renderer sees strings such as
+`"button"` and `"row"`.
 
-The stage keeps DOM focus and maps keys to portable chords. Tab moves focus;
-Enter/Space activate; printable keys edit the focused textbox; PageUp/PageDown/
-Home/End scroll; clicking focuses and activates through the host's hit test;
-the wheel scrolls the nearest container. The browser owns standard `Ctrl`/`Cmd`
-shortcuts such as reload, so the preview offers the Refresh button as the
-reliable path to a new listing.
+## Runtime flow
 
-## Shared host machinery
+```text
+host.makeContext(viewport, theme, color) -> context
+app.init(context)                         -> update
+host.mount(update, context)               -> step
 
-`taracea-host-core` owns focus order and anchors, scrolling, clipping and the
-command trace. The terminal, web and headless hosts use the same functions, so
-focus survives keyed updates and scroll offsets clamp the same way in every
-medium.
+input -> host.key/click/pointer/wheel     -> step.events
+          each event -> app.dispatch      -> update
+          host.apply(update)              -> step.frame
+```
 
-The web trace uses the same `create`, `update`, `remove`, `bounds`, `text`,
-`focus`, `scroll`, `theme` and `paint` commands. The `scroll` payload is in
-logical pixels for the web and in logical units for the terminal.
+The host applies `focus` and `scroll_to` effects itself. The JavaScript embedder
+executes `call` effects:
+
+```text
+effect.call -> embedder broker -> host.resultEvent -> app.dispatch
+```
+
+That is the only bridge that may cross the network. The framework does not know
+whether the embedder uses HTTP, the File System Access API, IPC or a domain API;
+the demo server's `/api/call` is a placeholder for Anthracite's operation
+transport.
+
+## DOM renderer
+
+`apps/demo-host/web/app.js` imports the two generated modules:
+
+```js
+import { init, dispatch } from "./generated/app/files.js";
+import { host } from "./generated/host/host.js";
+```
+
+Each frame node becomes an absolutely positioned `div` nested under its parent,
+so a scroll container with `clips` clips its descendants with CSS overflow. Text
+lines are real elements at the shared snapped positions. The palette is applied
+as CSS variables, the focus ring uses the `focus` token, and a focused textbox
+gets a caret at the host-provided position. ARIA comes from role, label and
+state, and the stage exposes `aria-activedescendant`.
+
+The stage keeps DOM focus and maps keys and pointer input to host calls. Hover is
+applied locally from the DOM target so it does not wait for a frame. Renders are
+coalesced with `requestAnimationFrame`.
 
 ## Performance
 
-- `WebHost` commits a revision only when the tree, focus or scroll actually
-  changes. An ignored pointer move or key is a no-op: no layout, no new frame.
-- The client sends the revision with each event. If the server has nothing new,
-  it returns `{"revision": n, "unchanged": true}` and the client does no JSON
-  parse or DOM work.
-- Mouse moves are sent only when the DOM target changes. Hover is applied
-  locally, so the outline does not wait for a round-trip.
-- Renders are coalesced with `requestAnimationFrame`; only the latest state is
-  drawn.
-- Typing still recomputes layout because the tree changes. Run the preview with
-  `--release` for the intended speed; debug builds spend most of the time in the
-  layout engine.
-- The workspace compiles taffy and the text-shaping dependencies at `opt-level
-  = 2` even in dev, so `cargo run` is usable for a small sample. The workspace
-  crates keep their fast debug rebuilds.
+- No UI event crosses the network. The busiest path is a wasm call plus a DOM
+  commit.
+- The host skips any update whose tree, focus and effects are unchanged. Ignored
+  keys and pointer moves cost a hit test, not a layout pass.
+- A revision in each frame lets the renderer skip unchanged states.
+- In a Node smoke run on the reference machine, 1000 pointer calls took ~140 ms
+  and 200 text edits ~1.7 ms each, with the app and host compiled in release.
 
 ## Not in this slice
 
-- running the wasm component in the browser with `jco`;
 - canvas text metrics instead of the deterministic monospace metrics;
+- a native hidden input for IME and composition;
 - worker isolation;
-- browser-native IME/composition and a hidden input;
 - selection, clipboard and dialogs;
 - Playwright DOM snapshots and axe checks;
-- multi-session isolation and production hardening.
+- async call timeouts, cancellation and concurrent-call budgets;
+- component composition of app + host into one artifact (the current build wires
+  the two components in JavaScript to keep the app artifact unchanged).
 
-The preview is deliberately a server-side app so the tree, layout, focus,
-scrolling and broker can be exercised in a browser before the wasm boundary
-moves client-side.
+The renderer is DOM, as the contract requires. JavaScript never computes layout.
