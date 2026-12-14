@@ -253,13 +253,13 @@ not architecture, but they can block the plan.
 
 | # | Stop | What the plan says | Question to answer | OI | Decision |
 | --- | --- | --- | --- | --- | --- |
-| T10.1 | `scaffold` branch | Keep as reference until P0; then adopt, rewrite or discard. | Which path do you want after the review? | OI-37 | A / C / D |
-| T10.2 | Package layout | Facade plus core, layout, abi, conformance; publish in dependency order. | Is this the right shape for the first release? | OI-34 | A / C / D |
-| T10.3 | CI and conformance | Workspace CI now; conformance matrix and fuzzing in Phase 1. | Is there a CI gate you want before any framework code lands? | OI-40 | A / C / D |
-| T10.4 | Governance | Single lead, second owner on every registry, path to co-maintainers. | Do you want a second owner named now, or after the first host? | OI-35 | A / C / D |
-| T10.5 | First apps | File browser (TUI-first) and service dashboard (web-first). | Are these the right proof apps, or is there a more urgent internal tool? | OI-36 | A / C / D |
-| T10.6 | Domains and npm | Domains pending payment; scoped npm stays; root packument pending propagation. | Buy the domains now, later, or never? | OI-38, OI-39 | A / C / D |
-| T10.7 | Releases, security, changelog | `0.1.0` after Phase 1; one minor per phase; audit before a platform. | Is this cadence right, and do you want an ABI changelog from day one? | OI-41, OI-42, OI-43 | A / C / D |
+| T10.1 | `scaffold` branch | Keep as reference until P0; then adopt, rewrite or discard. | Which path do you want after the review? | OI-37 | A · 2026-12-14: rewrite, reuse taffy/CI |
+| T10.2 | Package layout | Facade plus core, layout, abi, conformance; publish in dependency order. | Is this the right shape for the first release? | OI-34 | A · 2026-12-14: abi = WIT bindings |
+| T10.3 | CI and conformance | Workspace CI now; conformance matrix and fuzzing in Phase 1. | Is there a CI gate you want before any framework code lands? | OI-40 | A · 2026-12-14: fmt/clippy/test/WIT |
+| T10.4 | Governance | Single lead, second owner on every registry, path to co-maintainers. | Do you want a second owner named now, or after the first host? | OI-35 | A · 2026-12-14: before public release |
+| T10.5 | First apps | File browser (TUI-first) and service dashboard (web-first). | Are these the right proof apps, or is there a more urgent internal tool? | OI-36 | A · 2026-12-14 |
+| T10.6 | Domains and npm | Domains pending payment; scoped npm stays; root packument pending propagation. | Buy the domains now, later, or never? | OI-38, OI-39 | A · 2026-12-14: defer with trigger |
+| T10.7 | Releases, security, changelog | `0.1.0` after Phase 1; one minor per phase; audit before a platform. | Is this cadence right, and do you want an ABI changelog from day one? | OI-41, OI-42, OI-43 | A · 2026-12-14: changelog per contract change |
 
 ---
 
@@ -288,5 +288,5 @@ not architecture, but they can block the plan.
 - Accepted ADRs move from `proposed` to `accepted`.
 - Changed items reopen the related contract section; the tour restarts at that
   stop.
-- The `scaffold` branch is then reviewed against the contracts (OI-37) and either
-  adopted, rewritten or discarded.
+- The `scaffold` branch is rewritten against the contracts (OI-37): keep the
+  workspace, CI and the taffy layout; drop the byte codec and historical names.

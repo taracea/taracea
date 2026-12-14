@@ -86,8 +86,9 @@ ADR, not a requirement for V1.
   (`@taracea/core`) and GitHub. It publishes the ABI identifier and the version;
   it contains no framework.
 - The `scaffold` branch holds an early, compiling skeleton: a semantic tree,
-  events, effects, a taffy-based layout engine and a byte codec. It is a draft to
-  be reviewed; the byte codec is superseded by typed WIT.
+  events, effects, a taffy-based layout engine and a byte codec. It will be
+  rewritten against the contracts: keep the workspace, CI and the taffy layout;
+  drop the byte codec and the historical names.
 - This design, the contracts, and the naming ADR.
 
 ## How this document changes

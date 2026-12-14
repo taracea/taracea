@@ -28,6 +28,8 @@ The smallest end-to-end slice: a tree crosses a boundary and is validated.
 
 - WIT world `taracea:app/guest@1`: `init` and `dispatch`.
 - `taracea-core`: tree, keys and actions, roles, state, events, effects, `App`.
+- Rewrite the `scaffold` branch against these contracts: keep CI and the taffy
+  layout, replace core and ABI, drop the byte codec and historical names.
 - WIT package and generated bindings; tree validation and validator fuzzing.
 - Tree limits enforced here: 4096 nodes, depth 64, 64 KiB strings, 256 effects.
 - `taracea-conformance`: scripted app, golden trees and effects, no TTY.
@@ -123,7 +125,7 @@ platform profile.
 | Design of record | in review |
 | Contracts (ABI, data, goldens, layout, host) | in review |
 | Review tour and open-items register | in review |
-| `scaffold` branch (tree, layout, byte codec) | draft, superseded by typed WIT |
+| `scaffold` branch (tree, layout, byte codec) | rewrite against the contracts (2026-12-14) |
 | crates.io / npm / GitHub / Pages | done |
 | Hosts, conformance, tooling | planned |
 

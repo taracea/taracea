@@ -85,23 +85,23 @@ Silence is not acceptance. A changed decision that is not recorded is drift.
 | OI-48 | Effects | Opaque call params or a typed operation schema? | Opaque bytes with a JSON convention for V1. | accepted 2026-12-14 |
 | OI-50 | Host | Tab order overrides beyond tree order? | Tree order only in V1; explicit tab order in 1.1. | deferred |
 | OI-51 | Host | Does TUI claim clipboard? | Only when OSC 52 is verified; otherwise false. | open |
-| OI-57 | Release | Migrate the published `0.0.1` ABI string to `taracea:app/guest@1`? | Bump `0.0.2` or fold into `0.1.0`; `0.0.1` stays historical. | open |
+| OI-57 | Release | Migrate the published `0.0.1` ABI string to `taracea:app/guest@1`? | Fold into `0.1.0`; `0.0.1` stays historical. | accepted 2026-12-14 |
 | OI-59 | Naming | Adopt gist names: `Thickness`, `AxisAlignment`/`ContentAlignment`, `SpaceEvenly`? | Adopted 2026-12-14, including `SpaceEvenly`. | accepted |
 
 ### P2 — product, operations, governance
 
 | ID | Area | Question | Current proposal | Status |
 | --- | --- | --- | --- | --- |
-| OI-34 | Packaging | One crate or facade plus components? | Facade plus `core`, `layout`, `abi`, `conformance`; WIT/bindings may replace the codec crate. | proposed |
-| OI-35 | Governance | Single lead or group from day one? | Single lead; two owners on every registry; written path to co-maintainers. | open |
-| OI-36 | Product | Which apps prove V1? | A file browser (TUI-first) and a service dashboard (web-first). | proposed |
-| OI-37 | Delivery | Adopt, rewrite or discard `scaffold`? | Decide after P0; keep it as reference until then. | open |
+| OI-34 | Packaging | One crate or facade plus components? | Facade plus `core`, `layout`, `abi`, `conformance`; `abi` becomes generated WIT bindings, not a codec. | accepted 2026-12-14 |
+| OI-35 | Governance | Single lead or group from day one? | Single lead; two owners on every registry; second owner before the first public release. | accepted 2026-12-14 |
+| OI-36 | Product | Which apps prove V1? | A file browser (TUI-first) and a service dashboard (web-first). | accepted 2026-12-14 |
+| OI-37 | Delivery | Adopt, rewrite or discard `scaffold`? | Rewrite against the contracts; reuse workspace, CI and the taffy layout; drop the byte codec and historical names. | accepted 2026-12-14 |
 | OI-38 | Namespace | Buy `taracea.rs` and `taracea.dev`? | Deferred 2026-12-14; trigger: before announcing `0.1.0` or the first public app. | deferred |
 | OI-39 | Namespace | npm root packument? | Verified 2026-12-14: packument, `/latest` and `npm view` return `0.0.1`; scoped name stays. | done |
-| OI-40 | CI | Conformance matrix and fuzzing? | Add workspace CI now; conformance and fuzz in Phase 1. | open |
-| OI-41 | Release | Cadence and versioning after `0.0.1`? | `0.1.0` after Phase 1; minor per phase; no breaking within a major. | open |
-| OI-42 | Security | Audit cadence? | Revisit at each phase exit; external audit before a platform launch. | open |
-| OI-43 | Docs | ABI changelog and migration notes? | One changelog per accepted contract change. | proposed |
+| OI-40 | CI | Conformance matrix and fuzzing? | Gate `fmt`, `clippy`, `test` and WIT validation now; conformance and fuzz in Phase 1. | accepted 2026-12-14 |
+| OI-41 | Release | Cadence and versioning after `0.0.1`? | `0.1.0` after Phase 1; minor per phase; no breaking within a major. | accepted 2026-12-14 |
+| OI-42 | Security | Audit cadence? | Revisit at each phase exit; external audit before a platform launch. | accepted 2026-12-14 |
+| OI-43 | Docs | ABI changelog and migration notes? | One changelog per accepted contract change. | accepted 2026-12-14 |
 | OI-49 | ABI | Manifest integrity and signatures? | V2 platform profile; the UI core has no manifest. | deferred |
 | OI-52 | Theme | Can the app influence density, contrast or colors? | No; host tokens only. Revisit for high-contrast if needed. | deferred |
 | OI-53 | Goldens | Envelope magic/checksum for stored files? | No magic; the golden envelope carries the ABI string. | rejected |
@@ -428,32 +428,33 @@ and every host must verify both the component type and the manifest.
   `ContentAlignment` and `SpaceEvenly` were adopted on 2026-12-14 (TN.6b). See
   [the reference](../reference/designer-gist.md).
 - **OI-57 — ABI migration.** `taracea 0.0.1` and `@taracea/core 0.0.1` expose
-  `taracea:ui@1`. The new component world is `taracea:app/guest@1`; the
-  constants in Rust and npm change and a new version is required. `0.0.1` remains
-  in registry history; do not reuse it.
+  `taracea:ui@1`. The migration folds into `0.1.0`: the new component world is
+  `taracea:app/guest@1`, constants in Rust and npm change, and `0.0.1` stays in
+  registry history. Do not reuse the old string.
 
 ## P2 notes
 
 - **OI-34 — Packaging.** Facade `taracea` plus `taracea-core`, `taracea-layout`,
-  `taracea-abi` and `taracea-conformance`. The WIT package and generated bindings
-  may replace the codec inside `taracea-abi`; decide when the bindings land.
-- **OI-35 — Governance.** Single lead for now, but a second owner on crates.io,
-  npm and GitHub, and a written path to co-maintainers. Bus factor is a named
-  risk.
+  `taracea-abi` and `taracea-conformance`. `taracea-abi` holds generated WIT
+  bindings and conversions; the byte codec is dropped.
+- **OI-35 — Governance.** Single lead for now, a second owner on crates.io, npm
+  and GitHub before the first public release, and a written path to co-maintainers
+  (OI-35).
 - **OI-36 — First apps.** A file browser (TUI-first) and a service dashboard
   (web-first) exercise tables, navigation, effects and focus. They are also the
   demo artifacts for the conformance kit.
-- **OI-37 — Scaffold.** Keep it as reference until P0 is accepted. Then choose:
-  adopt the tree/layout/schema pieces, rewrite against the contracts, or discard.
-  It is not a commitment today.
+- **OI-37 — Scaffold.** Rewrite against the contracts: keep the workspace, CI and
+  the taffy layout, replace core and ABI, and drop the byte codec and historical
+  names (`View`, `TextInput`, `Tabs`, `Press`, `taracea:ui@1`).
 - **OI-38 — Domains.** Deferred 2026-12-14. Trigger: before announcing `0.1.0` or
   the first public app. `.rs` is canonical and `.dev` redirects; Pages works on
   `taracea.github.io` until then, and adding a CNAME is cheap.
 - **OI-39 — npm root.** Verified 2026-12-14: the packument, `/latest` and
   `npm view @taracea/core` all return `0.0.1`. Propagation is done; the scoped
   name is final.
-- **OI-40 — CI.** Workspace CI is green for `0.0.1`. Phase 1 adds the conformance
-  matrix, replay equality and validator fuzzing; no host is trusted before that.
+- **OI-40 — CI.** Every PR gates `fmt --check`, `clippy -D warnings`, `test` and
+  `wasm-tools component wit`. Phase 1 adds the conformance matrix, replay
+  equality and validator fuzzing; no host is trusted before that.
 - **OI-41 — Releases.** `0.1.0` after Phase 1; one minor per phase; no breaking
   changes inside a major. The ABI major and the crate version are separate.
 - **OI-42 — Security.** Revisit at every phase exit; an external audit belongs

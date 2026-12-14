@@ -37,6 +37,7 @@
 | Desktop = native shell + web renderer | Reuses the web renderer; ships early; native GPU host stays additive. |
 | Facade plus four crates | `taracea`, `taracea-core`, `taracea-layout`, `taracea-abi`, `taracea-conformance`. |
 | First proof apps | File browser (TUI-first) and service dashboard (web-first). |
+| Rewrite `scaffold` | Keep the workspace, CI and the taffy layout; drop the byte codec and historical names. |
 | MIT OR Apache-2.0 | Standard Rust dual license. |
 
 ## Open decisions
@@ -48,13 +49,12 @@ operations calls remain here:
 
 1. **Governance.** Single lead, or a maintainers group from day one?
    *Recommendation:* single lead, but two owners on every registry and a written
-   path to co-maintainers (OI-35).
-2. **`scaffold` branch.** Adopt, rewrite or discard the pre-contract code?
-   *Recommendation:* decide after the review tour (OI-37).
-3. **Domains.** Buy `taracea.rs`/`taracea.dev` now, later, or never?
+   path to co-maintainers; name the second owner before the first public release
+   (OI-35).
+2. **Domains.** Buy `taracea.rs`/`taracea.dev` now, later, or never?
    *Recommendation:* defer until the `0.1.0` announcement or the first public app
    (OI-38).
-4. **Trademark.** Is a search and registration worth it before commercial use?
+3. **Trademark.** Is a search and registration worth it before commercial use?
    *Recommendation:* search before any paid or commercial distribution (OI-54).
 
 ## What would make us pivot
