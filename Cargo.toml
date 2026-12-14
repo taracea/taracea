@@ -6,6 +6,7 @@ members = [
     "crates/taracea-core",
     "crates/taracea-abi",
     "crates/taracea-conformance",
+    "crates/taracea-headless",
 ]
 
 [workspace.package]
@@ -22,6 +23,7 @@ taracea = { version = "0.1.0", path = "crates/taracea" }
 taracea-core = { version = "0.1.0", path = "crates/taracea-core" }
 taracea-abi = { version = "0.1.0", path = "crates/taracea-abi" }
 taracea-conformance = { version = "0.1.0", path = "crates/taracea-conformance" }
+taracea-headless = { version = "0.1.0", path = "crates/taracea-headless" }
 
 [profile.release]
 lto = "thin"
