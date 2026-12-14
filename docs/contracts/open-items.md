@@ -82,7 +82,7 @@ Silence is not acceptance. A changed decision that is not recorded is drift.
 | OI-45 | ABI/Host | One instance per screen, and what on a fatal error? | One instance per screen; a host may run several; fatal error unloads, no auto-restart. | accepted 2026-12-14 |
 | OI-46 | Data | Is `Context` complete (locale, contrast, input mode, capabilities)? | Keep the current fields; add locale/contrast/input mode in 1.1. | open |
 | OI-47 | Data | Is the event set complete (selection, scroll, command palette, drag)? | Keep the current set; selection/scroll/drag are later. | open |
-| OI-48 | Effects | Opaque call params or a typed operation schema? | Opaque bytes with a JSON convention for V1. | proposed |
+| OI-48 | Effects | Opaque call params or a typed operation schema? | Opaque bytes with a JSON convention for V1. | accepted 2026-12-14 |
 | OI-50 | Host | Tab order overrides beyond tree order? | Tree order only in V1; explicit tab order in 1.1. | deferred |
 | OI-51 | Host | Does TUI claim clipboard? | Only when OSC 52 is verified; otherwise false. | open |
 | OI-57 | Release | Migrate the published `0.0.1` ABI string to `taracea:app/guest@1`? | Bump `0.0.2` or fold into `0.1.0`; `0.0.1` stays historical. | open |
