@@ -53,6 +53,21 @@ document uses it; it is final when this registry says so.
 | Message kinds | `context`, `event`, `update`, `manifest` | `init`, `frame`, `reply` | open | wire names; versioned |
 | Wire version | `WIRE_VERSION` | `FRAME_VERSION` | open | constant name |
 
+### TN.1 availability check (2026-12-14)
+
+| Candidate | crates.io | npm | PyPI |
+| --- | --- | --- | --- |
+| `taracea-ui` | free | free (`taracea-ui`, `@taracea/ui`) | free |
+| `taracea-app` | free | free (`taracea-app`, `@taracea/app`) | free |
+| `taracea-runtime` | free | free (`taracea-runtime`, `@taracea/runtime`) | free |
+| `app` | taken | generic | — |
+| `runtime` | taken | generic | — |
+
+The WIT namespace `taracea:` is ours; there is no public WIT registry to check.
+The derived crate/npm names are free but not reserved: anyone can take them until
+we publish. Reserving them is OI-56; it only makes sense for an artifact we
+actually plan to ship.
+
 ## Open: core types
 
 | Name | Current | Alternatives | Status | Note |

@@ -102,6 +102,7 @@ Silence is not acceptance. A changed decision that is not recorded is drift.
 | OI-52 | Theme | Can the app influence density, contrast or colors? | No; host tokens only. Revisit for high-contrast if needed. | deferred |
 | OI-53 | Wire | Frame magic/checksum for stored files? | No magic in V1; the transport frames it; goldens start with the version. | deferred |
 | OI-54 | Legal | Trademark search for Taracea in software classes 9/42? | Confirm before a commercial launch; existing marks are furniture/marketing. | open |
+| OI-56 | Namespace | Reserve derived names `taracea-app` / `taracea-runtime`? | Only reserve names we will ship; otherwise accept squatting risk. | open |
 
 ## P0 in detail
 
@@ -427,6 +428,10 @@ mark the name in [naming.md](naming.md).
 - **OI-54 — Trademark.** Existing *Taracea* marks are furniture (class 20) and
   marketing (class 35); software is classes 9 and 42. Low risk, but confirm with a
   search before a commercial launch or a paid support offering.
+- **OI-56 — Derived name reservations.** `taracea-ui`, `taracea-app` and
+  `taracea-runtime` are free on crates.io, npm and PyPI (2026-12-14); bare `app`
+  and `runtime` are taken. Reserving names with placeholders adds maintenance and
+  weakens the “real `0.0.1`” rule; reserve only when the artifact is planned.
 
 ## Done
 
