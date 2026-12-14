@@ -1,7 +1,8 @@
 # 0002 — Shared layout in the host
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2026-12-13
+- **Accepted:** 2026-12-14
 
 ## Context
 
