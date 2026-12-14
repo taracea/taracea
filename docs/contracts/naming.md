@@ -184,6 +184,8 @@ contract.
 | Headless | `taracea-host-headless` | `taracea-headless` | accepted 2026-12-14 | uniform with the other hosts |
 | Host core | `taracea-host-core` | `taracea-host-kit`, `taracea-trace` | accepted 2026-12-14 | shared command trace and identity diffing |
 | Runtime | `taracea-wasm` | `taracea-runtime` | accepted 2026-12-14 | wasmtime loader for the sandboxed mode |
+| Files demo app | `taracea-files` | `taracea-files-demo` | accepted 2026-12-14 | files-browser guest component |
+| Demo embedder | `taracea-demo-host` | `taracea-files-host` | accepted 2026-12-14 | `fs.list` broker and native binaries |
 | CLI verbs | `new`, `dev`, `check`, `build`, `bundle` | `init`, `run`, `package` | accepted 2026-12-14 | user-facing |
 | Platform names | `tui`, `web`, `desktop`, `headless` | `terminal`, `browser`, `native` | accepted 2026-12-14 | Context and WIT |
 

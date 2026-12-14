@@ -78,8 +78,11 @@ wide-glyph handling, focus order, keyed focus preservation, `autofocus`, the
 `focus` effect, Tab/Shift+Tab/Enter/Space routing, ANSI output, the `crossterm`
 backend with raw mode and alternate screen, a status line, resize, and the
 shared command trace in `taracea-host-core` (parity-tested against headless).
-Still open: scrolling, text editing, colour tokens and profiles, mouse input,
-`scroll`/`theme` trace commands, and the demo broker. See [tui.md](tui.md).
+`apps/files` is the files-browser component; `apps/demo-host` provides the real
+`fs.list` broker, a native TUI binary and the sandboxed call test. Still open:
+scrolling, text editing, colour tokens and profiles, mouse input,
+`scroll`/`theme` trace commands, and asynchronous broker hardening. See
+[tui.md](tui.md) and [broker.md](broker.md).
 
 ## Phase 4 — Web host
 

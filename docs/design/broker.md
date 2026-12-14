@@ -1,0 +1,129 @@
+# The demo broker
+
+> Normative seam: [`call`](../contracts/data.md#calls) in
+> [`docs/contracts/data.md`](../contracts/data.md). The broker itself is
+> embedder code, not part of the UI framework.
+
+`call(op, params) -> outcome` is the only platform seam. Taracea defines the
+envelope: a correlation id, an opaque operation name, opaque parameter bytes and
+an opaque outcome. It does not define operations, grants or payload schemas. The
+demo embedder does, in one small crate.
+
+## Split
+
+| Piece | Crate | Owns |
+| --- | --- | --- |
+| UI core | `taracea-core` | `CallRequest`, `Outcome`, events, effects |
+| Host seam | `taracea-host-core` | the `Broker` trait |
+| Terminal host | `taracea-host-tui` | executes calls through a broker after a frame |
+| Guest app | `apps/files` (`taracea-files`) | the `FilesApp` component |
+| Embedder | `apps/demo-host` (`taracea-demo-host`) | `fs.list`, the JSON schema, the root policy |
+
+The guest artifact contains no filesystem code. `args` and `std::fs` live only in
+the embedder; the guest only sends bytes.
+
+## `fs.list`
+
+Parameters, UTF-8 JSON:
+
+```json
+{"path":"."}
+```
+
+`path` is relative to the broker root, or absolute inside it. A missing `path`
+means `"."`. The result, UTF-8 JSON:
+
+```json
+{
+  "path": ".",
+  "truncated": false,
+  "entries": [
+    {"name":"alpha.txt","size":5,"dir":false},
+    {"name":"logs","size":0,"dir":true}
+  ]
+}
+```
+
+Entries are sorted by name. `size` is zero for directories. `truncated` is true
+when the broker hit its entry cap. The `FilesApp` filter is local and never
+calls the broker.
+
+Failures:
+
+| Case | `ErrorCode` |
+| --- | --- |
+| unknown operation | `NotFound` |
+| malformed parameters, non-string path, non-directory | `Invalid` |
+| path resolves outside the root | `Denied` |
+| path does not exist | `NotFound` |
+| I/O or encoding failure | `Failed` |
+| no broker configured | `NotSupported` |
+
+## Policy
+
+- The root is canonicalized at construction.
+- Every requested path is canonicalized and checked with `Path::starts_with`,
+  so `..`, absolute paths and symlinks cannot leave the root.
+- Parameters are capped at 64 KiB and listings at 4096 entries.
+- Unknown operations fail closed; there is no fallback resolver.
+- The broker never proxies HTTP and has no operation catalog.
+
+This is a demo policy, not a framework rule. A product broker can add grants,
+audit logs, timeouts and other operations without touching Taracea.
+
+## Execution
+
+The terminal host executes `call` effects synchronously when it is used with a
+broker:
+
+```rust
+host.dispatch_with(&mut app, event, &broker)?;       // one event
+host.dispatch_key_with(&mut app, chord, &broker)?;   // one chord
+```
+
+It delivers the outcome as `Event::result` and lets the app issue another call,
+bounded to 32 rounds. Other effects (`focus`, `notify`, `clipboard`, `dialog`,
+`schedule`) keep their own paths.
+
+The sandboxed demo uses the same loop over `WasmHost`:
+
+```rust
+let update = guest.init(&context)?;
+let update = drive_wasm(&mut guest, &context, update, &broker)?;
+```
+
+`drive_wasm` executes each `Call`, dispatches the `result` event and returns the
+first update with no pending calls.
+
+## Running it
+
+Native app with the real broker:
+
+```sh
+cargo run -p taracea-demo-host --bin taracea-files-tui -- /path/to/dir
+```
+
+Tab moves focus, `Enter`/`Space` activate, `Ctrl+R` refreshes, `Ctrl+Q` quits.
+
+Non-interactive smoke run against the sandboxed component:
+
+```sh
+cargo build -p taracea-files --target wasm32-unknown-unknown --release
+wasm-tools component new \
+  target/wasm32-unknown-unknown/release/taracea_files.wasm -o files.wasm
+cargo run -p taracea-demo-host -- files.wasm /path/to/dir
+```
+
+The sandboxed integration test is gated by `TARACEA_FILES_WASM`; CI builds the
+component and sets it.
+
+## Deferred
+
+- asynchronous calls, cancellation and timeouts;
+- concurrent-call budgets and queueing;
+- denial audit logs and operator policy;
+- more operations, such as `fs.read` or navigation into a directory;
+- non-JSON encodings.
+
+Those are Phase 6 hardening or later embedder work. The seam and the demo
+encoding are fixed here.

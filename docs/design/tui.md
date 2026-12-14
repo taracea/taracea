@@ -29,6 +29,8 @@ never sees a cell.
   `focus`, `paint`), built by `taracea-host-core` and shared with headless.
 - Resize: recompute the current tree at the new viewport and deliver a `context`
   event to the app.
+- Synchronous `call` execution through an embedder `Broker`,
+  `TuiHost::dispatch_with` and the broker-aware terminal runners.
 
 ## Screen model
 
@@ -112,6 +114,18 @@ committed frame and the same geometry shape as headless.
 
 `scroll` and `theme` commands still wait for scrolling and colour tokens.
 
+## Calls
+
+The host knows the `call` envelope but not an operation. `taracea-host-core`
+defines `Broker`; the embedder implements it. The terminal host executes calls
+synchronously after a committed frame: broker outcome, `result` event, next
+update, and at most 32 rounds.
+
+`run_new_with_broker` wires a real broker into the terminal loop. Without one,
+calls fail with `NotSupported` so the app can render the failure instead of
+hanging. The demo filesystem broker and its `fs.list` schema live in
+[broker.md](broker.md); the guest component is `apps/files`.
+
 ## Not in this slice
 
 The following are deliberately deferred and stay visible in the roadmap:
@@ -121,7 +135,7 @@ The following are deliberately deferred and stay visible in the roadmap:
 - colour tokens and the truecolor / 256 / 16 / mono palette;
 - mouse input; keys and focus only for now;
 - `scroll` and `theme` trace commands;
-- the demo embedder's broker for `call`.
+- asynchronous calls, timeouts, cancellation and concurrent-call budgets.
 
 The renderer and focus rules are backend-independent on purpose: they are tested
 without a TTY, and the backend wraps them rather than owning them.
