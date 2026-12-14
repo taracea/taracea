@@ -109,10 +109,12 @@ WebAssembly components transpiled with `jco`; the DOM renderer consumes the
 host frame, and input never crosses HTTP. `taracea-host-web` owns focus, editing,
 scroll, hit testing and pixel geometry. The `taracea-files-web` preview serves the
 bindings on `0.0.0.0:5180` and exposes only a demo `/api/call` broker for
-`fs.list`; an embedder such as Anthracite replaces that transport. Canvas metrics,
-native IME input, worker isolation, Playwright/axe and the cross-host parity suite
-are still pending. Known tech debt: the DOM mirror uses `div` + ARIA for every
-node; native semantic elements wait for focus/IME/ARIA coverage. See
+`fs.list`; an embedder such as Anthracite replaces that transport. Semantic
+parity between the terminal and the browser is covered by
+`apps/demo-host/tests/parity.rs` for both the native and the sandboxed app.
+Canvas metrics, native IME input, worker isolation and Playwright/axe are still
+pending. Known tech debt: the DOM mirror uses `div` + ARIA for every node;
+native semantic elements wait for focus/IME/ARIA coverage. See
 [web.md](web.md).
 
 ## Phase 5 — Desktop host

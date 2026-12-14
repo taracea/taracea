@@ -867,8 +867,10 @@ dependencies = [
  "serde_json",
  "taracea-conformance",
  "taracea-core",
+ "taracea-headless",
  "taracea-host-core",
  "taracea-host-tui",
+ "taracea-host-web",
  "taracea-wasm",
 ]
 

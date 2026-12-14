@@ -23,8 +23,10 @@ pub mod app;
 pub mod files;
 pub mod golden;
 pub mod harness;
+pub mod parity;
 
 pub use app::DemoApp;
 pub use files::FilesApp;
 pub use golden::{envelope, update_envelope};
 pub use harness::{HarnessError, run_script, run_script_with_limits};
+pub use parity::semantic;

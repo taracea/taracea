@@ -18,10 +18,8 @@ jobs:
         with:
           bun-version: 1.4.5
 
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
-          targets: wasm32-unknown-unknown
+      - name: Install Rust
+        run: rustup target add wasm32-unknown-unknown
 
       - uses: Swatinem/rust-cache@v2
 
@@ -76,6 +74,11 @@ jobs:
         run: |
           TARACEA_FILES_WASM=$PWD/files.wasm \
             cargo test -p taracea-demo-host --test broker_call
+
+      - name: Test cross-host parity
+        run: |
+          TARACEA_FILES_WASM=$PWD/files.wasm \
+            cargo test -p taracea-demo-host --test parity
 
       - name: Build web bindings
         run: ./scripts/build-web.sh
