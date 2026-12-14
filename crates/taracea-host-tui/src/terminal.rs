@@ -17,6 +17,7 @@ use crossterm::{execute, queue};
 use unicode_width::UnicodeWidthChar;
 
 use taracea_core::prelude::*;
+use taracea_host_core::Broker;
 
 use crate::{Screen, TuiError, TuiHost};
 
@@ -118,7 +119,27 @@ pub fn run_with<A: App>(app: &mut A, options: TerminalOptions) -> Result<(), Ter
     }
     let context = context_for(columns, rows, options.cell);
     let mut host = TuiHost::new(context)?;
-    session(&mut host, app, options)
+    session(&mut host, app, options, &NoopBroker)
+}
+
+/// Runs an already initialized app with a real broker.
+///
+/// # Errors
+///
+/// Returns an I/O, host or terminal-size error. The terminal is restored before
+/// the error is returned.
+pub fn run_with_broker<A: App, B: Broker>(
+    app: &mut A,
+    broker: &B,
+    options: TerminalOptions,
+) -> Result<(), TerminalError> {
+    let (columns, rows) = terminal::size()?;
+    if columns == 0 || rows < 2 {
+        return Err(TerminalError::TooSmall { columns, rows });
+    }
+    let context = context_for(columns, rows, options.cell);
+    let mut host = TuiHost::new(context)?;
+    session(&mut host, app, options, broker)
 }
 
 /// Creates and runs an app with the terminal's real context.
@@ -148,13 +169,34 @@ pub fn run_new_with<A: App>(options: TerminalOptions) -> Result<(), TerminalErro
     let context = context_for(columns, rows, options.cell);
     let mut app = A::init(&context);
     let mut host = TuiHost::new(context)?;
-    session(&mut host, &mut app, options)
+    session(&mut host, &mut app, options, &NoopBroker)
 }
 
-fn session<A: App>(
+/// Creates and runs an app with a real broker.
+///
+/// # Errors
+///
+/// Returns an I/O, host or terminal-size error. The terminal is restored before
+/// the error is returned.
+pub fn run_new_with_broker<A: App, B: Broker>(
+    broker: &B,
+    options: TerminalOptions,
+) -> Result<(), TerminalError> {
+    let (columns, rows) = terminal::size()?;
+    if columns == 0 || rows < 2 {
+        return Err(TerminalError::TooSmall { columns, rows });
+    }
+    let context = context_for(columns, rows, options.cell);
+    let mut app = A::init(&context);
+    let mut host = TuiHost::new(context)?;
+    session(&mut host, &mut app, options, broker)
+}
+
+fn session<A: App, B: Broker>(
     host: &mut TuiHost,
     app: &mut A,
     options: TerminalOptions,
+    broker: &B,
 ) -> Result<(), TerminalError> {
     let mut stdout = io::stdout();
     let _guard = Guard::enter(&mut stdout)?;
@@ -170,7 +212,7 @@ fn session<A: App>(
                 if chord == options.quit {
                     break;
                 }
-                host.dispatch_key(app, chord)?;
+                host.dispatch_key_with(app, chord, broker)?;
             }
             CrosstermEvent::Resize(columns, rows) => {
                 if columns == 0 || rows < 2 {
@@ -178,12 +220,24 @@ fn session<A: App>(
                 }
                 let context = context_for(columns, rows, options.cell);
                 host.resize(context.viewport)?;
-                host.dispatch(app, Event::context())?;
+                host.dispatch_with(app, Event::context(), broker)?;
             }
             _ => {}
         }
     }
     Ok(())
+}
+
+/// A broker for sessions that do not configure one.
+///
+/// Calls fail with `NotSupported`; the host still delivers the result event so
+/// the app can render the failure.
+struct NoopBroker;
+
+impl Broker for NoopBroker {
+    fn call(&self, _request: &CallRequest) -> Outcome {
+        Outcome::error(ErrorCode::NotSupported, "the terminal host has no broker")
+    }
 }
 
 /// Builds the content context for a terminal size.

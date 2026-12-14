@@ -20,14 +20,17 @@ mod render;
 pub mod terminal;
 
 use taracea_core::prelude::*;
-use taracea_host_core::{create_all, diff, push_geometry};
+use taracea_host_core::{Broker, create_all, diff, push_geometry};
 use taracea_layout::{
     Layout, LayoutRequest, MonospaceMetrics, SnappedLayout, compute_validated, snap_cells,
 };
 
 pub use cell::{Attrs, Cell, Screen};
 pub use taracea_host_core::Command;
-pub use terminal::{TerminalError, TerminalOptions, run, run_new, run_new_with, run_with};
+pub use terminal::{
+    TerminalError, TerminalOptions, run, run_new, run_new_with, run_new_with_broker, run_with,
+    run_with_broker,
+};
 
 /// Why the terminal host rejected a context or update.
 #[derive(Clone, Debug, PartialEq)]
@@ -58,6 +61,8 @@ pub enum TuiError {
     Effects(ValidationError),
     /// The shared layout engine rejected the tree or the metrics.
     Layout(taracea_layout::LayoutError),
+    /// Calls kept producing new calls past the synchronous budget.
+    EffectLoop,
 }
 
 impl std::fmt::Display for TuiError {
@@ -73,6 +78,7 @@ impl std::fmt::Display for TuiError {
             Self::Tree(error) => write!(f, "invalid tree: {error}"),
             Self::Effects(error) => write!(f, "invalid effects: {error}"),
             Self::Layout(error) => write!(f, "layout: {error}"),
+            Self::EffectLoop => f.write_str("effects kept producing calls"),
         }
     }
 }
@@ -246,6 +252,57 @@ impl TuiHost {
         Ok(&self.screen)
     }
 
+    /// Applies one event and executes its `call` effects through the broker.
+    ///
+    /// Calls are synchronous in this slice: the broker returns an outcome, the
+    /// host delivers it as a `result` event, and the app may issue another call.
+    /// Other effects remain host-owned or deferred.
+    ///
+    /// # Errors
+    ///
+    /// Returns the first invalid tree, effect list, layout failure or a call
+    /// cascade that exceeds the budget.
+    pub fn dispatch_with<A: App, B: Broker>(
+        &mut self,
+        app: &mut A,
+        event: Event,
+        broker: &B,
+    ) -> Result<&Screen, TuiError> {
+        self.dispatch(app, event)?;
+        self.deliver_effects(app, broker)?;
+        Ok(&self.screen)
+    }
+
+    fn deliver_effects<A: App, B: Broker>(
+        &mut self,
+        app: &mut A,
+        broker: &B,
+    ) -> Result<(), TuiError> {
+        // A result can produce another call. The budget keeps a broker/app loop
+        // from spinning the host; call graphs deeper than this are a bug.
+        for _ in 0..32 {
+            let calls: Vec<CallRequest> = (&self.effects)
+                .into_iter()
+                .filter_map(|effect| match effect {
+                    Effect::Call(request) => Some(request.clone()),
+                    _ => None,
+                })
+                .collect();
+            if calls.is_empty() {
+                return Ok(());
+            }
+            for request in calls {
+                let outcome = broker.call(&request);
+                let event = Event::result(request.request, outcome);
+                let context = self.context.clone();
+                let update = app.update_to_tree(event, &context);
+                self.apply(update)?;
+                self.deliver_pending(app)?;
+            }
+        }
+        Err(TuiError::EffectLoop)
+    }
+
     /// Routes one portable key chord through host-owned focus and activation.
     ///
     /// The returned events are already reflected in the focus ring. The caller
@@ -307,6 +364,24 @@ impl TuiHost {
     ) -> Result<&Screen, TuiError> {
         for event in self.key(chord) {
             self.dispatch(app, event)?;
+        }
+        Ok(&self.screen)
+    }
+
+    /// Routes one chord, delivers its events and executes their calls.
+    ///
+    /// # Errors
+    ///
+    /// Returns the first invalid tree, effect list, layout failure or call-loop
+    /// error.
+    pub fn dispatch_key_with<A: App, B: Broker>(
+        &mut self,
+        app: &mut A,
+        chord: KeyChord,
+        broker: &B,
+    ) -> Result<&Screen, TuiError> {
+        for event in self.key(chord) {
+            self.dispatch_with(app, event, broker)?;
         }
         Ok(&self.screen)
     }
@@ -1049,6 +1124,58 @@ mod tests {
         assert_eq!(host.screen().text(), before);
         assert_eq!(host.layout().unwrap().rects, rects);
         assert_eq!(app.updates, 1);
+    }
+
+    #[test]
+    fn a_call_runs_through_the_broker_and_returns_a_result_event() {
+        struct CallApp {
+            value: String,
+        }
+
+        impl App for CallApp {
+            fn init(_context: &Context) -> Self {
+                Self {
+                    value: "waiting".to_owned(),
+                }
+            }
+
+            fn view(&self, _context: &Context) -> Element {
+                Element::new(Kind::Column).child(Element::new(Kind::Text).text(self.value.clone()))
+            }
+
+            fn update(&mut self, event: Event, _context: &Context) -> Effects {
+                match event.kind {
+                    EventKind::Activate => {
+                        Effects::none().with(Effect::call(7, "demo.echo", b"payload".to_vec()))
+                    }
+                    EventKind::Result => {
+                        if let EventPayload::Result(Outcome::Ok(payload)) = event.payload {
+                            self.value = String::from_utf8_lossy(&payload).into_owned();
+                        }
+                        Effects::none()
+                    }
+                    _ => Effects::none(),
+                }
+            }
+        }
+
+        struct Echo;
+        impl Broker for Echo {
+            fn call(&self, request: &CallRequest) -> Outcome {
+                Outcome::Ok(request.params.clone())
+            }
+        }
+
+        let context = context(20, 4);
+        let mut app = CallApp::init(&context);
+        let mut host = TuiHost::new(context).unwrap();
+        host.mount(&mut app).unwrap();
+
+        host.dispatch_with(&mut app, Event::activate(NodeId(0)), &Echo)
+            .unwrap();
+        assert!(host.screen().text().contains("payload"));
+        assert_eq!(app.value, "payload");
+        assert_eq!(host.effects().len(), 0);
     }
 
     #[test]

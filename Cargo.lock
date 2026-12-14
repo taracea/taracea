@@ -860,6 +860,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "taracea-demo-host"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "taracea-conformance",
+ "taracea-core",
+ "taracea-host-core",
+ "taracea-host-tui",
+ "taracea-wasm",
+]
+
+[[package]]
+name = "taracea-files"
+version = "0.1.0"
+dependencies = [
+ "taracea-abi",
+ "taracea-conformance",
+ "taracea-core",
+]
+
+[[package]]
 name = "taracea-headless"
 version = "0.1.0"
 dependencies = [

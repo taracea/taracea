@@ -2,6 +2,8 @@
 resolver = "3"
 members = [
     "apps/demo",
+    "apps/demo-host",
+    "apps/files",
     "crates/taracea",
     "crates/taracea-core",
     "crates/taracea-abi",

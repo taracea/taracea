@@ -1,0 +1,15 @@
+//! The demo embedder and its real filesystem broker.
+//!
+//! This crate is not part of the UI framework. It shows the intended split:
+//! `taracea-wasm` owns the sandboxed instance, `taracea-host-tui` renders it and
+//! this crate owns operation names, filesystem grants and the JSON payloads.
+
+#![forbid(unsafe_code)]
+#![warn(missing_docs)]
+#![warn(rustdoc::broken_intra_doc_links)]
+
+pub mod broker;
+pub mod drive;
+
+pub use broker::FilesBroker;
+pub use drive::{DriveError, drive_wasm};

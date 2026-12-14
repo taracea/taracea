@@ -54,7 +54,20 @@ jobs:
             -o app.wasm
           wasm-tools component wit app.wasm > /dev/null
 
+      - name: Build files component
+        run: |
+          cargo build -p taracea-files --target wasm32-unknown-unknown --release
+          wasm-tools component new \
+            target/wasm32-unknown-unknown/release/taracea_files.wasm \
+            -o files.wasm
+          wasm-tools component wit files.wasm > /dev/null
+
       - name: Test the sandboxed loader
         run: |
           TARACEA_DEMO_WASM=$PWD/app.wasm \
             cargo test -p taracea-conformance --features wasm wasm_tests
+
+      - name: Test the sandboxed call
+        run: |
+          TARACEA_FILES_WASM=$PWD/files.wasm \
+            cargo test -p taracea-demo-host --test broker_call

@@ -14,6 +14,17 @@ use std::collections::HashMap;
 use taracea_core::prelude::*;
 use taracea_layout::{Layout, Rect, TextLine};
 
+/// The embedder's operation seam.
+///
+/// The host forwards a [`CallRequest`] and delivers the returned [`Outcome`] as
+/// a `result` event. Which operations exist, how payloads are encoded and who
+/// may call them are the embedder's decisions; this trait only names the seam.
+pub trait Broker {
+    /// Executes one request. The host enforces correlation and delivers the
+    /// outcome once.
+    fn call(&self, request: &CallRequest) -> Outcome;
+}
+
 /// One logical host command.
 #[derive(Clone, PartialEq, Debug)]
 pub enum Command {
@@ -252,5 +263,21 @@ mod tests {
         let mut trace = Vec::new();
         diff(&before, &after, &mut trace);
         assert_eq!(trace, vec![Command::Remove { node: 2 }]);
+    }
+
+    #[test]
+    fn a_broker_owns_the_payload() {
+        struct Echo;
+        impl Broker for Echo {
+            fn call(&self, request: &CallRequest) -> Outcome {
+                Outcome::Ok(request.params.clone())
+            }
+        }
+        let request = CallRequest {
+            request: 7,
+            op: "demo.echo".to_owned(),
+            params: b"opaque".to_vec(),
+        };
+        assert_eq!(Echo.call(&request), Outcome::Ok(b"opaque".to_vec()));
     }
 }

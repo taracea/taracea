@@ -20,9 +20,11 @@
 #![warn(rustdoc::broken_intra_doc_links)]
 
 pub mod app;
+pub mod files;
 pub mod golden;
 pub mod harness;
 
 pub use app::DemoApp;
+pub use files::FilesApp;
 pub use golden::{envelope, update_envelope};
 pub use harness::{HarnessError, run_script, run_script_with_limits};
