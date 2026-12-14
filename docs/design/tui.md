@@ -104,9 +104,11 @@ the host never sees a raw terminal mouse event.
 - Hit testing walks the committed tree in reverse pre-order and uses the snapped
   rects, the current scroll offsets and every ancestor clip, so the topmost
   visible node wins.
-- Moving the pointer emits `enter`, `leave` and `move` only when
-  `host_features.pointer` is set. The last position is remembered, so a tree or
-  scroll change under a stationary pointer refreshes enter/leave.
+- Moving the pointer emits `enter` and `leave` only when
+  `host_features.pointer` is set. Moves inside the same node are coalesced so a
+  high-rate mouse cannot force an app update per pixel. The last position is
+  remembered, so a tree or scroll change under a stationary pointer refreshes
+  enter/leave.
 - A primary click focuses the nearest focusable ancestor of the target. It then
   activates the target or the nearest enabled ancestor with an action; a textbox
   is focused but not activated.
@@ -226,6 +228,17 @@ chooses the runtime.
 `taracea-files-wasm-tui` is the files browser running from the wasm artifact.
 `taracea-files-tui` runs the same app natively, which is useful when isolating a
 host bug from the sandbox.
+
+## Performance
+
+- `TuiHost::frame` increments only when a frame is committed. The terminal loop
+  redraws only when it changes, so pointer moves and ignored keys do not repaint.
+- An update whose tree is identical, whose focus is unchanged and that has no
+  effects is a no-op: no layout, paint or new trace.
+- Moves inside the same pointer target are coalesced. Hover transitions still
+  deliver enter/leave to an app that observes them.
+- Layout remains a full O(n) pass; the V1 ceiling is 4096 nodes. The sample app
+  is far below it, and an unchanged tree never enters the engine again.
 
 ## Not in this slice
 

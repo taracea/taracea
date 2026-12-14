@@ -96,6 +96,7 @@ pub struct WebHost {
     capture_effects: bool,
     palette: Palette,
     resolved_theme: Option<(Theme, ColorProfile)>,
+    revision: u64,
 }
 
 impl WebHost {
@@ -129,6 +130,7 @@ impl WebHost {
             effect_queue: Vec::new(),
             capture_effects: false,
             resolved_theme: None,
+            revision: 0,
         })
     }
 
@@ -172,6 +174,12 @@ impl WebHost {
     #[must_use]
     pub fn trace(&self) -> &[Command] {
         &self.trace
+    }
+
+    /// A monotonic counter of committed frames.
+    #[must_use]
+    pub const fn revision(&self) -> u64 {
+        self.revision
     }
 
     /// Sets the viewport. The caller normally delivers a `context` event next.
@@ -371,24 +379,16 @@ impl WebHost {
         vec![Event::key(Some(focused), chord)]
     }
 
-    /// Routes a pointer move and returns enter, leave or move events.
+    /// Routes a pointer move and returns enter or leave events.
+    ///
+    /// Moves that stay inside the same node are coalesced so a high-rate mouse
+    /// cannot force a full app update per pixel.
     pub fn pointer(&mut self, x: f32, y: f32) -> Vec<Event> {
         self.pointer = Some((x, y));
         let target = self.hit_test(x, y);
         let old = self.hover;
         if old == target {
-            return target
-                .map(|node| {
-                    vec![Event::pointer(
-                        node,
-                        PointerEvent {
-                            transition: PointerTransition::Move,
-                            x,
-                            y,
-                        },
-                    )]
-                })
-                .unwrap_or_default();
+            return Vec::new();
         }
         let mut events = Vec::with_capacity(2);
         if let Some(node) = old {
@@ -497,6 +497,7 @@ impl WebHost {
             theme: self.context.theme.as_str().to_owned(),
             color: self.context.color.as_str().to_owned(),
             palette: self.palette.state(),
+            revision: self.revision,
             focus: self.focus.map(|id| id.0),
             hover: self.hover.map(|id| id.0),
             caret: None,
@@ -706,6 +707,21 @@ impl WebHost {
             }
         }
 
+        // Ignored pointer and key events must not relayout or produce a new
+        // browser frame. This is what keeps hover and stray keys cheap.
+        if self.tree.as_ref() == Some(&update.tree)
+            && self
+                .layout
+                .as_ref()
+                .is_some_and(|layout| layout.viewport == self.context.viewport)
+            && self.snapped.is_some()
+            && self.focus == next_focus
+            && update.effects.is_empty()
+        {
+            self.effects = update.effects;
+            return Ok(());
+        }
+
         let layout = compute_validated(LayoutRequest {
             tree: &update.tree,
             viewport: self.context.viewport,
@@ -764,6 +780,7 @@ impl WebHost {
         self.effects = update.effects;
         self.scratch = std::mem::replace(&mut self.trace, trace);
         self.queue_hover();
+        self.revision = self.revision.wrapping_add(1);
         Ok(())
     }
 
@@ -897,6 +914,7 @@ impl WebHost {
         );
         trace.push(Command::Paint);
         self.scratch = std::mem::replace(&mut self.trace, trace);
+        self.revision = self.revision.wrapping_add(1);
     }
 
     fn hit_test(&self, x: f32, y: f32) -> Option<NodeId> {
@@ -1288,6 +1306,8 @@ pub struct State {
     pub color: String,
     /// Resolved semantic palette.
     pub palette: PaletteState,
+    /// Monotonic committed-frame counter.
+    pub revision: u64,
     /// Focused node, if any.
     pub focus: Option<u32>,
     /// Hovered node, if any.
@@ -1538,6 +1558,17 @@ mod tests {
         assert_eq!(value["palette"]["surface"], "#0f1419");
         assert_eq!(value["nodes"].as_array().unwrap().len(), 3);
         assert_eq!(value["nodes"][1]["kind"], "button");
+    }
+
+    #[test]
+    fn an_ignored_update_does_not_advance_the_revision() {
+        let mut host = WebHost::new(context(320.0, 200.0)).unwrap();
+        let mut app = Static { element: buttons() };
+        host.mount(&mut app).unwrap();
+        let revision = host.revision();
+        let tree = host.tree().unwrap().clone();
+        host.apply(Update::new(tree, Effects::none())).unwrap();
+        assert_eq!(host.revision(), revision);
     }
 
     #[test]

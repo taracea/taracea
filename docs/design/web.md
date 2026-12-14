@@ -111,6 +111,24 @@ The web trace uses the same `create`, `update`, `remove`, `bounds`, `text`,
 `focus`, `scroll`, `theme` and `paint` commands. The `scroll` payload is in
 logical pixels for the web and in logical units for the terminal.
 
+## Performance
+
+- `WebHost` commits a revision only when the tree, focus or scroll actually
+  changes. An ignored pointer move or key is a no-op: no layout, no new frame.
+- The client sends the revision with each event. If the server has nothing new,
+  it returns `{"revision": n, "unchanged": true}` and the client does no JSON
+  parse or DOM work.
+- Mouse moves are sent only when the DOM target changes. Hover is applied
+  locally, so the outline does not wait for a round-trip.
+- Renders are coalesced with `requestAnimationFrame`; only the latest state is
+  drawn.
+- Typing still recomputes layout because the tree changes. Run the preview with
+  `--release` for the intended speed; debug builds spend most of the time in the
+  layout engine.
+- The workspace compiles taffy and the text-shaping dependencies at `opt-level
+  = 2` even in dev, so `cargo run` is usable for a small sample. The workspace
+  crates keep their fast debug rebuilds.
+
 ## Not in this slice
 
 - running the wasm component in the browser with `jco`;

@@ -52,6 +52,9 @@ cargo run -p taracea-demo-host --bin taracea-files-wasm-tui -- files.wasm .
 cargo run -p taracea-demo-host --bin taracea-files-web -- .
 ```
 
+Add `--release` for interactive use; debug builds spend most of their time in
+the layout engine and the sandbox.
+
 ## Roadmap
 
 - `0.1.0` — semantic tree, `App` contract, headless host, golden tests.

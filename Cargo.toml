@@ -49,3 +49,21 @@ wasmtime = { version = "38", default-features = false, features = ["component-mo
 lto = "thin"
 codegen-units = 1
 strip = true
+
+# Debug builds of the layout engine and text shaping are the dominant cost in an
+# interactive session. Optimize those dependencies, not the app crates, so
+# `cargo run` stays responsive without losing fast rebuilds of the workspace.
+[profile.dev.package.taffy]
+opt-level = 2
+
+[profile.dev.package.unicode-linebreak]
+opt-level = 2
+
+[profile.dev.package.unicode-segmentation]
+opt-level = 2
+
+[profile.dev.package.unicode-width]
+opt-level = 2
+
+[profile.dev.package.serde_json]
+opt-level = 2

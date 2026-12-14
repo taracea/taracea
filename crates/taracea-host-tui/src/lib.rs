@@ -113,6 +113,7 @@ pub struct TuiHost {
     effect_queue: Vec<Effect>,
     capture_effects: bool,
     resolved_theme: Option<(Theme, ColorProfile)>,
+    frame: u64,
 }
 
 #[derive(Clone, Debug)]
@@ -198,6 +199,7 @@ impl TuiHost {
             effect_queue: Vec::new(),
             capture_effects: false,
             resolved_theme: None,
+            frame: 0,
         })
     }
 
@@ -253,6 +255,15 @@ impl TuiHost {
     #[must_use]
     pub fn trace(&self) -> &[Command] {
         &self.trace
+    }
+
+    /// A monotonic counter of committed frames.
+    ///
+    /// Terminal sessions use it to avoid redrawing when an input event changed
+    /// nothing.
+    #[must_use]
+    pub const fn frame(&self) -> u64 {
+        self.frame
     }
 
     /// The focused node in the current tree.
@@ -572,28 +583,19 @@ impl TuiHost {
         Ok(&self.screen)
     }
 
-    /// Routes a pointer move and returns the resulting enter, leave or move
-    /// events for the topmost node under the point.
+    /// Routes a pointer move and returns enter or leave events.
     ///
-    /// Coordinates are logical viewport units. The host remembers the last
-    /// position so a tree change under a stationary pointer can refresh hover.
+    /// Coordinates are logical viewport units. Moves that stay inside the same
+    /// node are coalesced: the host records the new position but emits nothing,
+    /// so a high-rate mouse cannot force a full app update per pixel. The last
+    /// position is remembered so a tree change under a stationary pointer can
+    /// refresh hover.
     pub fn pointer(&mut self, x: f32, y: f32) -> Vec<Event> {
         self.pointer = Some((x, y));
         let target = self.hit_test(x, y);
         let old = self.hover;
         if old == target {
-            return target
-                .map(|node| {
-                    vec![Event::pointer(
-                        node,
-                        PointerEvent {
-                            transition: PointerTransition::Move,
-                            x,
-                            y,
-                        },
-                    )]
-                })
-                .unwrap_or_default();
+            return Vec::new();
         }
         let mut events = Vec::with_capacity(2);
         if let Some(node) = old {
@@ -884,6 +886,21 @@ impl TuiHost {
             }
         }
 
+        // An app update that leaves the view identical must not force a layout
+        // or a repaint. Pointer moves and ignored keys are the common case.
+        if self.tree.as_ref() == Some(&update.tree)
+            && self
+                .layout
+                .as_ref()
+                .is_some_and(|layout| layout.viewport == self.context.viewport)
+            && self.snapped.is_some()
+            && self.focus == next_focus
+            && update.effects.is_empty()
+        {
+            self.effects = update.effects;
+            return Ok(());
+        }
+
         let reusable = self.tree.as_ref() == Some(&update.tree)
             && self
                 .layout
@@ -949,6 +966,7 @@ impl TuiHost {
             self.effects = update.effects;
             self.scratch = std::mem::replace(&mut self.trace, trace);
             self.queue_hover();
+            self.frame = self.frame.wrapping_add(1);
             return Ok(());
         }
 
@@ -1023,6 +1041,7 @@ impl TuiHost {
         self.effects = update.effects;
         self.scratch = std::mem::replace(&mut self.trace, trace);
         self.queue_hover();
+        self.frame = self.frame.wrapping_add(1);
         Ok(())
     }
 
@@ -1119,6 +1138,7 @@ impl TuiHost {
         );
         trace.push(Command::Paint);
         self.scratch = std::mem::replace(&mut self.trace, trace);
+        self.frame = self.frame.wrapping_add(1);
     }
 
     /// The topmost visible node under a logical point.
@@ -1619,7 +1639,7 @@ mod tests {
     }
 
     #[test]
-    fn pointer_moves_emit_enter_leave_and_move() {
+    fn pointer_moves_emit_enter_and_leave_but_coalesce_moves() {
         let context = context(30, 10);
         let mut app = TreeApp::new(buttons());
         let mut host = TuiHost::new(context).unwrap();
@@ -1651,17 +1671,8 @@ mod tests {
                 ..
             }]
         ));
-        let events = host.pointer(x1 + 1.0, y1);
-        assert!(matches!(
-            events.as_slice(),
-            [Event {
-                payload: EventPayload::Pointer(PointerEvent {
-                    transition: PointerTransition::Move,
-                    ..
-                }),
-                ..
-            }]
-        ));
+        assert!(host.pointer(x1 + 1.0, y1).is_empty());
+        assert_eq!(host.hovered(), Some(one));
         let events = host.pointer(x4, y4);
         assert_eq!(events.len(), 2);
         assert!(matches!(
@@ -2054,6 +2065,24 @@ mod tests {
             }
         )));
         assert_eq!(host.palette().theme(), Theme::Dark);
+    }
+
+    #[test]
+    fn an_ignored_update_does_not_commit_a_frame() {
+        let context = context(20, 5);
+        let mut app = TreeApp::new(buttons());
+        let mut host = TuiHost::new(context).unwrap();
+        host.mount(&mut app).unwrap();
+        let frame = host.frame();
+        let tree = host.tree().unwrap().clone();
+        host.apply(Update::new(tree, Effects::none())).unwrap();
+        assert_eq!(host.frame(), frame);
+
+        let changed = Element::new(Kind::Column)
+            .child(Element::new(Kind::Text).text("new"))
+            .build();
+        host.apply(Update::new(changed, Effects::none())).unwrap();
+        assert!(host.frame() > frame);
     }
 
     #[test]

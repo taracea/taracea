@@ -238,10 +238,25 @@ fn route(
             Ok((200, "application/json", body))
         }
         ("POST", "/api/event") => {
-            let event: ClientEvent = serde_json::from_slice(&request.body)
+            let mut value: serde_json::Value = serde_json::from_slice(&request.body)
                 .map_err(|error| format!("event json: {error}"))?;
+            let revision = value.get("revision").and_then(serde_json::Value::as_u64);
+            if let Some(object) = value.as_object_mut() {
+                object.remove("revision");
+            }
+            let event: ClientEvent =
+                serde_json::from_value(value).map_err(|error| format!("event json: {error}"))?;
             let mut session = session.lock().map_err(|_| "session lock poisoned")?;
             session.apply(event)?;
+            let revision_after = session.host.revision();
+            if revision == Some(revision_after) {
+                let body = serde_json::json!({
+                    "revision": revision_after,
+                    "unchanged": true,
+                })
+                .to_string();
+                return Ok((200, "application/json", body.into_bytes()));
+            }
             let body = serde_json::to_vec(&session.host.state())
                 .map_err(|error| format!("state json: {error}"))?;
             Ok((200, "application/json", body))

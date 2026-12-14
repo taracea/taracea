@@ -2,7 +2,10 @@ const stage = document.getElementById("stage");
 
 let state = null;
 let queue = Promise.resolve();
-let lastMove = 0;
+let pendingState = null;
+let renderScheduled = false;
+let lastHover = null;
+let hoverElement = null;
 
 const TOKENS = [
   "surface",
@@ -36,15 +39,36 @@ function send(event) {
       const response = await fetch("/api/event", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(event),
+        body: JSON.stringify({
+          ...event,
+          revision: state ? state.revision : undefined,
+        }),
       });
       if (!response.ok) {
         throw new Error(await response.text());
       }
-      render(await response.json());
+      const next = await response.json();
+      if (next.unchanged) return;
+      if (!state || next.revision !== state.revision) {
+        scheduleRender(next);
+      } else {
+        state = next;
+      }
     })
     .catch((error) => console.error("taracea:", error));
   return queue;
+}
+
+function scheduleRender(next) {
+  pendingState = next;
+  if (renderScheduled) return;
+  renderScheduled = true;
+  requestAnimationFrame(() => {
+    renderScheduled = false;
+    const latest = pendingState;
+    pendingState = null;
+    if (latest) render(latest);
+  });
 }
 
 function ariaRole(role) {
@@ -57,6 +81,18 @@ function ariaRole(role) {
       return "rowheader";
     default:
       return role;
+  }
+}
+
+function setLocalHover(id) {
+  if (hoverElement) hoverElement.classList.remove("hover");
+  hoverElement = id == null ? null : document.getElementById(`node-${id}`);
+  if (
+    hoverElement &&
+    hoverElement.dataset.interactive === "true" &&
+    !hoverElement.classList.contains("focus")
+  ) {
+    hoverElement.classList.add("hover");
   }
 }
 
@@ -82,13 +118,9 @@ function render(next) {
     if (node.clips) element.classList.add("clips");
     if (node.disabled) element.classList.add("disabled");
     if (node.id === state.focus) element.classList.add("focus");
-    if (
-      node.id === state.hover &&
-      node.id !== state.focus &&
-      (node.focusable || node.action != null)
-    ) {
-      element.classList.add("hover");
-    }
+    element.dataset.interactive = String(
+      node.focusable || node.action != null,
+    );
 
     const parent = node.parent == null ? null : byId.get(node.parent);
     const parentX = parent ? parent.rect.x : 0;
@@ -163,6 +195,7 @@ function render(next) {
     "aria-activedescendant",
     state.focus == null ? "" : `node-${state.focus}`,
   );
+  setLocalHover(lastHover);
 }
 
 function mapKey(event) {
@@ -223,11 +256,20 @@ stage.addEventListener("click", (event) => {
 });
 
 stage.addEventListener("mousemove", (event) => {
-  const now = performance.now();
-  if (now - lastMove < 40) return;
-  lastMove = now;
+  const target = event.target.closest?.("[data-id]");
+  const id = target ? Number(target.dataset.id) : null;
+  if (id === lastHover) return;
+  lastHover = id;
+  setLocalHover(id);
   const { x, y } = point(event);
   send({ type: "move", x, y });
+});
+
+stage.addEventListener("mouseleave", () => {
+  if (lastHover === null) return;
+  lastHover = null;
+  setLocalHover(null);
+  send({ type: "move", x: -1, y: -1 });
 });
 
 stage.addEventListener(

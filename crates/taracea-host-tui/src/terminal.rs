@@ -203,8 +203,12 @@ fn session<A: App, B: Broker>(
     let _guard = Guard::enter(&mut stdout)?;
     host.mount_with(app, broker)?;
 
+    let mut drawn = u64::MAX;
     loop {
-        draw(&mut stdout, host.screen(), &status_line(host))?;
+        if host.frame() != drawn {
+            draw(&mut stdout, host.screen(), &status_line(host))?;
+            drawn = host.frame();
+        }
         match event::read()? {
             CrosstermEvent::Key(key) if key.kind == KeyEventKind::Press => {
                 let Some(chord) = chord_from_key(key) else {
