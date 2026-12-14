@@ -1,0 +1,156 @@
+# Naming registry
+
+Names are decisions. This registry lists every name that appears in the ABI, the
+Rust API, the wire and the crates, with its status. A name is not final because a
+document uses it; it is final when this registry says so.
+
+**Status:** draft · 2026-12-14 · target: `taracea:ui@1`
+
+## Status
+
+| Status | Meaning |
+| --- | --- |
+| `accepted` | Final; changing it is an ABI or release decision. |
+| `proposed` | A recommendation exists; it needs accept/change. |
+| `open` | Under review; do not bake it into code yet. |
+
+## Rules
+
+1. Product and crates are ASCII, no accents: **Taracea**, `taracea`.
+2. Rust types are `PascalCase`; fields and methods are `snake_case`.
+3. Wire, JSON and WIT strings are `kebab-case` or lowercase, stable and closed.
+4. A name means one thing. If two layers use different words for one concept, one
+   of them is wrong.
+5. Verbs for actions (`press`, `call`), nouns for data (`Tree`, `Event`).
+6. No abbreviations except `id`, `abi`, `ui`, `tui`, `wasm`, `dpi`, `html`.
+7. A public name that crosses the ABI is versioned: renaming it is a breaking
+   change, not an edit.
+8. A name that appears in the wire is never reused for another meaning.
+
+## Accepted
+
+| Name | Scope | Decision |
+| --- | --- | --- |
+| **Taracea** | product | T1.1 · 2026-12-14 |
+| `taracea`, `taracea-*` | crates | T1.2 · 2026-12-14 |
+| `@taracea/core` | npm | T1.2 · 2026-12-14 |
+| `taracea` org | GitHub | T1.2 · 2026-12-14 |
+| component wasm | artifact form | T3.1 · 2026-12-14 |
+| ~~`resize` event~~ | wire | replaced by `context` (OI-06, proposed) |
+
+## Open: ABI
+
+| Name | Current | Alternatives | Status | Note |
+| --- | --- | --- | --- | --- |
+| Package | `taracea:ui@1` | `taracea:app@1`, `taracea:runtime@1`, `taracea:framework@1` | open | `ui` names the contract family; `app` names the guest world |
+| World | `app` | `component`, `guest`, `ui` | open | `app` is the guest; `host` is the future counterpart |
+| Export 1 | `describe` | `manifest`, `metadata`, `info` | open | returns the manifest |
+| Export 2 | `init` | `start`, `create`, `open` | open | returns the first update |
+| Export 3 | `event` | `update`, `dispatch`, `send` | open | takes context + event, returns update |
+| WIT file | `taracea-ui.wit` | `app.wit`, `taracea.wit` | open | repository filename, not wire |
+| Artifact | `app.wasm` | `<name>.wasm`, `taracea-app.wasm`, `component.wasm` | open | build output name |
+| Source dir | `app/` | `ui/`, `src/` | open | project layout |
+| Message kinds | `context`, `event`, `update`, `manifest` | `init`, `frame`, `reply` | open | wire names; versioned |
+| Wire version | `WIRE_VERSION` | `FRAME_VERSION` | open | constant name |
+
+## Open: core types
+
+| Name | Current | Alternatives | Status | Note |
+| --- | --- | --- | --- | --- |
+| App trait | `App` | `Application`, `Component` | open | Rust API |
+| Context | `Context` | `Env`, `Environment`, `HostContext` | open | passed on every call |
+| Manifest | `Manifest` | `Metadata`, `Descriptor`, `AppInfo` | open | `describe` result |
+| Update | `Update` | `Frame`, `Render`, `Change` | open | tree + effects |
+| Tree | `Tree` | `ViewTree`, `ElementTree` | open | flat semantic tree |
+| Node | `Node` | `Element`, `Item` | open | `Element` is the builder |
+| Node id | `NodeId` | `Id`, `NodeRef` | open | frame-local |
+| Node state | `NodeState` | `State`, `A11yState` | open | checked/expanded/selected |
+| Props | `Props` | `Attrs`, `Attributes` | open | semantic properties |
+| Kind | `Kind` | `Primitive`, `Widget`, `Tag` | open | closed set |
+| Role | `Role` | `A11yRole` | open | closed set |
+| Builder | `Element` | `El`, `Builder`, `Ui` | open | `Element::new` |
+| App method | `view` | `render`, `build` | open | **conflicts with kind `view`** |
+| App method | `update` | `event`, `reduce` | open | ABI export is `event` |
+
+The `view` conflict is load-bearing: `App::view()` returns an `Element`, and
+`Kind::View` is a container. One of the two should change before code. Options:
+rename the kind to `box`/`panel`/`container`, or rename the method to
+`render`/`build`.
+
+## Open: events
+
+| Name | Current | Alternatives | Status | Note |
+| --- | --- | --- | --- | --- |
+| Activation | `press` | `click`, `activate` | open | keyboard and pointer |
+| Edit | `change` | `input`, `edit` | open | committed value |
+| Submit | `submit` | `enter`, `commit` | open | Enter in a text input |
+| Focus | `focus` / `blur` | `focus-in` / `focus-out` | open | host-owned |
+| Key | `key` | `shortcut`, `chord` | open | portable chord |
+| Pointer | `pointer` | `hover` | open | enter/leave/move |
+| Context | `context` | `environment`, `resize` | open | replaces `resize` |
+| Result | `result` | `reply`, `outcome`, `response` | open | correlated effect result |
+
+## Open: effects
+
+| Name | Current | Alternatives | Status | Note |
+| --- | --- | --- | --- | --- |
+| Operation | `call` | `invoke`, `operation`, `request` | open | broker call |
+| Focus | `focus` | `set-focus` | open | request focus |
+| Scroll | `scroll_to` | `reveal`, `scroll-into-view` | open | reveal a node |
+| Notification | `notify` | `toast`, `message` | open | transient |
+| Clipboard | `clipboard` | `copy` | open | write text |
+| Dialog | `dialog` | `modal` | open | typed request |
+| Timer | `schedule` | `timer`, `after` | open | delayed result |
+| Routing | `navigate` | `route`, `open` | open | embedder-level |
+
+## Open: kinds, roles, props
+
+| Group | Current | Alternatives | Status | Note |
+| --- | --- | --- | --- | --- |
+| Container | `view` | `box`, `panel`, `container` | open | conflicts with `App::view` |
+| Horizontal | `row` | `hstack` | open | flex row |
+| Vertical | `column` | `vstack` | open | flex column |
+| Space | `spacer` | `flex-space` | open | grow 1 |
+| Text | `text` | `label`, `paragraph` | open | leaf |
+| Heading | `heading` | `title` | open | leaf |
+| Action | `button` | `action` | open | leaf |
+| Input kind | `text-input` | `input`, `textbox` | open | role is `textbox` |
+| Table | `table` | `grid`, `data-table` | open | flex rows in V1 |
+| Tabs | `tabs` | `tabbar`, `tab-list` | open | role is `tablist` |
+| Role | `textbox` | `text-input` | open | align with kind or keep ARIA name |
+| Role | `tablist` | `tabs` | open | align with kind or keep ARIA name |
+| Intent prop | `action` | `intent`, `id`, `command` | open | echoed in events |
+| Label prop | `label` | `name`, `aria-label` | open | accessible name |
+| Value prop | `value` | `text` | open | text input value |
+| Overflow prop | `overflow` | `scroll` | open | visible/clip/scroll |
+
+## Open: crates, hosts, CLI
+
+| Name | Current | Alternatives | Status | Note |
+| --- | --- | --- | --- | --- |
+| Facade | `taracea` | — | accepted | T1.2 |
+| Core | `taracea-core` | `taracea-types` | open | types and `App` |
+| Layout | `taracea-layout` | `taracea-geometry` | open | taffy engine |
+| Wire | `taracea-abi` | `taracea-wire` | open | codec and ABI |
+| Spec | `taracea-spec` | `taracea-conformance`, `taracea-test` | open | golden kit |
+| CLI | `taracea-cli` + `cargo-taracea` | `cargo-taracea` only | open | binary naming |
+| Hosts | `taracea-host-tui`, `-web`, `-desktop` | `taracea-tui`, `-web` | open | one crate per medium |
+| Headless | `taracea-headless` | `taracea-host-headless` | open | test host |
+| CLI verbs | `new`, `dev`, `check`, `build`, `bundle` | `init`, `run`, `package` | open | user-facing |
+| Platform names | `tui`, `web`, `desktop`, `headless` | `terminal`, `browser`, `native` | open | Context and wire |
+
+## Review order
+
+1. **TN.1** — ABI package and world.
+2. **TN.2** — the three exports.
+3. **TN.3** — artifact, source directory and WIT filename.
+4. **TN.4** — core types, especially the `view` conflict.
+5. **TN.5** — events and effects.
+6. **TN.6** — kinds, roles and props.
+7. **TN.7** — crates, hosts and CLI.
+8. **TN.8** — builder methods.
+9. **TN.9** — wire vocabulary and JSON golden names.
+
+A change to a name that crosses the ABI reopens the related contract section and
+bumps the wire/ABI version. A change to a Rust-only name is cheaper but still
+updates the docs before code.

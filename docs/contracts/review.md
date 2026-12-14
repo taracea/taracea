@@ -33,6 +33,7 @@ Silence is pending, not acceptance.
 | --- | --- | --- |
 | 1 | Name and namespace | T1.1–T1.3 |
 | 2 | The three ADRs | T2.1–T2.3 |
+| 2.5 | Names across the ABI and API | TN.1–TN.9 |
 | 3 | The app ↔ host ABI | T3.1–T3.11 |
 | 4 | The data model | T4.1–T4.14 |
 | 5 | The byte spelling | T5.1–T5.7 |
@@ -73,6 +74,31 @@ what desktop V1 is.
 
 ---
 
+## Part 2.5 — Names across the ABI and API
+
+**What this part decides.** Every public name: the WIT package, the world, the
+exports, the artifact, the Rust types, the events, the effects, the kinds, the
+roles, the props and the crates. A name used in a document is not a decision; the
+registry is [naming.md](naming.md).
+
+This pass exists because the first draft used names as if they were settled. They
+are not. The `view` conflict — the app method `App::view()` vs the container kind
+`view` — is the first one that will hurt if it reaches code.
+
+| # | Stop | What it names | Question to answer | OI | Decision |
+| --- | --- | --- | --- | --- | --- |
+| TN.1 | ABI package and world | `taracea:ui@1`; world `app` | Is `ui`/`app` the right pair, or should the package be `app`/`runtime`? | OI-55 | A / C / D |
+| TN.2 | Exports | `describe`, `init`, `event` | Are these the three verbs, or `manifest`/`start`/`dispatch`? | OI-55 | A / C / D |
+| TN.3 | Artifact and files | `app.wasm`, `app/`, `taracea-ui.wit` | Do the build artifact and source layout have the right names? | OI-55 | A / C / D |
+| TN.4 | Core types | `App`, `Context`, `Manifest`, `Update`, `Tree`, `Node`, `Props`, `Kind`, `Role`, `Element` | Is the `view` method vs `view` kind conflict fixed, and are the types named for what they are? | OI-55 | A / C / D |
+| TN.5 | Events and effects | `press`, `change`, `submit`, `key`, `context`, `result`; `call`, `focus`, `scroll_to`, `notify`, `clipboard`, `dialog`, `schedule`, `navigate` | Do the verbs describe the semantic action, not the platform? | OI-55 | A / C / D |
+| TN.6 | Kinds, roles, props | `text-input` vs `textbox`, `tabs` vs `tablist`, `action`, `label`, `value`, `overflow` | Do kind and role names agree, and is `action` the right word for intent? | OI-55 | A / C / D |
+| TN.7 | Crates, hosts, CLI | `taracea-core`, `-layout`, `-abi`, `-spec`, `-host-*`; `new/dev/check/build/bundle` | Is `-abi` or `-wire` right, and is `-spec` the conformance kit? | OI-55 | A / C / D |
+| TN.8 | Builder methods | `Element::new/role/text/label/grow/padding/gap/child/build` | Is the builder fluent and unambiguous without abbreviations? | OI-55 | A / C / D |
+| TN.9 | Wire vocabulary | `context`, `event`, `update`, `manifest`; `WIRE_VERSION`; JSON names | Do the wire and JSON names match the Rust names exactly? | OI-55 | A / C / D |
+
+---
+
 ## Part 3 — ABI: app ↔ host
 
 **What this part decides.** The exact surface a host can rely on: three calls, a
@@ -81,7 +107,7 @@ and every app changes.
 
 | # | Stop | What the plan says | Question to answer | OI | Decision |
 | --- | --- | --- | --- | --- | --- |
-| T3.1 | Artifact | A component world `taracea:ui/app@1`; `app.wasm` built by the tool. | Is a component the artifact, or do you want a plain wasm module fallback? | OI-44 | A / C / D |
+| T3.1 | Artifact | A component world `taracea:ui/app@1`; `app.wasm` built by the tool. | Is a component the artifact, or do you want a plain wasm module fallback? | OI-44 | A · 2026-12-14 · names → TN.1–TN.3 |
 | T3.2 | WIT surface | `describe`, `init(context)`, `event(context, event)`; all payloads are `list<u8>`. | Is three calls enough, or does `describe` belong outside the component? | OI-11 | A / C / D |
 | T3.3 | Bytes vs typed WIT | Versioned bytes behind a minimal WIT shim; one contract for wasm and native link. | Accept the manual codec for one contract, or prefer typed WIT and generated bindings? | OI-04 | A / C / D |
 | T3.4 | Lifecycle | Describe → validate manifest → grant → init → event…; one call at a time. | Is a single app instance per screen enough, or do you need concurrent instances per host? | OI-45 | A / C / D |
@@ -241,9 +267,9 @@ not architecture, but they can block the plan.
 
 ## Suggested order
 
-1. **P0 first.** T2.1–T2.3, T3.3, T3.8, T4.2, T4.5, T4.8, T4.9, T4.11, T6.2 and
-   T7.6 are the decisions that block Phase 1. Accepting them as a block is the
-   fastest path; changing one may cascade.
+1. **P0 first.** T2.1–T2.3, TN.1–TN.9, T3.3, T3.8, T4.2, T4.5, T4.8, T4.9,
+   T4.11, T6.2 and T7.6 are the decisions that block Phase 1. Accepting them as a
+   block is the fastest path; changing one may cascade.
 2. **P1 next.** The first host and the V1 definition require T6.7, T7.3–T7.7 and
    T7.10. Deferring them is fine if the trigger is written down.
 3. **P2 last.** Packaging, governance, domains, apps and releases can be decided

@@ -49,6 +49,7 @@ Silence is not acceptance. A changed decision that is not recorded is drift.
 | OI-10 | Data/Wire | One props struct or a schema per kind? | One typed struct; wire presence mask; unknown bits fail. | proposed |
 | OI-11 | ABI | Does the app declare capabilities and operations? | `describe` manifest; host grants a subset. | proposed |
 | OI-12 | Data | Can the app focus or scroll itself? | Host-owned; `focus` and `scroll_to` effects. | proposed |
+| OI-55 | Naming | Are the ABI and public API names final? | Component form accepted; names are reviewed in `naming.md`. | open |
 
 ### P1 — first host and V1
 
@@ -75,7 +76,7 @@ Silence is not acceptance. A changed decision that is not recorded is drift.
 | OI-31 | Desktop | Native menu/tray/DnD/deep-link events? | Host-side in V1; event schema later. | deferred |
 | OI-32 | Wire | Exact version or range? | Exact `1` in V1; range later. | proposed |
 | OI-33 | ABI | Manifest caching and re-describe? | Cache by artifact hash; `describe` idempotent. | proposed |
-| OI-44 | ABI | Component only, or a plain wasm module fallback? | Component only in V1; `jco` for web; a plain module is a separate profile. | proposed |
+| OI-44 | ABI | Component only, or a plain wasm module fallback? | Component only in V1; `jco` for web; a plain module is a separate profile. | accepted 2026-12-14 |
 | OI-45 | ABI/Host | One instance per screen, and what on a fatal error? | One instance per screen; a host may run several; fatal error unloads, no auto-restart. | proposed |
 | OI-46 | Data | Is `Context` complete (locale, contrast, input mode, capabilities)? | Keep the current fields; add locale/contrast/input mode in 1.1. | open |
 | OI-47 | Data | Is the event set complete (selection, scroll, command palette, drag)? | Keep the current set; selection/scroll/drag are later. | open |
@@ -302,6 +303,23 @@ OI-14. See [data.md](data.md#effects).
 change.
 
 **Close by.** Accept [data.md](data.md#effects).
+
+### OI-55 — Naming pass
+
+**Question.** Are the names in the ABI, the Rust API, the wire and the crates
+final, or are we still assuming them?
+
+**Proposal.** Treat every public name as a decision. [naming.md](naming.md) is the
+registry; the tour reviews it in TN.1–TN.9. The component form is accepted
+(T3.1), but `taracea:ui@1`, `app`, `describe`/`init`/`event`, `app.wasm`, the
+`view` kind and the event/effect names are still open.
+
+**Why it matters.** Names that cross the ABI are expensive to rename; names that
+only exist in Rust are cheaper. The `view` conflict (method vs kind) is the first
+one that will hurt if it reaches code.
+
+**Close by.** Accept, change or defer each naming stop in [review.md](review.md);
+mark the name in [naming.md](naming.md).
 
 ## P1 notes
 

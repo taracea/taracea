@@ -137,8 +137,10 @@ A host is conformant when the suite passes and its capability claims are true.
   IDs, proposals, alternatives and triggers.
 - [review.md](review.md) — the guided tour of the whole plan, stop by stop, with
   an accept/change/defer decision per stop.
+- [naming.md](naming.md) — the registry of every public name, with status and
+  alternatives. Names are decisions, not defaults.
 
 The P0 block gates Phase 1: shared layout, artifact and trust, desktop V1, the
 byte ABI, identity, context delivery, typed payloads, text metrics, overflow,
-props, the manifest and focus/scroll effects. P1 gates the first host and V1;
-P2 covers packaging, governance, namespaces and release.
+props, the manifest, focus/scroll effects and the naming pass. P1 gates the first
+host and V1; P2 covers packaging, governance, namespaces and release.
