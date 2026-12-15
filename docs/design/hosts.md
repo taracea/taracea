@@ -136,6 +136,18 @@ binary needs dynamic linking (`-C target-feature=-crt-static -L/usr/lib
 native-link runtime and native menus on macOS/Windows (the `winit` + `wry`
 shell stays there).
 
+## Android (`android`) — backlog
+
+Not implemented. Android would reuse the DOM renderer, `taracea-host-web` and the
+desktop engine, but it needs an Android shell (native WebView + JNI bridge, or
+`wry` + `tao`), a native command transport in `app.js`, touch scrolling by
+pixels, pointer-based caret/selection and Copy/Cut/Paste, IME and insets, a SAF
+broker for `fs.list`, deep links and single instance, and a decision on
+`Platform::Android` (ABI v2) versus `Platform::Desktop` plus `HostFeatures`.
+Blocked in the reference container: Alpine/musl has no supported NDK toolchain
+and there is no `/dev/kvm` or emulator. Implement and verify on a glibc runner
+with KVM/an emulator or on a real device.
+
 ## Headless (`headless`)
 
 The test host, and the reason the other hosts can be trusted:
