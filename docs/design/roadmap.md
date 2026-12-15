@@ -181,6 +181,13 @@ platform profile. This is `0.7.0`, the V1 release.
 ## Phase 8 — After V1
 
 - Native GPU desktop host (vello + parley + accesskit).
+- Android host (backlog; needs a glibc environment with KVM/emulator or a
+  device): WebView shell with a JNI bridge (or `wry` + `tao`), native transport
+  in `app.js`, pixel touch scrolling, pointer-based caret/selection and
+  Copy/Cut/Paste, IME/insets, SAF broker for `fs.list`, deep links and single
+  instance, plus a decision on `Platform::Android` (ABI v2) versus
+  `Platform::Desktop` + `HostFeatures`. Blocked in the reference container:
+  Alpine/musl has no supported NDK toolchain and no `/dev/kvm`/emulator.
 - Virtualized lists and `visible_range`.
 - Animation and transitions.
 - i18n and bidirectional text.
